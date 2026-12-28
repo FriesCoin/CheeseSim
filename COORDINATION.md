@@ -40,3 +40,6 @@ One OpMode. Five qualification matches with changing partners and opponents, ran
 
 B, 11:55: the event is on main. Next: **start a match at TELEOP or at the last minute**, on a field that already looks played on (`MatchRunner.play(from)`,
 `TeleopWorld.playedOn`), for driver practice.
+
+B, 11:59: practice is on main. Next: **Spots** (`robotsim/spots.ts`, `src/hub/spotsPanel.ts`): drive somewhere, press M, copy the list as poses for your
+autonomous (Pedro or FTC / Road Runner coordinates, either alliance).
