@@ -12,6 +12,7 @@ import Field3dRendererImpl from "./Field3dRendererImpl";
 import MatchHud from "./MatchHud";
 import TabRenderer from "./TabRenderer";
 import type { AllianceTag } from "./field3d/AllianceTags";
+import FieldLook from "./field3d/look/FieldLook";
 
 export default class Field3dRenderer implements TabRenderer {
   private CANVAS: HTMLCanvasElement;
@@ -24,6 +25,7 @@ export default class Field3dRenderer implements TabRenderer {
   private lastUseAA = true;
   private stateRestoreCache: unknown | null = null;
   private matchHud: MatchHud;
+  private look: FieldLook | null = null;
 
   constructor(root: HTMLElement) {
     this.CANVAS = root.getElementsByClassName("field-3d-canvas")[0] as HTMLCanvasElement;
@@ -105,7 +107,7 @@ export default class Field3dRenderer implements TabRenderer {
         this.CANVAS.replaceWith(newCanvas);
         this.CANVAS = newCanvas;
       }
-      this.implementation = new Field3dRendererImpl(
+      const implementation = new Field3dRendererImpl(
         mode,
         useAA,
         this.CANVAS,
@@ -113,6 +115,15 @@ export default class Field3dRenderer implements TabRenderer {
         this.ALERT,
         this.SPINNER
       );
+      this.implementation = implementation;
+      // Added from out here so offline cinematic renders, which use the implementation directly, keep their look
+      this.look = new FieldLook(mode, {
+        scene: implementation["scene"],
+        renderer: implementation["renderer"],
+        camera: implementation["camera"],
+        zUp: implementation["wpilibCoordinateGroup"],
+        fieldId: () => implementation["lastFieldId"]
+      });
       if (this.stateRestoreCache !== null) {
         this.implementation.restoreState(this.stateRestoreCache);
         this.stateRestoreCache = null;
@@ -128,6 +139,7 @@ export default class Field3dRenderer implements TabRenderer {
 
   render(command: Field3dRendererCommand): void {
     this.updateImplementation();
+    this.look?.update();
     this.implementation?.render(command);
     this.matchHud.update(command);
   }
