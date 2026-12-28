@@ -227,6 +227,37 @@ main {
   color: var(--cs-text-dim);
 }
 
+/* Runs of a repeated autonomous */
+.runs {
+  width: 100%;
+  margin: 4px 0 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+
+.runs th,
+.runs td {
+  padding: 4px 5px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.runs th {
+  font-weight: 500;
+  white-space: normal;
+  vertical-align: bottom;
+  color: var(--cs-text-dim);
+}
+
+.runs tr + tr {
+  border-top: 1px solid var(--cs-surface-3);
+}
+
+.runs .less td {
+  background-color: var(--cs-warn-soft);
+}
+
 /* The referee's notes: one line per rule */
 .referee .rule {
   display: grid;

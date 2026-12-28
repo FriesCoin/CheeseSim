@@ -102,6 +102,9 @@ export function readProject(folder: string): {
   return { root, module: modules[0], configs };
 }
 
+/** Saves closer together than this are one (ms). */
+const SAVE_PAUSE_MS = 700;
+
 export class RobotSimHost {
   private sim: RobotSim | null = null;
   private setup: RobotSetup = mergeSetup(null);
@@ -121,6 +124,7 @@ export class RobotSimHost {
   private outputs: HubOutput[] | null = null;
   private opMode: { cls: string; name: string } | null = null;
   private stuck = false;
+  private watcher: fs.FSWatcher | null = null;
 
   /**
    * @param runtimeDir the simRuntime folder (real files: javac reads them)
@@ -166,6 +170,9 @@ export class RobotSimHost {
       case "jog":
         this.sim?.jog(m.device, m.value);
         break;
+      case "used":
+        this.sim?.setBatteryUsed(m.share);
+        break;
       case "faults":
         this.faults = m.faults;
         this.sim?.setFaults(m.faults);
@@ -187,7 +194,25 @@ export class RobotSimHost {
     }
   }
 
+  /** Says when the project's code is saved, once a burst of saves is over (editors write a file more than once). */
+  private watchCode(folder: string) {
+    this.watcher?.close();
+    this.watcher = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      this.watcher = fs.watch(folder, { recursive: true }, (_, file) => {
+        if (file === null || !/\.(java|kt|xml)$/.test(String(file))) return;
+        if (timer !== null) clearTimeout(timer);
+        timer = setTimeout(() => this.send({ t: "saved" }), SAVE_PAUSE_MS);
+      });
+      this.watcher.on("error", () => this.watcher?.close());
+    } catch {
+      // Can't be watched (a network drive, say): Build still works
+    }
+  }
+
   dispose() {
+    this.watcher?.close();
     this.stopClock();
     this.stopJava();
     this.stopBuild();
@@ -221,6 +246,7 @@ export class RobotSimHost {
       return;
     }
     this.classpath = [];
+    this.watchCode(path.join(this.project.root, this.project.module, "src"));
     this.send({
       t: "project",
       folder: this.project.root,
