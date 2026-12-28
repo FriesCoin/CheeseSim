@@ -47,7 +47,7 @@ const configEmbed: Config = Object.assign(config, {
           id: "ascope_lite_warning",
           content:
             "This documentation describes the desktop version of CheeseScope, which includes some features not available in CheeseScope Lite.",
-          backgroundColor: "#446ce3",
+          backgroundColor: "#6a3dbd",
           textColor: "#ffffff",
           isCloseable: false
         }

@@ -172,7 +172,7 @@ div.loading-glow {
   height: 4px;
   transform: translateY(calc(-4px + 4px * var(--show-loading-glow)));
   transition: transform 0.3s;
-  background-color: #303dc9;
+  background-color: var(--cs-pick);
 }
 
 @keyframes publishingGlowPulsing {

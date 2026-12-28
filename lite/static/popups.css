@@ -17,20 +17,20 @@
   padding: 0;
   --ofx: $tmp-arrowWidth;
   z-index: 9999;
-  font-family: sans-serif;
+  font-family: var(--cs-font-body);
 }
 .popup-menu .popup-menu--submenu-content,
 .popup-menu .popup-menu--container {
-  background: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #c5c5c5;
-  box-shadow: 0 1px 14px rgba(0, 0, 0, 0.2);
+  background: var(--cs-surface);
+  border-radius: var(--cs-r-card);
+  border: 1px solid var(--cs-border);
+  box-shadow: var(--cs-float);
   z-index: 9998;
-  padding: 10px 0;
+  padding: 6px;
 }
 .popup-menu .popup-menu--container {
   position: relative;
-  color: #4e4e4e;
+  color: var(--cs-text);
   font-size: 13px;
   letter-spacing: 0;
   text-transform: none;
@@ -38,8 +38,8 @@
 }
 .popup-menu .popup-menu--container .popup-menu--submenu,
 .popup-menu .popup-menu--container .popup-menu--item {
-  font-weight: 100;
-  padding: 6px 16px;
+  padding: 7px 14px;
+  border-radius: var(--cs-r);
 }
 .popup-menu .popup-menu--container .popup-menu--submenu:focus,
 .popup-menu .popup-menu--container .popup-menu--submenu:active,
@@ -47,7 +47,7 @@
 .popup-menu .popup-menu--container .popup-menu--item:focus,
 .popup-menu .popup-menu--container .popup-menu--item:active,
 .popup-menu .popup-menu--container .popup-menu--item:hover {
-  background: #ebebeb;
+  background: var(--cs-surface-3);
 }
 .popup-menu .popup-menu--container .popup-menu--submenu {
   display: -webkit-flex;
@@ -71,7 +71,7 @@
 .popup-menu .popup-menu--container .popup-menu--submenu .popup-menu--submenu-arrow svg {
   width: 20px;
   height: 20px;
-  fill: #4e4e4e;
+  fill: var(--cs-text);
 }
 .popup-menu .popup-menu--container .popup-menu--submenu.popup-menu--submenu-right .popup-menu--submenu-arrow {
   margin-left: -12px;
@@ -100,7 +100,7 @@
   height: 1px;
   display: block;
   margin: 6px 0;
-  background-color: #d4d4d4;
+  background-color: var(--cs-border);
 }
 .popup-menu.popup-menu--show-arrow:after {
   content: "";
@@ -118,7 +118,7 @@
 }
 .popup-menu.popup-menu--show-arrow.popup-menu--show-arrow-top:after {
   border-top: 10px solid transparent;
-  border-bottom: 10px solid #c5c5c5;
+  border-bottom: 10px solid var(--cs-border);
   border-right: 10px solid transparent;
   border-left: 10px solid transparent;
   left: calc(50% - var(--ofx) - 2px);
@@ -126,14 +126,14 @@
 }
 .popup-menu.popup-menu--show-arrow.popup-menu--show-arrow-top:before {
   border-top: 8px solid transparent;
-  border-bottom: 8px solid #ffffff;
+  border-bottom: 8px solid var(--cs-surface);
   border-right: 8px solid transparent;
   border-left: 8px solid transparent;
   left: calc(50% - var(--ofx));
   top: -14px;
 }
 .popup-menu.popup-menu--show-arrow.popup-menu--show-arrow-bottom:after {
-  border-top: 10px solid #c5c5c5;
+  border-top: 10px solid var(--cs-border);
   border-bottom: 10px solid transparent;
   border-right: 10px solid transparent;
   border-left: 10px solid transparent;
@@ -141,7 +141,7 @@
   bottom: -17px;
 }
 .popup-menu.popup-menu--show-arrow.popup-menu--show-arrow-bottom:before {
-  border-top: 8px solid #ffffff;
+  border-top: 8px solid var(--cs-surface);
   border-bottom: 8px solid transparent;
   border-right: 8px solid transparent;
   border-left: 8px solid transparent;

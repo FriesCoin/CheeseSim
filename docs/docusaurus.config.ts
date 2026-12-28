@@ -112,7 +112,8 @@ const config: Config = {
       ]
     },
     footer: {
-      copyright: "Copyright © 2021-2026 Littleton Robotics",
+      copyright:
+        "Copyright © 2021-2026 Littleton Robotics, FTC Team 23511 Seattle Solvers and FTC Team 11997 Chopped Cheese in Space",
       links: []
     },
     docs: {
@@ -128,7 +129,7 @@ const config: Config = {
       id: "offline_info",
       content:
         "This documentation is available <b>offline</b> by clicking the 📖 icon in the tab bar of CheeseScope.",
-      backgroundColor: "#446ce3",
+      backgroundColor: "#6a3dbd",
       textColor: "#ffffff",
       isCloseable: true
     },

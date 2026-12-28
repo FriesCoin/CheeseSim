@@ -81,17 +81,17 @@
   --cs-go-soft: #7ed56f3d;
 
   --cs-pick: #7b4fcf;
-  --cs-pick-hover: #8a60dc;
+  --cs-pick-hover: #6f45c2;
   --cs-pick-lip: #5a35a4;
   --cs-pick-text: #ffffff;
   --cs-pick-ink: #6a3dbd;
   --cs-pick-soft: #7b4fcf26;
 
-  --cs-bad: #c2332f;
-  --cs-bad-lip: #8f211e;
+  --cs-bad: #b32a26;
+  --cs-bad-lip: #821c19;
   --cs-bad-text: #ffffff;
-  --cs-bad-soft: #c2332f1f;
-  --cs-warn: #9a5200;
+  --cs-bad-soft: #b32a261f;
+  --cs-warn: #8c4a00;
   --cs-warn-soft: #e08a1e33;
 
   --cs-red: #d2453d; /* the alliances */

@@ -6,7 +6,7 @@
   at the root directory of this project.
 */
 
-// CheeseScope boot screen: the icon's lens spins like a loading symbol, then the app is revealed. Hides when the
+// CheeseScope boot screen: the planet comes in, its moon goes around once, then the app is revealed. Hides when the
 // animation has finished AND the page has loaded (or after a failsafe timeout).
 (function () {
   var screen = document.getElementById("boot-screen");
@@ -28,10 +28,9 @@
     if (animationDone && pageLoaded) hide();
   }
 
-  // The lens spin ends the animation
-  var lens = screen.querySelector(".iris");
-  if (lens) {
-    lens.addEventListener("animationend", function () {
+  var mark = screen.querySelector(".boot-mark");
+  if (mark) {
+    mark.addEventListener("animationend", function () {
       animationDone = true;
       check();
     });

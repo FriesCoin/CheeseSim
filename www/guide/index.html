@@ -11,126 +11,127 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>How to Use CheeseScope</title>
-    <!-- CheeseScope theme tokens + bundled fonts -->
-    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../controls.css" />
     <style>
-      html,
       body {
         margin: 0;
-        background: var(--cs-window, #0b0a06);
-        color: var(--cs-text, #fcf9de);
-        font-family: var(--cs-font-body, "Inter", sans-serif);
+        font-family: var(--cs-font-body);
         font-size: 15px;
         line-height: 1.6;
-        overflow-y: auto;
-        height: auto;
+        color: var(--cs-text);
+        background: var(--cs-bg);
+      }
+      .awning {
+        height: 30px;
+        background: url("../symbols/awning.svg") 0 0 / 66px 30px round;
       }
       main {
-        max-width: 860px;
+        max-width: 740px;
         margin: 0 auto;
-        padding: 28px 28px 80px;
+        padding: 26px 30px 90px;
       }
-      header.brand {
+      header {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin-bottom: 8px;
+        gap: 16px;
       }
-      header.brand img {
-        width: 34px;
-        height: 34px;
-      }
-      header.brand span {
-        font-family: var(--cs-font-display, sans-serif);
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        font-size: 12px;
-        color: var(--cs-text-dim, #a69f7c);
+      header img {
+        width: 84px;
+        height: 84px;
       }
       h1,
-      h2,
-      h3 {
-        font-family: var(--cs-font-display, sans-serif);
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        line-height: 1.25;
+      h2 {
+        font-family: var(--cs-font-display);
+        font-weight: 400;
+        line-height: 1.2;
+        text-wrap: balance;
       }
       h1 {
-        font-size: 28px;
-        color: var(--cs-accent, #f2ce00);
-        margin: 4px 0 16px;
+        margin: 0;
+        font-size: 38px;
+      }
+      header p {
+        margin: 4px 0 0;
+        color: var(--cs-text-dim);
       }
       h2 {
-        font-size: 18px;
-        margin: 40px 0 12px;
-        padding: 6px 0 6px 12px;
-        border-left: 4px solid var(--cs-accent, #f2ce00);
-        text-transform: uppercase;
+        margin: 54px 0 12px;
+        font-size: 27px;
+      }
+      h3 {
+        margin: 30px 0 6px;
+        font-size: 17px;
+        font-weight: 600;
       }
       p {
-        margin: 10px 0;
-      }
-      a {
-        color: var(--cs-accent, #f2ce00);
-      }
-      strong {
-        color: var(--cs-text, #fcf9de);
+        margin: 11px 0;
       }
       code {
-        font-family: var(--cs-font-mono, monospace);
-        font-size: 13px;
-        padding: 1px 6px;
-        background: var(--cs-surface-2, #262315);
-        border: 1px solid var(--cs-border, #fcf9de21);
-        word-break: break-all;
+        padding: 2px 7px;
+        font-family: var(--cs-font-mono);
+        font-size: 13.5px;
+        background: var(--cs-surface-2);
+        border-radius: 7px;
+        overflow-wrap: anywhere;
       }
       ul,
       ol {
         padding-left: 24px;
       }
       li {
-        margin: 4px 0;
+        margin: 5px 0;
+      }
+      li::marker {
+        color: var(--cs-pick-ink);
       }
       table {
         width: 100%;
-        border-collapse: collapse;
-        margin: 12px 0;
+        margin: 16px 0;
         font-size: 14px;
+        line-height: 1.5;
+        background: var(--cs-surface);
+        border-radius: 18px;
+        border-spacing: 0;
       }
-      th {
-        text-align: left;
-        font-family: var(--cs-font-display, sans-serif);
-        font-size: 11px;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--cs-text-dim, #a69f7c);
-        border-bottom: 1px solid var(--cs-accent, #f2ce00);
-        padding: 6px 8px;
-      }
+      th,
       td {
-        padding: 7px 8px;
-        border-bottom: 1px solid var(--cs-border, #fcf9de21);
+        padding: 9px 16px;
+        text-align: left;
         vertical-align: top;
       }
+      th {
+        padding-top: 13px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--cs-text-dim);
+      }
+      td {
+        border-top: 1px solid var(--cs-border);
+      }
       blockquote {
-        margin: 14px 0;
-        padding: 10px 14px;
-        border-left: 3px solid var(--cs-accent, #f2ce00);
-        background: color-mix(in srgb, var(--cs-accent, #f2ce00) 8%, transparent);
+        margin: 18px 0;
+        padding: 13px 18px;
+        background: var(--cs-go-soft);
+        border-radius: 16px;
       }
       blockquote p {
         margin: 0;
       }
       .error {
-        color: var(--cs-bad, #e5484d);
+        color: var(--cs-bad);
       }
     </style>
   </head>
   <body>
+    <div class="awning"></div>
     <main>
-      <header class="brand">
+      <header>
         <img src="../symbols/logo.svg" alt="" />
-        <span>CheeseScope · Chopped Cheese in Space 11997</span>
+        <div>
+          <h1>How to use CheeseScope</h1>
+          <p>FTC Team 11997 Chopped Cheese in Space</p>
+        </div>
       </header>
       <article id="guide">Loading the guide…</article>
     </main>
@@ -180,6 +181,10 @@
           const heading = /^(#{1,3})\s+(.*)$/.exec(line);
           if (heading) {
             const level = heading[1].length;
+            if (level === 1) {
+              i++; // the page shows its own title
+              continue;
+            }
             html.push("<h" + level + ">" + inline(heading[2]) + "</h" + level + ">");
             i++;
             continue;

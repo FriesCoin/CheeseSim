@@ -4107,6 +4107,10 @@ if (process.platform === "linux") {
 }
 
 app.whenReady().then(async () => {
+  if (process.platform === "darwin" && !app.isPackaged) {
+    // Run from source, the Dock would show Electron's own icon
+    app.dock?.setIcon(path.join(INSTALLED_FILES, "icons/dock-icon.png"));
+  }
   if (IS_UPDATED) {
     // Updates don't carry the documentation pages: show the installer's
     const installedDocs = pathToFileURL(path.join(INSTALLED_FILES, "docs")).href;
