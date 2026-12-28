@@ -128,8 +128,9 @@ export interface RobotSimView {
   scored: number;
   lost: number;
   exitSpeed: number;
-  /** The other robots on the field. */
+  /** The other robots on the field, and the name of the one yours is up against. */
   others: OtherRobot[];
+  against: string | null;
   /** The last few shots, oldest first. */
   shots: ShotRecord[];
   touching: boolean;
@@ -249,6 +250,7 @@ export class RobotSim {
   path: PathBall[] = [];
   private pathLength = 0;
   private bots: Bots | null = null;
+  private against: string | null = null;
   private alliance: Alliance = "blue";
   private nextFlower = 0;
   /** A ball on its way up the FLOWER arm: when it gets to the intake. */
@@ -941,10 +943,12 @@ export class RobotSim {
       for (const p of points) this.bump(p[0], p[1], n[0], n[1]);
       if (points.length === 0) this.bump((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, n[0], n[1]);
     }
+    this.against = null;
     for (const bot of this.bots?.list ?? []) {
       if (Math.hypot(bot.x - this.x, bot.y - this.y) > 0.9) continue;
       const hit = touch(this.corners(), squareCorners(bot.x, bot.y, bot.heading));
       if (hit === null) continue;
+      this.against = bot.name;
       // Each gives way by the other's share of the weight, and they push each other along
       const [nx, ny] = hit.normal;
       const share = BOT_MASS / (BOT_MASS + this.mass);
@@ -1529,6 +1533,7 @@ export class RobotSim {
       lost: this.lost,
       exitSpeed: this.exitSpeed,
       others: this.bots?.view() ?? [],
+      against: this.against,
       shots: this.shots.map((shot) => ({ ...shot })),
       touching: this.touching,
       slipping: this.slipping,

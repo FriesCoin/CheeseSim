@@ -29,4 +29,5 @@ and, if it fits, the SDK's AprilTag processor. After that: shot effects, slow mo
 
 B, 11:08: now **other robots on the field** (`robotsim/Bots.ts`, `botPaths.ts`): a partner and two opponents that fetch POLLEN, shoot,
 defend and park. It adds `others` to `RobotSimView`, `RunRecorder` and `simField.ts`, and their LEAVE / PARK to `RunScore`.
-After that: FLOWER scoring, the guide's texts for all of the above.
+B, 11:22: bots are on main. Now **Find shots** (`robotsim/ShotFinder.ts`): a shot table (distance, flywheel, hood) worked out from the Hardware page.
+Then FLOWER scoring, then controller rumble and lights from the code (`SimOpModeHost`, reflection only).
