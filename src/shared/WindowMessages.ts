@@ -1,0 +1,44 @@
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/** What the window and the main process say to each other, over one message port. */
+
+import type { CheeseScopeAssets } from "./CheeseScopeAssets";
+import type { FromSim, ToSim } from "./physics/robotsim/messages";
+import type { RobotSetup } from "./physics/robotsim/RobotSetup";
+import type Preferences from "./Preferences";
+
+/** What the page asks of the main process itself. Everything else goes on to the robot's process. */
+export type HostRequest =
+  | { t: "findProject" }
+  | { t: "pickProject" }
+  | { t: "pickConfig" }
+  | { t: "openSetup" }
+  | { t: "saveFile"; name: string; text: string; kind: "xml" | "json" }
+  | { t: "splitCad"; robot: string; path: string; parts: { name: string; nodes: number[] }[] };
+
+export type ToMain = {
+  sim: ToSim | HostRequest;
+  /** A dropped .glb file (null = ask for one). */
+  "import-cad": string | null;
+  "settings-menu": { x: number; y: number };
+  "camera-menu": { cameras: string[]; position: [number, number]; selected: number; fov: number };
+  alert: { title: string; text: string };
+};
+
+export type ToWindow = {
+  assets: CheeseScopeAssets;
+  preferences: Preferences;
+  fullscreen: boolean;
+  sim: FromSim;
+  "sim-setup": RobotSetup;
+  /** A robot CAD was added: use it. */
+  "sim-cad": string;
+  camera: number;
+  fov: number;
+};
+
+export type Envelope<Messages> = { [K in keyof Messages]: { name: K; data: Messages[K] } }[keyof Messages];

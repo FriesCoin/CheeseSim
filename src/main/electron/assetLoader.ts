@@ -1,160 +1,59 @@
 // Copyright (c) 2021-2026 Littleton Robotics
+// Changes Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
 //
 // Use of this source code is governed by a BSD
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
 import fs from "fs";
-import jsonfile from "jsonfile";
 import path from "path";
 import { CheeseScopeAssets } from "../../shared/CheeseScopeAssets";
-import Preferences from "../../shared/Preferences";
-import { filterAndSortAssets, parseField2d, parseField3d, parseJoystick, parseRobot } from "../assetUtil";
-import {
-  AUTO_ASSETS,
-  BUNDLED_ASSETS,
-  DEFAULT_USER_ASSETS,
-  DOWNLOADED_LITE_ASSETS,
-  PREFS_FILENAME
-} from "./ElectronConstants";
+import { parseField, parseRobot, sortAssets } from "../assetUtil";
+import { BUNDLED_ASSETS, FIELD_ASSETS, USER_ASSETS } from "./ElectronConstants";
+import { getPreferences } from "./settings";
 
-const USER_ASSETS_README =
-  'This folder contains extra assets for the 2D field, 3D field, and joystick views. For more details, see the "Custom Fields/Robots/Joysticks" page in the CheeseScope documentation.';
-
-/** Returns the path to the user assets folder. */
+/** The folder for your own robot CAD. */
 export function getUserAssetsPath() {
-  const prefs: Preferences = jsonfile.readFileSync(PREFS_FILENAME);
-  if (prefs.userAssetsFolder === null) {
-    return DEFAULT_USER_ASSETS;
-  } else {
-    return prefs.userAssetsFolder;
-  }
+  return getPreferences().userAssetsFolder ?? USER_ASSETS;
 }
 
-/** Creates folders for user and automatic assets. */
-export function createAssetFolders() {
-  if (!fs.existsSync(AUTO_ASSETS)) {
-    fs.mkdirSync(AUTO_ASSETS);
-  }
-  if (!fs.existsSync(DEFAULT_USER_ASSETS)) {
-    fs.mkdirSync(DEFAULT_USER_ASSETS);
-  }
-  fs.writeFileSync(path.join(DEFAULT_USER_ASSETS, "README.txt"), USER_ASSETS_README);
-}
-
-/** Loads all current assets (bundled, auto downloaded, and user). */
+/** Finds every field and robot model: yours first, then the ones that come with the app. */
 export function loadAssets(): CheeseScopeAssets {
-  let assets: CheeseScopeAssets = {
-    field2ds: [],
-    field3ds: [],
-    robots: [],
-    joysticks: [],
-    loadFailures: []
-  };
-
-  // Highest priority is first. CheeseScope never downloads assets (offline by design), so it also reads the
-  // official assets `npm install` already fetched for the Lite build (e.g. the 2026-2027 FTC field). Those come
-  // from FIRST's field CAD via CheeseScope's asset release and must not be committed or redistributed here.
-  const seen = new Set<string>();
-  [getUserAssetsPath(), AUTO_ASSETS, BUNDLED_ASSETS, DOWNLOADED_LITE_ASSETS].forEach((parentFolder) => {
-    if (!fs.existsSync(parentFolder)) return;
-    fs.readdirSync(parentFolder, { withFileTypes: true })
-      .sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)) // Inverse order so newer versions take priority
-      .forEach((object) => {
-        if (!object.isDirectory() || object.name.startsWith(".")) return;
-        if (parentFolder === DOWNLOADED_LITE_ASSETS && seen.has(object.name)) return;
-        seen.add(object.name);
-        assets.loadFailures.push(object.name); // Assume failure, remove if successful
-        let isField2d = object.name.startsWith("Field2d_");
-        let isField3d = object.name.startsWith("Field3d_");
-        let isRobot = object.name.startsWith("Robot_");
-        let isJoystick = object.name.startsWith("Joystick_");
-
-        let configPath = path.join(parentFolder, object.name, "config.json");
-        if (!fs.existsSync(configPath)) return;
-        let configRaw: unknown;
-        try {
-          configRaw = jsonfile.readFileSync(configPath);
-        } catch {
-          return;
-        }
-
-        if (isField2d) {
-          // ***** 2D FIELD *****
-          let config = parseField2d(configRaw);
-          if (config === "skip") {
-            assets.loadFailures.splice(assets.loadFailures.indexOf(object.name), 1);
-            return;
-          } else if (config === "invalid") {
-            return;
-          }
-          config.path = encodePath(path.join(parentFolder, object.name, "image.png"));
-          if (fs.existsSync(decodeURIComponent(config.path))) {
-            assets.field2ds.push(config);
-            assets.loadFailures.splice(assets.loadFailures.indexOf(object.name), 1);
-          }
-        } else if (isField3d) {
-          // ***** 3D FIELD *****
-          let config = parseField3d(configRaw);
-          if (config === "skip") {
-            assets.loadFailures.splice(assets.loadFailures.indexOf(object.name), 1);
-            return;
-          } else if (config === "invalid") {
-            return;
-          }
-          config.path = encodePath(path.join(parentFolder, object.name, "model.glb"));
-          if (
-            fs.existsSync(decodeURIComponent(config.path)) &&
-            config.gamePieces.every((_, index) =>
-              fs.existsSync(decodeURIComponent(config.path).slice(0, -4) + "_" + index.toString() + ".glb")
-            )
-          ) {
-            assets.field3ds.push(config);
-            assets.loadFailures.splice(assets.loadFailures.indexOf(object.name), 1);
-          }
-        } else if (isRobot) {
-          // ***** 3D ROBOT *****
-          let config = parseRobot(configRaw);
-          if (config === "invalid") return;
-          config.path = encodePath(path.join(parentFolder, object.name, "model.glb"));
-          if (
-            fs.existsSync(decodeURIComponent(config.path)) &&
-            config.components.every((_, index) =>
-              fs.existsSync(decodeURIComponent(config.path).slice(0, -4) + "_" + index.toString() + ".glb")
-            )
-          ) {
-            assets.robots.push(config);
-            assets.loadFailures.splice(assets.loadFailures.indexOf(object.name), 1);
-          }
-        } else if (isJoystick) {
-          // ***** JOYSTICK *****
-          let config = parseJoystick(configRaw);
-          if (config === "invalid") return;
-          config.path = encodePath(path.join(parentFolder, object.name, "image.png"));
-          if (fs.existsSync(decodeURIComponent(config.path))) {
-            assets.joysticks.push(config);
-            assets.loadFailures.splice(assets.loadFailures.indexOf(object.name), 1);
-          }
-        }
-      });
-  });
-
-  return filterAndSortAssets(assets);
+  const assets: CheeseScopeAssets = { field3ds: [], robots: [] };
+  for (const parent of [getUserAssetsPath(), BUNDLED_ASSETS, FIELD_ASSETS]) {
+    if (!fs.existsSync(parent)) continue;
+    for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
+      const isField = entry.name.startsWith("Field3d_");
+      if (!entry.isDirectory() || (!isField && !entry.name.startsWith("Robot_"))) continue;
+      const folder = path.join(parent, entry.name);
+      let raw: unknown;
+      try {
+        raw = JSON.parse(fs.readFileSync(path.join(folder, "config.json"), "utf-8"));
+      } catch {
+        continue;
+      }
+      // model.glb, then model_0.glb, model_1.glb... for its game pieces or moving parts
+      const complete = (extra: number) =>
+        ["model.glb", ...Array.from({ length: extra }, (_, i) => "model_" + i + ".glb")].every((name) =>
+          fs.existsSync(path.join(folder, name))
+        );
+      const model = encodePath(path.join(folder, "model.glb"));
+      if (isField) {
+        const field = parseField(raw);
+        if (field !== null && complete(field.gamePieces.length)) assets.field3ds.push({ ...field, path: model });
+      } else {
+        const robot = parseRobot(raw);
+        if (robot !== null && complete(robot.components.length)) assets.robots.push({ ...robot, path: model });
+      }
+    }
+  }
+  return sortAssets(assets);
 }
 
-/**
- * Encodes a path with special characters.
- */
-function encodePath(pathStr: string): string {
-  return pathStr
+/** A file path as part of a URL (the drive letter on Windows stays as it is). */
+function encodePath(file: string): string {
+  return file
     .split(path.sep)
-    .map((component, index) => {
-      if (index === 0 && component.endsWith(":")) {
-        // Windows drive letter
-        return component;
-      } else {
-        return encodeURIComponent(component);
-      }
-    })
+    .map((part, i) => (i === 0 && part.endsWith(":") ? part : encodeURIComponent(part)))
     .join(path.sep);
 }

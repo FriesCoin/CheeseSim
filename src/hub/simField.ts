@@ -1,74 +1,116 @@
 // Copyright (c) 2021-2026 Littleton Robotics & FTC Team 23511 Seattle Solvers
+// Changes Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
 //
 // Use of this source code is governed by a BSD
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-/**
- * The auto sim's 3D Field view for the Drive Sim: the 3D Field tab of www/layouts/biobuzz-sim.json (same field, pieces, HIVE
- * models and graphics) with its sources pointed at this sim's own log keys, and the robot drawn with the chosen CAD.
- */
+/** Turns what the simulated robot reports into what the 3D field draws. */
 
-import TabType from "../shared/TabType";
-import { SIM_LAYOUT_URL, TIPPING_FIELD_ID, isHiveModel } from "./simLayout";
+import { Config3dRobot, EVERGREEN_FIELD } from "../shared/CheeseScopeAssets";
+import type { Pose3d } from "../shared/geometry";
+import type { LiveScore } from "../shared/physics/FieldScore";
+import { TEAM_CAD, restingParts } from "../shared/physics/RobotModelParts";
+import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
+import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
+import type { Field3dCommand, Field3dObject } from "../shared/renderers/Field3dRenderer";
 
-type SourceState = { logKey: string; type?: string; options?: Record<string, string> } & Record<string, unknown>;
-export type LayoutTab = { sources?: SourceState[] } & Record<string, unknown>;
+const IN = 0.0254;
+/** The game's field without its fixed HIVE bars and staged balls: the sim draws those itself, so they can move. */
+const TIPPING_FIELD = "FTC:BioBuzz Sim Field";
+const HIVE_MODELS = ["BioBuzz HIVE Red", "BioBuzz HIVE Blue"];
+const LAST_SHOT_COLOR = "#ffd75e";
 
-export async function loadLayoutField(): Promise<LayoutTab | null> {
-  try {
-    const layout = await (await fetch(SIM_LAYOUT_URL)).json();
-    const tabs = layout.hubs?.[0]?.state?.tabs?.tabs as { type: number; controller?: LayoutTab }[] | undefined;
-    return tabs?.find((tab) => tab.type === TabType.Field3d)?.controller ?? null;
-  } catch (error) {
-    console.error("Drive Sim: could not load the sim layout", error);
-    return null;
-  }
+/** The robots to choose from (the HIVE bars are models too). */
+export function robotChoices(): Config3dRobot[] {
+  return (window.assets?.robots ?? []).filter((robot) => !HIVE_MODELS.includes(robot.name));
 }
 
-/** The robot CAD that will be drawn: the one picked if installed, else the layout's team CAD, else any FTC robot. */
-export function chooseRobotModel(wanted: string, layout: LayoutTab | null): string {
-  const robots = (window.assets?.robots ?? []).filter((r) => !isHiveModel(r.name));
-  const has = (name: string | undefined) => name !== undefined && robots.some((r) => r.name === name);
-  if (wanted !== "" && has(wanted)) return wanted;
-  const team = layout?.sources?.find((s) => s.logKey === "RealOutputs/Field/Robot")?.options?.model;
-  if (has(team)) return team!;
-  const ftc = robots.filter((r) => r.isFTC);
-  return (ftc.find((r) => r.name === "Drive Base") ?? ftc[0] ?? robots[0])?.name ?? "";
+/** The robot that will be drawn: the one picked if installed, else the team's, else any. */
+export function robotModel(wanted: string): Config3dRobot | undefined {
+  const robots = robotChoices();
+  return robots.find((r) => r.name === wanted) ?? robots.find((r) => r.name === TEAM_CAD) ?? robots[0];
 }
 
-/** State for a Field3dController that draws the sim logged under `prefix`. */
-export function simFieldState(layout: LayoutTab | null, prefix: string, model: string, parts: number) {
-  const names = ["Pollen", "HeldPollen", "NectarRed", "NectarBlue", "HiveRed", "HiveBlue", "LastShot"];
+function chooseField(): string {
   const fields = window.assets?.field3ds ?? [];
-  const tipping = fields.some((field) => field.id === TIPPING_FIELD_ID);
-  const sources: SourceState[] = [];
-  for (const source of layout?.sources ?? []) {
-    const name = source.logKey.replace("RealOutputs/Field/", "");
-    if (name === "Robot") {
-      sources.push({ ...source, logKey: prefix + "/Pose", options: { ...source.options, model } });
-      // Component sources belong right after their robot
-      for (let i = 0; i < parts; i++) {
-        sources.push({
-          type: "component",
-          logKey: prefix + "/Components/" + i,
-          logType: "Pose3d",
-          visible: true,
-          options: {}
-        });
-      }
-    } else if (names.includes(name) && (tipping || !name.startsWith("Hive"))) {
-      sources.push({ ...source, logKey: prefix + "/Field/" + name });
+  if (fields.some((field) => field.id === TIPPING_FIELD)) return TIPPING_FIELD;
+  // The newest season's ("20262027FTCField")
+  const year = (id: string) => Number(/20\d{2}/.exec(id)?.[0] ?? 0);
+  return [...fields].sort((a, b) => year(b.id) - year(a.id))[0]?.id ?? EVERGREEN_FIELD.id;
+}
+
+/** What to tell the driver when the tipping field isn't on this computer (null = it is). */
+export function fieldNotice(): string | null {
+  if (window.assets === null || chooseField() === TIPPING_FIELD) return null;
+  return "The tipping field isn't installed, so the HIVEs don't tip on screen. The sim still weighs them.";
+}
+
+/** Where each of the CAD's moving parts is, in the robot's frame. */
+function partPoses(view: RobotSimView, robot: Config3dRobot, setup: RobotSetup): Pose3d[] {
+  return robot.components.map((component, i) => {
+    const part = view.parts.find((p) => p.part === i);
+    const mechanism = setup.mechanisms.find((m) => m.cad.part === i);
+    if (part === undefined || mechanism === undefined) {
+      // Nothing turns it: where the CAD has it
+      if (robot.name === TEAM_CAD && restingParts[i] !== undefined) return restingParts[i];
+      const at = component.zeroedPosition.map((z, k) => robot.position[k] - z) as Pose3d["translation"];
+      return { translation: robot.split !== undefined ? [0, 0, 0] : at, rotation: [1, 0, 0, 0] };
     }
+    const [x, y, z] = part.translation;
+    if (robot.split === undefined) return { translation: [x, y, z], rotation: part.quaternion };
+    // Split parts keep the CAD's own origin, so turn them about their pivot
+    const [qw, qx, qy, qz] = part.quaternion;
+    const [a, b, c] = mechanism.cad.pivot.map((p) => p * IN);
+    const tx = 2 * (qy * c - qz * b);
+    const ty = 2 * (qz * a - qx * c);
+    const tz = 2 * (qx * b - qy * a);
+    return {
+      translation: [
+        x - (a + qw * tx + qy * tz - qz * ty),
+        y - (b + qw * ty + qz * tx - qx * tz),
+        z - (c + qw * tz + qx * ty - qy * tx)
+      ],
+      rotation: part.quaternion
+    };
+  });
+}
+
+export function drawField(
+  view: RobotSimView | null,
+  robot: Config3dRobot | undefined,
+  setup: RobotSetup,
+  score: LiveScore | null
+): Field3dCommand {
+  const field = chooseField();
+  const objects: Field3dObject[] = [];
+  if (view !== null) {
+    const [x, y, heading] = view.pose;
+    objects.push({
+      type: "robot",
+      model: robot?.name ?? "",
+      pose: { translation: [x, y, 0], rotation: [Math.cos(heading / 2), 0, 0, Math.sin(heading / 2)] },
+      components: robot === undefined ? [] : partPoses(view, robot, setup)
+    });
+    const still = (list: [number, number, number][]): Pose3d[] =>
+      list.map((translation) => ({ translation, rotation: [1, 0, 0, 0] }));
+    const pieces = (variant: string, list: [number, number, number][]) =>
+      objects.push({ type: "gamePiece", variant, poses: still(list), time: view.t });
+    pieces("Pollen", view.pollen);
+    pieces("Pollen", view.held);
+    pieces("Nectar (Red)", view.nectarRed);
+    pieces("Nectar (Blue)", view.nectarBlue);
+    if (field === TIPPING_FIELD) {
+      view.hives.forEach(({ translation, quaternion }, i) =>
+        objects.push({
+          type: "robot",
+          model: HIVE_MODELS[i],
+          pose: { translation, rotation: quaternion },
+          components: []
+        })
+      );
+    }
+    objects.push({ type: "trajectory", color: LAST_SHOT_COLOR, poses: still(view.lastShot) });
   }
-  const year = (id: string) => Number(/(20\d{2})/.exec(id)?.[1] ?? -1);
-  const newest = fields.filter((f) => f.isFTC).sort((a, b) => year(b.id) - year(a.id))[0]?.id;
-  const game = tipping ? TIPPING_FIELD_ID : newest;
-  return {
-    state: { ...layout, sources, ...(game !== undefined ? { game } : {}) },
-    notice:
-      tipping || fields.length === 0
-        ? null
-        : "Tipping field not installed: HIVEs won't tip on screen (the sim still weighs them)."
-  };
+  return { field, objects, score };
 }

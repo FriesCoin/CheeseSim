@@ -2,110 +2,37 @@
   "name": "cheesescope",
   "productName": "CheeseScope",
   "version": "1.3.0",
-  "description": "Robot telemetry application",
+  "description": "Drives a simulated FTC robot with your own TeleOp code",
   "author": {
     "name": "FTC Team 11997 Chopped Cheese in Space",
     "url": "https://github.com/FriesCoin/SolversScope"
   },
   "license": "BSD-3-Clause",
-  "main": "bundles/launcher.js",
+  "main": "bundles/main.js",
   "scripts": {
     "start": "electron bundles/main.js",
     "compile": "rolldown -c",
-    "test:cinematic": "rolldown test/cinematic/run.ts --file bundles/test-cinematic.mjs --format esm --platform node --log-level warn && node bundles/test-cinematic.mjs",
-    "downloads": "node tools/downloads/countDownloads.mjs",
-    "fit": "rolldown tools/fit/fitLog.ts --file bundles/fit-log.mjs --format esm --platform node --log-level warn && node bundles/fit-log.mjs",
-    "test:mp": "rolldown test/multiplayer/mpClient.ts --file bundles/test-mp-client.mjs --no-code-splitting --format esm --platform node --log-level warn && node test/multiplayer/mpTest.mjs",
-    "test:sim": "rolldown test/sim/simTests.ts --file bundles/test-sim.mjs --format esm --platform node --log-level warn && node bundles/test-sim.mjs",
-    "test:robotsim": "rolldown test/robotsim/run.ts --file bundles/test-robotsim.mjs --format esm --platform node --log-level warn && node bundles/test-robotsim.mjs",
-    "ask:library": "rolldown tools/ask/buildLibrary.ts --file bundles/test-ask-library.mjs --format esm --platform node --log-level warn && node bundles/test-ask-library.mjs",
-    "ask:questions": "rolldown tools/ask/writeQuestions.ts --file bundles/test-ask-questions.mjs --format esm --platform node --log-level warn && node bundles/test-ask-questions.mjs",
-    "ask:engine": "node tools/ask/fetchEngine.mjs",
-    "ask:wikipedia": "rolldown tools/ask/wikipedia/buildWikipedia.ts --file bundles/test-ask-wikipedia.mjs --format esm --platform node --log-level warn && node bundles/test-ask-wikipedia.mjs",
-    "test:ask": "rolldown test/ask/askTests.ts --file bundles/test-ask.mjs --format esm --platform node --log-level warn && node bundles/test-ask.mjs",
-    "test:ask-sandbox": "rolldown test/ask/askSandbox.ts --file bundles/test-ask-sandbox.mjs --format esm --platform node --log-level warn && node bundles/test-ask-sandbox.mjs",
-    "test:ask-model": "rolldown test/ask/askModel.ts --file bundles/test-ask-model.mjs --format esm --platform node --log-level warn && node bundles/test-ask-model.mjs",
-    "test:ask-general": "rolldown test/ask/askGeneral.ts --file bundles/test-ask-general.mjs --format esm --platform node --log-level warn && node bundles/test-ask-general.mjs",
-    "test:update": "rolldown test/update/updateTests.ts --file bundles/test-update.mjs --format esm --platform node --log-level warn && node bundles/test-update.mjs",
-    "update:base": "node tools/update/base.cjs",
-    "update:pack": "npm run compile && node tools/update/packUpdate.mjs",
-    "update:publish": "node tools/update/publishUpdate.mjs",
-    "test:cad": "rolldown test/robotsim/cadParts.test.ts --file bundles/test-cad.mjs --format esm --platform node --log-level warn && node bundles/test-cad.mjs",
-    "build": "npm run compile && npm run wasm:compile && npm run docs:build-embed && electron-builder build",
-    "build-linux": "npm run compile && npm run wasm:compile && npm run docs:build-embed && electron-builder build -c.electronVersion=37.10.3",
-    "fast-build": "npm run compile && npm run wasm:compile && npm run docs:build-embed && electron-builder build --dir",
     "watch": "rolldown -c -w",
-    "download-owlet": "rolldown -c --configRunOwletDownload && node runOwletDownload.js",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run typecheck && npm run test:sim && npm run test:cad",
+    "test:sim": "rolldown test/sim/simTests.ts --file bundles/test-sim.mjs --format esm --platform node --log-level warn && node bundles/test-sim.mjs",
+    "test:cad": "rolldown test/robotsim/cadParts.test.ts --file bundles/test-cad.mjs --format esm --platform node --log-level warn && node bundles/test-cad.mjs",
+    "test:robotsim": "rolldown test/robotsim/run.ts --file bundles/test-robotsim.mjs --format esm --platform node --log-level warn && node bundles/test-robotsim.mjs",
     "format": "license-check-and-add add -f file-header-config.json && prettier --write .",
     "check-format": "license-check-and-add check -f file-header-config.json && prettier --check .",
-    "wasm:compile": "node wasmCompile.mjs",
-    "docs:start": "cd docs && npm run start && cd ..",
-    "docs:build": "cd docs && npm run build && cd ..",
-    "docs:build-embed": "cd docs && npm run build-embed && cd ..",
-    "docs:clear": "cd docs && npm run clear && cd ..",
-    "docs:serve": "cd docs && npm run serve && cd ..",
-    "postinstall": "cd docs && npm install && cd .. && node getLicenses.mjs && node tesseractLangDownload.mjs && node bundleLiteAssets.mjs && npm run download-owlet",
-    "test:ask-sandbox-windows": "rolldown test/ask/askSandboxWindows.ts --file bundles/test-ask-sandbox-windows.mjs --format esm --platform node --log-level warn && node bundles/test-ask-sandbox-windows.mjs"
+    "build": "npm run compile && node getLicenses.mjs && electron-builder build"
   },
   "devDependencies": {
-    "@babel/preset-env": "^7.26.0",
-    "@electron/notarize": "^2.1.0",
-    "@mcap/core": "^1.3.0",
-    "@msgpack/msgpack": "^3.0.0-beta2",
-    "@rollup/plugin-babel": "^6.0.4",
-    "@rollup/plugin-typescript": "12.1.1",
-    "@supabase/supabase-js": "^2.120.0",
-    "@types/chart.js": "^2.9.38",
-    "@types/color-convert": "^2.0.3",
-    "@types/compare-versions": "^3.3.0",
-    "@types/download": "^8.0.2",
-    "@types/heatmap.js": "2.0.38",
-    "@types/jsonfile": "^6.1.2",
-    "@types/lzma-native": "^4.0.4",
-    "@types/pngjs": "^6.0.5",
-    "@types/ssh2": "^1.11.13",
     "@types/three": "^0.168.0",
-    "ansi_up": "^6.0.6",
-    "bignumber.js": "^9.1.2",
-    "buffer": "^6.0.3",
     "camera-controls": "^2.9.0",
-    "chart.js": "^4.4.0",
-    "color-convert": "^2.0.1",
-    "compare-versions": "^6.1.1",
     "electron": "^45.3.3",
     "electron-builder": "^26.15.3",
-    "fuse.js": "^7.0.0",
-    "gunzip-file": "^0.1.1",
-    "heatmap.js": "github:jwbonner/heatmap.js#24b4455c95f5e54cb50ab8bb06f9229d30426362",
     "license-check-and-add": "^4.0.5",
-    "mathjs": "11.3.0",
-    "pdfjs-dist": "^6.5.438",
     "prettier": "3.0.3",
     "prettier-plugin-organize-imports": "^4.0.0",
-    "protobufjs": "^8.3.0",
-    "qr-code-styling": "^1.8.4",
     "rolldown": "1.0.2",
-    "rollup-plugin-cleanup": "^3.2.1",
-    "simple-statistics": "^7.8.7",
     "three": "^0.168.0",
-    "tiny-popup-menu": "^1.0.10",
-    "tslib": "^2.6.2",
-    "type-fest": "^4.26.1",
-    "typescript": "5.6.3",
-    "xz-decompress": "^0.2.3"
-  },
-  "dependencies": {
-    "@rev-robotics/revlog-converter": "^2.0.0",
-    "@types/emscripten": "^1.39.13",
-    "@types/ws": "^8.5.13",
-    "check-disk-space": "^3.4.0",
-    "download": "^8.0.0",
-    "jsonfile": "^6.1.0",
-    "lzma-native": "^8.0.6",
-    "pngjs": "^7.0.0",
-    "ssh2": "^1.14.0",
-    "tesseract.js": "^6.0.0",
-    "ws": "^8.18.0"
+    "typescript": "5.6.3"
   },
   "prettier": {
     "printWidth": 120,
@@ -133,110 +60,17 @@
       "bundles/**/*",
       "!bundles/test-*",
       "icons/**/*.png",
-      "!icons/**/*.iconset",
       "bundledAssets/**/*",
       "lite/static/bundledAssets/**/*",
-      "docs/build/**/*",
-      {
-        "filter": [
-          "owlet/${os}-${arch}/*"
-        ]
-      },
-      "@rev-robotics/revlog-converter/**/*",
+      "!node_modules",
       "!**/.*"
     ],
     "extraResources": [
       "LICENSE",
       "ThirdPartyLicenses.txt",
-      "eng.traineddata.gz",
       "simRuntime"
     ],
-    "fileAssociations": [
-      {
-        "ext": "wpilog",
-        "name": "WPILib robot log",
-        "description": "WPILib robot log",
-        "mimeType": "application/x-wpilog",
-        "role": "Viewer",
-        "icon": "icons/app/wpilog-icon"
-      },
-      {
-        "ext": "wpilogxz",
-        "name": "Compressed WPILib robot log",
-        "description": "Compressed WPILib robot log",
-        "mimeType": "application/x-wpilogxz",
-        "role": "Viewer",
-        "icon": "icons/app/wpilogxz-icon"
-      },
-      {
-        "ext": "rlog",
-        "name": "Robot log",
-        "description": "Robot log",
-        "mimeType": "application/x-rlog",
-        "role": "Viewer",
-        "icon": "icons/app/rlog-icon"
-      },
-      {
-        "ext": "hoot",
-        "name": "Hoot robot log",
-        "description": "Hoot robot log",
-        "mimeType": "application/x-hoot",
-        "role": "Viewer",
-        "icon": "icons/app/hoot-icon"
-      },
-      {
-        "ext": "revlog",
-        "name": "REV Robotics CAN log",
-        "description": "REV Robotics CAN log",
-        "mimeType": "application/x-revlog",
-        "role": "Viewer",
-        "icon": "icons/app/revlog-icon"
-      },
-      {
-        "ext": "csv",
-        "name": "Comma-separated values",
-        "description": "Comma-separated values",
-        "mimeType": "text/csv",
-        "role": "Viewer"
-      },
-      {
-        "ext": "dslog",
-        "name": "NI Driver Station log",
-        "description": "NI Driver Station log",
-        "mimeType": "application/x-dslog",
-        "role": "Viewer",
-        "icon": "icons/app/dslog-icon"
-      },
-      {
-        "ext": "dsevents",
-        "name": "NI Driver Station events",
-        "description": "NI Driver Station events",
-        "mimeType": "application/x-dsevents",
-        "role": "Viewer",
-        "icon": "icons/app/dsevents-icon"
-      }
-    ],
     "mac": {
-      "extraResources": [
-        {
-          "from": "askEngine/${os}-${arch}",
-          "to": "askEngine"
-        },
-        {
-          "from": "askModel",
-          "to": "askEngine",
-          "filter": [
-            "*.gguf"
-          ]
-        },
-        {
-          "from": "askWikipedia",
-          "to": "askEngine",
-          "filter": [
-            "wikipedia.db"
-          ]
-        }
-      ],
       "target": "dmg",
       "identity": "-",
       "icon": "icons/app/app-icon.icns",
@@ -245,63 +79,19 @@
       "extendInfo": {
         "CFBundleLocalizations": [
           "en"
-        ],
-        "NSLocalNetworkUsageDescription": "CheeseScope uses the local network to communicate with robots.",
-        "NSUpdateSecurityPolicy": {
-          "AllowPackages": [
-            "58SET3NSX7"
-          ],
-          "AllowProcesses": {
-            "58SET3NSX7": [
-              "WPILibInstaller"
-            ]
-          }
-        }
+        ]
       }
     },
     "linux": {
       "target": [
-        "AppImage",
-        "snap",
-        "flatpak",
-        "deb",
-        "rpm",
-        "pacman"
+        "AppImage"
       ],
       "icon": "icons/app/app-icons-linux",
-      "category": "Utility"
-    },
-    "flatpak": {
-      "runtimeVersion": "22.08",
-      "baseVersion": "22.08"
+      "category": "Development"
     },
     "win": {
       "target": "nsis",
-      "icon": "icons/window-icon.png",
-      "extraResources": [
-        {
-          "from": "askEngine/win-x64",
-          "to": "askEngine"
-        },
-        {
-          "from": "askEngine/win-x64-runtime",
-          "to": "askEngine"
-        },
-        {
-          "from": "bundles/askProcess.js",
-          "to": "askEngine/askProcess.js"
-        },
-        {
-          "from": "askWikipedia",
-          "to": "askEngine",
-          "filter": [
-            "wikipedia.db"
-          ]
-        }
-      ]
-    },
-    "nsis": {
-      "include": "tools/installer.nsh"
+      "icon": "icons/window-icon.png"
     }
   }
 }

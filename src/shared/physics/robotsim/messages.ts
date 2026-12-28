@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-/** Messages between the Drive Sim tab and the process that runs the robot (src/main/robotSim). */
+/** Messages between the page and the process that runs the robot (src/main/robotSim). */
 
 import type { RobotSetup } from "./RobotSetup";
 import type { RobotSimView } from "./RobotSim";
@@ -27,8 +27,7 @@ export type ToSim =
   | { t: "jog"; device: string; value: number | null }
   | { t: "newMatch" }
   | { t: "place"; start: StartPose }
-  | { t: "run"; on: boolean }
-  | { t: "unload" };
+  | { t: "run"; on: boolean };
 
 export type FromSim =
   | { t: "project"; folder: string; name: string; configs: { name: string; path: string }[] }

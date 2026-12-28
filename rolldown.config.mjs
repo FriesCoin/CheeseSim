@@ -1,163 +1,35 @@
 // Copyright (c) 2021-2026 Littleton Robotics
+// Changes Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
 //
 // Use of this source code is governed by a BSD
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-import { getBabelOutputPlugin } from "@rollup/plugin-babel";
-import typescript from "@rollup/plugin-typescript";
-import fs from "fs";
-import { replacePlugin } from "rolldown/plugins";
-import cleanup from "rollup-plugin-cleanup";
+const banner =
+  "// Copyright (c) 2021-2026 Littleton Robotics, FTC Team 23511 Seattle Solvers & FTC Team 11997 Chopped Cheese in Space\n" +
+  "//\n// Use of this source code is governed by a BSD\n// license that can be found in the LICENSE file\n" +
+  "// at the resources directory of this application.\n";
 
-const isWpilib = process.env.ASCOPE_DISTRIBUTION === "WPILIB";
-const isDS = process.env.ASCOPE_DISTRIBUTION === "LITEDS";
-const isLite = process.env.ASCOPE_DISTRIBUTION === "LITE" || isDS;
-const licenseHeader =
-  "// Copyright (c) 2021-2026 Littleton Robotics\n//\n// Use of this source code is governed by a BSD\n// license that can be found in the LICENSE file\n// at the resources directory of this application.\n";
-
-/**
- * @import { RolldownOptions } from "rolldown"
- * @param input {string[]}
- * @param isMain {boolean}
- * @param external {string[]}
- * @returns {RolldownOptions}
- */
-function bundle(input, isMain, external = []) {
-  const packageJson = JSON.parse(
-    fs.readFileSync("package.json", {
-      encoding: "utf-8"
-    })
-  );
-  return {
-    input: input.map((input) => "src/" + input),
-    output: {
-      dir: (isLite ? "lite/static/" : "") + "bundles/",
-      chunkFileNames: "chunk/[name].js",
-      format: isMain ? "cjs" : "es",
-      banner: licenseHeader,
-      minify: isLite || "dce-only",
-      minifyInternalExports: isLite
-    },
-    context: "this",
-    external: external,
-    checks: {
-      pluginTimings: false
-    },
-    plugins: [
-      typescript(),
-      isLite
-        ? getBabelOutputPlugin({
-            presets: [["@babel/preset-env", { modules: false }]],
-            compact: true,
-            targets: "> 0.1%, not dead"
-          })
-        : cleanup({ exclude: /pdfjs-dist/ }), // pdf.js is so big this would take minutes
-      replacePlugin(
-        {
-          __distribution__: isWpilib ? "WPILib" : isDS ? "LiteDS" : isLite ? "Lite" : "CheeseScope",
-          __version__: packageJson.version,
-          __build_date__: new Date().toISOString(),
-          __copyright__: packageJson.build.copyright
-        },
-        {
-          preventAssignment: true
-        }
-      )
-    ],
-    onwarn(message, warn) {
-      // Hide warnings about protobufjs circular dependencies
-      // https://github.com/protobufjs/protobuf.js/issues/1402
-      if (message.code === "CIRCULAR_DEPENDENCY") return;
-      warn(message);
-    }
-  };
-}
-
-export default (cliArgs) => {
-  // Owlet download
-  if (cliArgs.configRunOwletDownload === true) {
-    return [
-      {
-        input: "src/runOwletDownload.ts",
-        output: {
-          file: "runOwletDownload.js",
-          format: "cjs"
-        },
-        context: "this",
-        external: ["download"],
-        plugins: [typescript()],
-        onwarn() {}
-      }
-    ];
+/** @returns {import("rolldown").RolldownOptions} */
+const bundle = (input, node) => ({
+  input: input.map((file) => "src/" + file),
+  platform: node ? "node" : "browser",
+  external: node ? ["electron"] : [],
+  output: {
+    dir: "bundles/",
+    chunkFileNames: "chunk/[name].js",
+    format: node ? "cjs" : "es",
+    banner,
+    minify: "dce-only"
   }
+});
 
-  return [
-    // Main bundles
-    ...(isLite
-      ? [bundle(["main/lite/main.ts"], false)]
-      : [
-          bundle(["main/electron/main.ts"], true, [
-            "electron",
-            "fs",
-            "jsonfile",
-            "net",
-            "os",
-            "ws",
-            "http",
-            "path",
-            "ssh2",
-            "download",
-            "tesseract.js",
-            "lzma-native",
-            "@rev-robotics/revlog-converter"
-          ]),
-          bundle(["main/electron/update/launcher.ts"], true, ["electron", "crypto", "fs", "module", "path", "zlib"]),
-          bundle(["preload.ts"], true, ["electron"]),
-          bundle(["main/robotSim/robotSimProcess.ts"], true, [
-            "child_process",
-            "crypto",
-            "fs",
-            "os",
-            "path",
-            "readline"
-          ]),
-          bundle(["main/ask/askProcess.ts"], true, ["fs", "path"]),
-          bundle(["main/ask/askSeal.ts"], true, ["child_process", "fs", "path"])
-        ]),
-
-    // App bundles
-    bundle(
-      [
-        "hub/hub.ts",
-        ...(!isLite ? ["satellite.ts", "cinematic.ts"] : []),
-
-        "editRange.ts",
-        "unitConversion.ts",
-        "renameTab.ts",
-        "sourceListHelp.ts",
-        "betaWelcome.ts",
-        "licenses.ts",
-        "download.ts",
-        ...(!isLite ? ["export.ts"] : []),
-        ...(!isDS ? ["preferences.ts", "editFov.ts"] : []),
-        ...(isLite && !isDS ? ["uploadAsset.ts"] : []),
-
-        "hub/dataSources/wpilog/wpilogWorker.ts",
-        ...(isLite ? ["main/lite/xzWorker.ts"] : []),
-        ...(!isLite ? ["hub/exportWorker.ts", "hub/shotLabWorker.ts", "hub/askManualWorker.ts"] : []),
-        ...(!isDS
-          ? [
-              "hub/dataSources/csv/csvWorker.ts",
-              "hub/dataSources/rlog/rlogWorker.ts",
-              "hub/dataSources/roadrunnerlog/roadRunnerWorker.ts",
-              "hub/dataSources/dslog/dsLogWorker.ts",
-              "shared/renderers/field3d/workers/loadField.ts",
-              "shared/renderers/field3d/workers/loadRobot.ts"
-            ]
-          : [])
-      ],
-      false
-    )
-  ];
-};
+export default [
+  bundle(["main/electron/main.ts"], true),
+  bundle(["preload.ts"], true),
+  bundle(["main/robotSim/robotSimProcess.ts"], true),
+  bundle(
+    ["hub/hub.ts", "shared/renderers/field3d/workers/loadField.ts", "shared/renderers/field3d/workers/loadRobot.ts"],
+    false
+  )
+];

@@ -80,14 +80,9 @@
   }
 }
 
-/* While a 3D field or robot loads (div.spinner-cubes-container in renderers.css shows it at half size) */
+/* While a field or robot loads (placed by app.css) */
 
-div.planet-loader {
-  width: 150px;
-  height: 150px;
-}
-
-div.spinner-cubes-container.animating div.planet-loader {
+.field-3d-loading.animating {
   background: url("planet.svg") center / contain no-repeat;
 }
 

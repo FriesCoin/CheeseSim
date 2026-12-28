@@ -10,19 +10,15 @@
  * Points are either MADE (nothing can take them away: TIPs, fouls, and everything else once it has been judged) or PENDING
  * (they only count when the period or the match ends: balls in a raised CELL and in a GARDEN, LEAVE, PARK).
  *
- * It only needs positions in the FTC log frame, so the Drive Sim, Drive Competition and a replayed log are all scored the
- * same way. Pure (no DOM, no log), so `npm run test:sim` can check it.
+ * It only needs positions in the drawing frame. Pure (no DOM), so `npm run test:sim` can check it.
  */
 
-import { DrivetrainConfig, robotCorners } from "./DriveSim";
 import { Alliance, BIOBUZZ } from "./GamePresets";
 import { FTC_FIELD } from "./PhysicsEngine";
 import { NECTAR_RADIUS, POLLEN_RADIUS } from "./PiecePhysics";
-import { GAME_PIECES } from "./RobotConstants";
+import { GAME_PIECES, IN } from "./RobotConstants";
 import { TIP_GRAMS, TeleopWorld } from "./TeleopWorld";
 import type { Vector3 } from "./vector";
-
-const IN = 0.0254;
 
 /** Match points from the Competition Manual (TU15), Table 10-2. FLOWERs are left out: no sim puts NECTAR in one. */
 export const POINTS = { leave: 3, park: 5, tip: 20, cell: 2, garden: 1 };
@@ -47,8 +43,8 @@ export type ScoreSide = {
   pending: Points;
   /** HIVE TIPs in this match. Each one lets the drive team bring in 1 NECTAR. */
   tips: number;
-  /** POLLEN that would still tip its HIVE (0 = heavy enough, null = the log doesn't say). */
-  toTip: number | null;
+  /** POLLEN that would still tip its HIVE (0 = heavy enough). */
+  toTip: number;
   /** Its robots, for the breakdown. */
   names: string[];
 };
@@ -56,8 +52,8 @@ export type ScoreSide = {
 export type LiveScore = {
   /** Your alliance: its end of the bar says YOU. */
   me: Alliance;
-  period: "PRE-MATCH" | "AUTONOMOUS" | "TRANSITION" | "TELEOP" | "FINAL" | "PRACTICE";
-  /** Seconds left in the period (PRACTICE: seconds so far). */
+  period: "PRE-MATCH" | "AUTONOMOUS" | "TRANSITION" | "TELEOP" | "FINAL";
+  /** Seconds left in the period. */
   clock: number;
   red: ScoreSide;
   blue: ScoreSide;
@@ -98,7 +94,7 @@ function unrotate(v: Vector3, q: HivePose["quaternion"]): Vector3 {
   return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)];
 }
 
-/** Counts the balls that matter to each alliance. Positions and HIVE poses are in the FTC log frame (m). */
+/** Counts the balls that matter to each alliance. Positions and HIVE poses are in the drawing frame (m). */
 export function countBalls(
   hives: Record<Alliance, HivePose>,
   pollen: Vector3[],
@@ -115,9 +111,9 @@ export function countBalls(
         along > CELL_NEAR && along < CELL_MOUTH && Math.abs(y) < CELL_HALF_WIDTH && z > CELL_BOTTOM && z < CELL_TOP
       );
     };
-    const garden = BIOBUZZ.zones.find((zone) => zone.kind === "garden" && zone.alliance === alliance)!;
+    const garden = BIOBUZZ.zones.garden[alliance];
     const inGarden = (radius: number) => (ball: Vector3) => {
-      // Log frame -> sim frame, which the zones are in (see simToLogTranslation)
+      // Drawing frame -> field frame, which the zones are in (see simToLogTranslation)
       const [x, y] = [ball[1], -ball[0]];
       return (
         ball[2] < radius + FLOOR_SLACK &&
@@ -140,7 +136,7 @@ export function countBalls(
   return { red: count("red"), blue: count("blue") };
 }
 
-/** The same for a simulated field. */
+/** The same for a simulated field (the tests). */
 export function worldBalls(world: TeleopWorld): Record<Alliance, AllianceBalls> {
   return countBalls({ red: world.hivePose("red"), blue: world.hivePose("blue") }, world.pollenLog(), [
     ...world.nectarLog("red"),
@@ -157,20 +153,33 @@ export function ballPoints(balls: AllianceBalls | undefined): Points {
 // -------------------------------------------------------------------------------------------- Robots
 
 type Stance = { x: number; y: number; heading: number };
-type Frame = Pick<DrivetrainConfig, "length" | "width" | "frameOffset">;
+/** The robot's outside size, and how far its middle is ahead of the pose point (m). */
+export type Frame = { length: number; width: number; ahead: number };
 /** Closer to the wall than this counts as touching it. */
 const WALL_TOUCH = 1.5 * IN;
 
-/** The robot touches the perimeter wall, so it has not LEFT. Sim frame. */
+/** The four corners of the robot's frame (field frame, m). */
+function robotCorners(robot: Stance, frame: Frame): [number, number][] {
+  const c = Math.cos(robot.heading);
+  const s = Math.sin(robot.heading);
+  return [-1, 1].flatMap((end) =>
+    [-1, 1].map((side): [number, number] => {
+      const x = frame.ahead + (end * frame.length) / 2;
+      const y = (side * frame.width) / 2;
+      return [robot.x + x * c - y * s, robot.y + x * s + y * c];
+    })
+  );
+}
+
+/** The robot touches the perimeter wall, so it has not LEFT. Field frame. */
 export function touchingWall(robot: Stance, frame: Frame): boolean {
   const limit = FTC_FIELD.halfX - WALL_TOUCH;
   return robotCorners(robot, frame).some((p) => Math.abs(p[0]) >= limit || Math.abs(p[1]) >= limit);
 }
 
-/** The robot is at least partly in its alliance's LOADING ZONE: PARKED. Sim frame. */
+/** The robot is at least partly in its alliance's LOADING ZONE: PARKED. Field frame. */
 export function inLoadingZone(robot: Stance, frame: Frame, alliance: Alliance): boolean {
-  const zone = BIOBUZZ.zones.find((z) => z.kind === "loading" && z.alliance === alliance);
-  if (zone === undefined) return false;
+  const zone = BIOBUZZ.zones.loading[alliance];
   const corners = robotCorners(robot, frame);
   const xs = corners.map((p) => p[0]);
   const ys = corners.map((p) => p[1]);

@@ -1,6 +1,3 @@
 node_modules
 dist
 bundles
-src/licenses.json
-docs/build
-xrwww/ask/library.json

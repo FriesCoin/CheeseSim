@@ -18,6 +18,7 @@ import makeEvergreenField from "./field3d/EvergreenField";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
 import MoonArena from "./field3d/MoonArena";
 import ObjectManager from "./field3d/ObjectManager";
+import disposeObject from "./field3d/disposeObject";
 import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
 import RobotManager from "./field3d/objectManagers/RobotManager";
 import TrajectoryManager from "./field3d/objectManagers/TrajectoryManager";
@@ -183,10 +184,10 @@ export default class Field3dRendererImpl {
       if (startPx && event.clientX === startPx[0] && event.clientY === startPx[1]) {
         let robotConfig = window.assets?.robots.find((robotData) => robotData.name === this.primaryRobotModel);
         let cameraList = robotConfig === undefined ? [] : robotConfig.cameras.map((camera) => camera.name);
-        window.sendMainMessage("camera-menu", {
-          options: cameraList,
+        window.host.send("camera-menu", {
+          cameras: cameraList,
           position: [event.clientX, event.clientY],
-          selectedIndex: this.cameraIndex >= cameraList.length ? CameraIndexEnum.OrbitField : this.cameraIndex,
+          selected: this.cameraIndex >= cameraList.length ? CameraIndexEnum.OrbitField : this.cameraIndex,
           fov: this.orbitFov
         });
       }
@@ -273,7 +274,7 @@ export default class Field3dRendererImpl {
 
     // Create key bindings
     window.addEventListener("keydown", (event) => {
-      if (window.platform === "darwin" ? event.metaKey : event.ctrlKey) return;
+      if (window.host.platform === "darwin" ? event.metaKey : event.ctrlKey) return;
       if (
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLTextAreaElement ||
@@ -766,8 +767,7 @@ export default class Field3dRendererImpl {
       }
 
       // Update camera alert
-      this.alert.hidden =
-        this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera || this.primaryRobotGroup.visible;
+      this.alert.hidden = this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera || this.primaryRobotGroup.visible;
       this.alert.innerText = "The robot isn't on the field yet.";
 
       // Update camera FOV
@@ -819,19 +819,4 @@ enum CameraIndexEnum {
   OrbitRobot = -2,
   /** The others follow it: blue right, red left, red right (CheeseScopeAssets driverStations). */
   DriverBlueLeft = -4
-}
-
-/** Disposes of all materials and geometries in object. */
-function disposeObject(object: THREE.Object3D) {
-  object.traverse((node) => {
-    let mesh = node as THREE.Mesh;
-    if (mesh.isMesh) {
-      mesh.geometry.dispose();
-      if (Array.isArray(mesh.material)) {
-        mesh.material.forEach((material) => material.dispose());
-      } else {
-        mesh.material.dispose();
-      }
-    }
-  });
 }

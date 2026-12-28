@@ -1,17 +1,12 @@
 {
   "ignore": [
-    "**/!(*.js|*.mjs|*.ts|*.tsx|*.swift|*.html|*.css|*.c|*.h|*.metal|*.py)",
+    "**/!(*.js|*.mjs|*.ts|*.html|*.css|*.java)",
     "bundles",
-    "docs/build",
-    "docs/.docusaurus",
-    "runOwletDownload.js",
-    "src/hub/dataSources/schema/spark/*",
-    "src/hub/dataSources/ftcdashboard/configReducer.ts",
-    "src/hub/dataSources/ftcdashboard/configTypes.ts"
+    "node_modules"
   ],
   "license": "file-header.txt",
   "licenseFormats": {
-    "js|ts|mjs|tsx|swift|c|h|metal": {
+    "js|ts|mjs|java": {
       "append": "",
       "eachLine": {
         "prepend": "// "
@@ -29,12 +24,6 @@
       "append": "*/\n",
       "eachLine": {
         "prepend": "  "
-      }
-    },
-    "python": {
-      "append": "",
-      "eachLine": {
-        "prepend": "# "
       }
     }
   },

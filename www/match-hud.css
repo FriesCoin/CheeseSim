@@ -350,15 +350,6 @@ button.match-hud-toggle.needs-show {
   animation: match-hud-burst 1.9s cubic-bezier(0.15, 0.75, 0.35, 1) both;
 }
 
-/* Driving tabs: the bar replaces the old banner, and the key hints sit above it */
-.drivesim-stage:has(.match-hud:not([hidden])) .match-banner {
-  display: none !important;
-}
-
-.drivesim-stage:has(.match-hud:not([hidden]):not(.moved)) .drivesim-hud3d {
-  padding-bottom: clamp(110px, 21cqw, 160px);
-}
-
 @keyframes match-hud-shine {
   from {
     background-position: 130% 0;

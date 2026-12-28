@@ -47,9 +47,9 @@ function escapeHtml(text: string): string {
   );
 }
 
-function formatClock({ clock, period }: LiveScore): string {
-  // A countdown shows 0:30 until that second is used up; practice counts up
-  const seconds = period === "PRACTICE" ? Math.floor(clock) : Math.ceil(clock - 1e-9);
+function formatClock({ clock }: LiveScore): string {
+  // A countdown shows 0:30 until that second is used up
+  const seconds = Math.ceil(clock - 1e-9);
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
 
@@ -92,7 +92,6 @@ export function getPills(score: LiveScore): Pill[] {
 
 function noteOf(score: LiveScore, side: ScoreSide): string {
   if (score.period === "FINAL") return side.tips === 1 ? "1 TIP" : side.tips + " TIPS";
-  if (side.toTip === null) return "";
   return side.toTip === 0 ? "TIPPING" : side.toTip + " MORE TO TIP";
 }
 
@@ -157,44 +156,52 @@ function confettiHtml(alliance: Alliance): string {
 }
 
 export default class MatchHud {
-  /** Only one scoreboard shows at a time (Multi Field panes, extra tabs): the first view to draw it keeps it. */
-  private static owner: { hud: MatchHud; lastSeen: number } | null = null;
-  private static hidden: boolean | null = null;
-
-  private root: HTMLElement | null = null;
+  private root = document.createElement("div");
   private content = document.createElement("div");
-  private toggle: HTMLButtonElement | null = null;
+  private toggle = document.createElement("button");
+  private hidden = false;
   private lastHtml = "";
   private open = false;
   /** The score drawn last, and when: how a new TIP shows up. */
   private last: { score: LiveScore; at: number } | null = null;
   private tippedAt = { red: -Infinity, blue: -Infinity };
 
-  constructor(private container: HTMLElement) {}
+  constructor(private container: HTMLElement) {
+    try {
+      this.hidden = localStorage.getItem(HIDDEN_KEY) === "1";
+    } catch {}
+    this.root.className = "match-hud";
+    this.root.hidden = true;
+    this.content.className = "content";
+    this.root.append(this.content);
+    this.enablePointer(this.root);
+    this.toggle.className = "match-hud-toggle";
+    this.toggle.hidden = true;
+    this.toggle.addEventListener("click", () => {
+      this.hidden = !this.hidden;
+      try {
+        localStorage.setItem(HIDDEN_KEY, this.hidden ? "1" : "0");
+      } catch {}
+      this.toggle.blur(); // Keep the driving keys off the button
+    });
+    container.append(this.root, this.toggle);
+  }
 
   update(score: LiveScore | null) {
-    const now = performance.now();
-    const owner = MatchHud.owner;
-    const taken = owner !== null && owner.hud !== this && now - owner.lastSeen < 750;
-    if (score === null || taken) {
-      if (this.root !== null) this.root.hidden = true;
-      if (this.toggle !== null) this.toggle.hidden = true;
-      return;
-    }
-    MatchHud.owner = { hud: this, lastSeen: now };
-    const { root, toggle } = this.build();
-    toggle.hidden = false;
-    toggle.textContent = MatchHud.hidden ? "Show scoreboard" : "Hide scoreboard";
-    toggle.classList.toggle("needs-show", MatchHud.hidden === true);
-    root.hidden = MatchHud.hidden === true;
-    const html = hudHtml(score, [...this.tipCallouts(score, now), ...getPills(score)], this.open);
+    this.toggle.hidden = score === null;
+    this.root.hidden = score === null || this.hidden;
+    if (score === null) return;
+    this.toggle.textContent = this.hidden ? "Show scoreboard" : "Hide scoreboard";
+    this.toggle.classList.toggle("needs-show", this.hidden);
+    const html = hudHtml(score, [...this.tipCallouts(score), ...getPills(score)], this.open);
     if (html === this.lastHtml) return;
     this.lastHtml = html;
     this.content.innerHTML = html;
   }
 
-  /** Calls out a TIP as its points come in. A jump on the timeline is not a TIP, only a change between two frames. */
-  private tipCallouts(score: LiveScore, now: number): Pill[] {
+  /** Calls out a TIP as its points come in. Only a change between two frames is a TIP. */
+  private tipCallouts(score: LiveScore): Pill[] {
+    const now = performance.now();
     const last = this.last;
     this.last = { score, at: now };
     const live = last !== null && now - last.at < 500 && Math.abs(score.clock - last.score.clock) < 1;
@@ -204,41 +211,12 @@ export default class MatchHud {
         const burst = document.createElement("div");
         burst.className = "burst " + alliance;
         burst.innerHTML = confettiHtml(alliance);
-        this.root?.append(burst);
+        this.root.append(burst);
         setTimeout(() => burst.remove(), TIP_CALLOUT_MS);
       }
       const showing = now - this.tippedAt[alliance] < TIP_CALLOUT_MS;
       return showing ? [{ text: alliance + " HIVE tipped!", tone: alliance }] : [];
     });
-  }
-
-  private build(): { root: HTMLElement; toggle: HTMLButtonElement } {
-    if (MatchHud.hidden === null) {
-      try {
-        MatchHud.hidden = localStorage.getItem(HIDDEN_KEY) === "1";
-      } catch {
-        MatchHud.hidden = false;
-      }
-    }
-    if (this.root !== null && this.toggle !== null) return { root: this.root, toggle: this.toggle };
-    const root = document.createElement("div");
-    root.className = "match-hud";
-    this.content.className = "content";
-    root.append(this.content);
-    this.enablePointer(root);
-    const toggle = document.createElement("button");
-    toggle.className = "match-hud-toggle";
-    toggle.addEventListener("click", () => {
-      MatchHud.hidden = !MatchHud.hidden;
-      try {
-        localStorage.setItem(HIDDEN_KEY, MatchHud.hidden ? "1" : "0");
-      } catch {}
-      toggle.blur(); // Keep the driving keys off the button
-    });
-    this.container.append(root, toggle);
-    this.root = root;
-    this.toggle = toggle;
-    return { root, toggle };
   }
 
   /** Drag to move (kept inside the view), click the clock for the breakdown, double-click to reset. */

@@ -30,7 +30,6 @@ export type { Vector3 } from "./vector";
 // ---------------------------------------------------------------------------------------------
 
 export interface GamePieceProperties {
-  name: string;
   /** kg */
   mass: number;
   /** m */
@@ -310,7 +309,12 @@ export class PhysicsEngine {
     for (const solid of this.field.solids ?? []) {
       const contact = solidContact(solid, state.position, r);
       if (contact === null) continue;
-      planes.push({ surface: "element", normal: contact.normal, distance: contact.distance, restitution: solid.restitution });
+      planes.push({
+        surface: "element",
+        normal: contact.normal,
+        distance: contact.distance,
+        restitution: solid.restitution
+      });
     }
 
     const betaT = this.piece.tangentialRestitution ?? 0.2;
@@ -398,7 +402,6 @@ export class PhysicsEngine {
     }
     return state;
   }
-
 }
 
 /** Integrates a quaternion with the average angular velocity over the step (exact for constant w). */

@@ -5,8 +5,7 @@
 // at the root directory of this project.
 
 import * as THREE from "three";
-import { Pose3d } from "../../geometry";
-import { rotation3dToQuaternion } from "../Field3dRendererImpl";
+import { Pose3d, rotation3dToQuaternion } from "../../geometry";
 
 export default class ResizableInstancedMesh {
   private parent: THREE.Object3D;

@@ -1,0 +1,660 @@
+/*
+  Copyright (c) 2021-2026 Littleton Robotics & FTC Team 23511 Seattle Solvers
+  Changes Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+
+  Use of this source code is governed by a BSD
+  license that can be found in the LICENSE file
+  at the root directory of this project.
+*/
+
+/* The window: top bar, side panel, field. Colors and shapes: tokens.css. Buttons and fields: controls.css. */
+
+:root {
+  --top: 44px;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  background-color: var(--cs-window);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------- Top bar (you can drag the window by it) */
+
+#top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: var(--top);
+  padding: 0 10px 0 14px;
+  -webkit-app-region: drag;
+}
+
+#top button {
+  -webkit-app-region: no-drag;
+}
+
+/* Room for the window's own buttons */
+body.on-darwin:not(.fullscreen) #top {
+  padding-left: 84px;
+}
+
+body.on-win32:not(.fullscreen) #top {
+  padding-right: 150px;
+}
+
+#top .logo {
+  width: 30px;
+  height: 30px;
+}
+
+#top .name {
+  flex: 1;
+  font-family: var(--cs-font-display);
+  font-size: 19px;
+}
+
+#settings {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+#settings > img {
+  width: 20px;
+}
+
+main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+/* ---------------------------------------------------------------- Side panel */
+
+#side {
+  flex: 0 0 344px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background-color: var(--cs-surface);
+  user-select: text;
+}
+
+#side .pages {
+  flex: none;
+  margin: 12px 14px 0;
+}
+
+#side .page {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 22px;
+  overflow-y: auto;
+}
+
+#side h2 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#side .page > :first-child {
+  margin-top: 16px;
+}
+
+#side fieldset {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  border: none;
+}
+
+#side fieldset:disabled {
+  opacity: 0.55;
+}
+
+#side details {
+  margin-bottom: 4px;
+}
+
+#side details details {
+  margin-left: 10px;
+}
+
+#side summary {
+  padding: 9px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--cs-r-small);
+  cursor: pointer;
+}
+
+#side summary::marker {
+  color: var(--cs-text-dim);
+}
+
+/* Names from the code */
+#side details details summary {
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+#side input[type="text"],
+#side select.wide {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+#side select.wide {
+  height: 34px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.station button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 14px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 82px 56px;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 0 3px 4px;
+}
+
+.form-row.select {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.form-row.checkbox {
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.form-row input[type="number"],
+.form-row select {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.form-row input + span {
+  font-size: 12px;
+  color: var(--cs-text-dim);
+}
+
+.form-row.checkbox input + span {
+  font-size: inherit;
+  color: inherit;
+}
+
+.form-row .segmented {
+  grid-column: 2;
+}
+
+.form-row .segmented button {
+  padding: 4px 6px 5px;
+}
+
+.note {
+  margin: 2px 0 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--cs-text-dim);
+}
+
+.status {
+  padding: 9px 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  background-color: var(--cs-surface-2);
+  border-radius: var(--cs-r);
+}
+
+.status.ok {
+  background-color: var(--cs-go-soft);
+}
+
+.status.warn {
+  background-color: var(--cs-warn-soft);
+}
+
+/* Working on it: stripes move along the bottom */
+.status.busy {
+  position: relative;
+  overflow: hidden;
+}
+
+.status.busy::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: repeating-linear-gradient(115deg, var(--cs-go) 0 10px, var(--cs-go-lip) 10px 20px);
+  background-size: 22px 100%;
+  animation: busy 0.7s linear infinite;
+}
+
+@keyframes busy {
+  to {
+    background-position-x: 22px;
+  }
+}
+
+.project-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.code-box {
+  max-height: 260px;
+  margin: 8px 0;
+  padding: 9px 11px;
+  overflow: auto;
+  font-family: var(--cs-font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background-color: var(--cs-input);
+  border-radius: var(--cs-r);
+}
+
+.code-box:empty {
+  display: none;
+}
+
+#side .log-page {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 14px;
+}
+
+.log-box {
+  flex: 1;
+  max-height: none;
+  margin: 0;
+}
+
+.log-box .bad {
+  color: var(--cs-bad);
+}
+
+.result {
+  margin: 2px 0 5px 4px;
+  font-size: 12px;
+  color: var(--cs-go-ink);
+}
+
+.live-values {
+  min-height: 15px;
+  padding: 2px 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-dim);
+}
+
+.problems {
+  margin: 10px 0;
+  padding: 9px 13px;
+  font-size: 12px;
+  line-height: 1.45;
+  background-color: var(--cs-warn-soft);
+  border-radius: var(--cs-r);
+}
+
+.problems.ok {
+  background-color: var(--cs-go-soft);
+}
+
+.test-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px;
+}
+
+.test-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.test-row span {
+  width: 56px;
+}
+
+.keys {
+  margin-top: 14px;
+}
+
+.keys dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 12px;
+  align-items: center;
+  margin: 0;
+}
+
+.keys dd {
+  margin: 0;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 12px;
+  margin-right: 3px;
+  padding: 2px 6px 3px;
+  font: 600 12px var(--cs-font-body);
+  text-align: center;
+  background-color: var(--cs-surface-3);
+  border-radius: 6px;
+}
+
+/* ---------------------------------------------------------------- The field */
+
+.field-view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-top-left-radius: var(--cs-r-big);
+  background-color: #120b1e;
+}
+
+.field-view:focus-visible {
+  outline: none;
+}
+
+.field-3d-canvas-container {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.field-3d-canvas {
+  position: absolute;
+  outline: none;
+}
+
+.field-3d-canvas:not(.fixed) {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.field-3d-canvas.fixed {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.field-3d-alert {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  color: #ffd98a;
+  background-color: rgba(30, 20, 48, 0.84);
+  border-radius: 12px;
+}
+
+/* While a field or robot loads. What it shows: boot/boot.css */
+.field-3d-loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150px;
+  height: 150px;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.6);
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.2s ease-out;
+  pointer-events: none;
+}
+
+.field-3d-loading.visible {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+/* Over the field: always dark plum glass, in both themes (the field behind it doesn't change either) */
+.hud {
+  --glass: rgba(30, 20, 48, 0.76);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #f4eefc;
+  pointer-events: none;
+}
+
+.hud .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-width: calc(100% - 330px);
+}
+
+.hud .row > span,
+.hud .notice {
+  padding: 5px 11px;
+  background-color: var(--glass);
+  border-radius: 10px;
+}
+
+.hud .stats {
+  font-variant-numeric: tabular-nums;
+}
+
+.hud .op > span {
+  font-weight: 700;
+}
+
+.hud .op .init,
+.hud .notice {
+  color: #ffd98a;
+}
+
+.hud .op .running {
+  color: #a5ec97;
+}
+
+.hud .pads {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+}
+
+.hud .pad {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 300px;
+  padding: 5px 13px 5px 8px;
+  background-color: var(--glass);
+  border-radius: 14px;
+}
+
+.hud .pad.ready {
+  color: #ffd98a;
+}
+
+.hud .pad.live {
+  color: #a5ec97;
+}
+
+.hud .pad-icon {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- Dialogs: a little counter under the awning */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(18, 11, 30, 0.62);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  color: var(--cs-text);
+  background-color: var(--cs-bg);
+  border-radius: var(--cs-r-big);
+  box-shadow: var(--cs-float);
+  overflow: hidden;
+}
+
+.dialog-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px 12px 24px;
+}
+
+.dialog-titles {
+  flex: 1;
+}
+
+.dialog-title {
+  font-family: var(--cs-font-display);
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.dialog-subtitle {
+  margin-top: 5px;
+  line-height: 1.45;
+  color: var(--cs-text-dim);
+}
+
+.dialog-close {
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  font-size: 14px;
+  border-radius: 50%;
+}
+
+/* Choose moving parts (src/hub/cadPartPicker.ts) */
+
+.cadpicker {
+  width: min(1100px, 92vw);
+  height: min(760px, 88vh);
+}
+
+.cadpicker-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.cadpicker-view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cadpicker-view canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.cadpicker-status {
+  position: absolute;
+  z-index: 1;
+  left: 16px;
+  right: 16px;
+  top: 16px;
+  color: #f4eefc;
+}
+
+.cadpicker-side {
+  flex: 0 0 272px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 16px 16px;
+  overflow-y: auto;
+}
+
+.cadpicker-side .part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  border-radius: var(--cs-r);
+}
+
+.cadpicker-side .part.active {
+  background-color: var(--cs-pick-soft);
+}
+
+.cadpicker-side .part span {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+}
+
+.cadpicker-side .part input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cadpicker-side .part small {
+  font-size: 11.5px;
+  color: var(--cs-text-dim);
+  white-space: nowrap;
+}
+
+.cadpicker-side .group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cadpicker-side .hover {
+  flex: 1;
+  font-size: 12px;
+  color: var(--cs-text-dim);
+  overflow-wrap: anywhere;
+}

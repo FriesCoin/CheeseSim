@@ -272,7 +272,9 @@ export function loadSignArtwork(url: string): Promise<HTMLCanvasElement | null> 
           return;
         }
         const cropped = makeCanvas(maxX - minX + 1, maxY - minY + 1);
-        cropped.getContext("2d")!.drawImage(full, minX, minY, cropped.width, cropped.height, 0, 0, cropped.width, cropped.height);
+        cropped
+          .getContext("2d")!
+          .drawImage(full, minX, minY, cropped.width, cropped.height, 0, 0, cropped.width, cropped.height);
         resolve(cropped);
       } catch {
         resolve(null);
@@ -358,7 +360,9 @@ export function mapAprilTagPlate(mesh: THREE.Mesh) {
   }
   const long = principalAxis(covariance, new THREE.Vector3(1, 0.3, 0.1));
   const deflated = covariance.map((row, r) =>
-    row.map((value, k) => value - (long.getComponent(r) * long.getComponent(k)) * long.dot(principalAxisTimes(covariance, long)))
+    row.map(
+      (value, k) => value - long.getComponent(r) * long.getComponent(k) * long.dot(principalAxisTimes(covariance, long))
+    )
   );
   let short = principalAxis(deflated, new THREE.Vector3(0.1, 1, 0.3));
   short = short.sub(long.clone().multiplyScalar(short.dot(long))).normalize();
@@ -480,7 +484,11 @@ function mapSign(mesh: THREE.Mesh) {
 type DetailMode = "cinematic" | "standard" | "low-power";
 
 /** Physically based in cinematic mode, the cheap Phong look otherwise (like the rest of the field). */
-function makeDetailMaterial(map: THREE.Texture | null, mode: DetailMode, side: THREE.Side = THREE.DoubleSide): THREE.Material {
+function makeDetailMaterial(
+  map: THREE.Texture | null,
+  mode: DetailMode,
+  side: THREE.Side = THREE.DoubleSide
+): THREE.Material {
   return mode === "cinematic"
     ? new THREE.MeshPhysicalMaterial({
         map: map,

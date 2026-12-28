@@ -1,0 +1,687 @@
+// Copyright (c) 2021-2026 Littleton Robotics & FTC Team 23511 Seattle Solvers
+// Changes Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/**
+ * Your robot, driven by your own compiled code. The robot project is built and its OpModes run unchanged in a Java process
+ * (src/main/robotSim) whose Control Hub is emulated; its motors, servos and sensors are those set up on the Hardware page, in
+ * physics (src/shared/physics/robotsim). Nothing about the robot's behavior is in here: a button does only what the code maps
+ * it to.
+ */
+
+import type { Config3dRobot } from "../shared/CheeseScopeAssets";
+import type { HostRequest, ToMain } from "../shared/WindowMessages";
+import { TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shared/physics/FieldScore";
+import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
+import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
+import {
+  Mechanism,
+  RobotSetup,
+  emptySetup,
+  mergeSetup,
+  readRobotConfig,
+  writeRobotConfig
+} from "../shared/physics/robotsim/RobotSetup";
+import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
+import RunScore from "../shared/physics/robotsim/RunScore";
+import { teamRobot } from "../shared/physics/robotsim/TeamRobot";
+import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/robotsim/messages";
+import FieldView, { Hud } from "./FieldView";
+import { openCadPartPicker } from "./cadPartPicker";
+import Gamepads, { NEUTRAL, Pad } from "./gamepads";
+import RobotHardwarePanel from "./robotHardware";
+import { fieldNotice, robotChoices, robotModel } from "./simField";
+
+const IN = 0.0254;
+/** Your robot, start spot and project are kept here. (The name is from the app's first version: people's robots are in it.) */
+const SAVED_KEY = "solversscope.robotSimSetup";
+/** How often the controllers are read (ms), and the longest their state goes without being sent again. */
+const PAD_PERIOD_MS = 10;
+const PAD_REPEAT_MS = 40;
+/** How often the numbers on the Hardware page and the log are redrawn (ms). */
+const SLOW_MS = 200;
+const LOG_LINES = 400;
+
+type StartChoice = "blue" | "red" | "custom";
+type Config = {
+  setup: RobotSetup;
+  robotModel: string;
+  startAt: StartChoice;
+  start: StartPose;
+  project: string;
+  opMode: string;
+  /** Which CAD the mechanisms' part links are for, and the links made for other CADs (by CAD name, then mechanism). */
+  riggedFor: string;
+  rigs: Record<string, Record<string, Mechanism["cad"]>>;
+};
+
+function newConfig(): Config {
+  return {
+    setup: teamRobot(),
+    robotModel: "",
+    startAt: "blue",
+    start: { x: -1.2, y: -1.2, headingDeg: 0 },
+    project: "",
+    opMode: "",
+    riggedFor: TEAM_CAD,
+    rigs: {}
+  };
+}
+
+function mergeConfig(saved: any): Config {
+  const base = newConfig();
+  if (typeof saved !== "object" || saved === null) return base;
+  return {
+    setup: saved.setup !== undefined ? mergeSetup(saved.setup) : base.setup,
+    robotModel: typeof saved.robotModel === "string" ? saved.robotModel : base.robotModel,
+    startAt: saved.startAt === "red" || saved.startAt === "custom" ? saved.startAt : "blue",
+    start: { ...base.start, ...saved.start },
+    project: typeof saved.project === "string" ? saved.project : "",
+    opMode: typeof saved.opMode === "string" ? saved.opMode : "",
+    riggedFor: typeof saved.riggedFor === "string" ? saved.riggedFor : TEAM_CAD,
+    rigs: typeof saved.rigs === "object" && saved.rigs !== null ? saved.rigs : {}
+  };
+}
+
+function loadSaved(): Config {
+  try {
+    const text = window.localStorage.getItem(SAVED_KEY);
+    return text === null ? newConfig() : mergeConfig(JSON.parse(text));
+  } catch {
+    return newConfig();
+  }
+}
+
+const COLORS_OF = { ready: "ok", error: "warn", building: "busy", starting: "busy", off: "" } as const;
+
+export default class DriveSim {
+  private config = loadSaved();
+  private el: Record<string, HTMLElement> = {};
+  private hardware: RobotHardwarePanel;
+  private gamepads = new Gamepads();
+  private page: "drive" | "hardware" | "log" = "drive";
+
+  private status: Extract<FromSim, { t: "status" }> = { t: "status", s: "off", text: "Robot code not loaded" };
+  private projectName = "";
+  private configs: { name: string; path: string }[] = [];
+  private ops: OpModeInfo[] = [];
+  /** The hardware the loaded code was given (the code finds its devices when it loads). */
+  private loadedHardware = "";
+  private opState: { name: string; state: "init" | "running" | "stopped"; error?: string } | null = null;
+  private runStart: number | null = null;
+  private logLines: { text: string; bad: boolean }[] = [];
+  private logDirty = false;
+  private view: RobotSimView | null = null;
+  private runScore = new RunScore();
+
+  private pads: Pad[] = [];
+  private lastPad = "";
+  private lastPadMs = 0;
+  /** The sim's clock starts over with each new robot; this one doesn't. */
+  private clock = 0;
+  private lastViewT = 0;
+  private lastSlowMs = 0;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private side: HTMLElement,
+    private field: FieldView
+  ) {
+    this.buildSide();
+    this.hardware = new RobotHardwarePanel(this.el.hardwareForm, {
+      setup: () => this.config.setup,
+      changed: () => this.edited(),
+      jog: (device, value) => this.post({ t: "jog", device, value }),
+      parts: () => this.partNames(),
+      editParts: () => this.editParts()
+    });
+    this.hardware.build();
+    this.sendSetup();
+    this.post({ t: "run", on: true });
+    if (this.config.project !== "") this.post({ t: "project", folder: this.config.project });
+    else this.post({ t: "findProject" });
+    this.refreshSide();
+    setInterval(() => this.readPads(), PAD_PERIOD_MS);
+  }
+
+  // -------------------------------------------------------------------------------------------- Simulator process
+
+  private post(message: ToSim | HostRequest) {
+    window.host.send("sim", message);
+  }
+
+  /** A setup file was opened. */
+  openSetup(saved: unknown) {
+    this.useSetup(mergeSetup(saved));
+  }
+
+  /** A robot CAD was added. */
+  useCad(name: string) {
+    this.config.robotModel = name;
+    this.save();
+    this.newAssets();
+  }
+
+  receive(m: FromSim) {
+    switch (m.t) {
+      case "view":
+        this.onView(m.v);
+        return;
+      case "project":
+        this.projectName = m.name;
+        this.configs = m.configs;
+        this.config.project = m.folder;
+        this.save();
+        break;
+      case "config": {
+        const read = readRobotConfig(m.xml, this.config.setup);
+        if (read.devices.length === 0) {
+          this.addLog("No devices found in " + m.name + ".xml", true);
+          break;
+        }
+        this.useSetup({ ...this.config.setup, ...read });
+        this.addLog("Read " + read.devices.length + " devices from " + m.name + ".xml", false);
+        break;
+      }
+      case "status":
+        this.status = m;
+        if (m.s === "building" || m.s === "error" || m.s === "off") this.ops = [];
+        if (m.s === "error") {
+          this.opState = null;
+          this.addLog(m.text + (m.detail ? "\n" + m.detail : ""), true);
+        }
+        break;
+      case "ready":
+        this.ops = m.ops;
+        break;
+      case "state":
+        if (this.opState?.state !== m.s) this.followOpMode(m.s, m.name);
+        if (this.opState?.state !== "running" && m.s === "running") this.runStart = this.clock;
+        if (m.s === "init") {
+          this.el.telemetry.textContent = "";
+          this.runStart = null;
+          // Started from a dashboard: show what is running here too
+          const op = this.ops.find((o) => o.name === m.name);
+          if (op !== undefined) this.config.opMode = op.cls;
+        }
+        if (m.name !== "" || this.opState !== null) {
+          this.opState = { name: m.name || this.opState?.name || "", state: m.s, error: m.err };
+        }
+        if (m.err) this.addLog(m.err + (m.stack ? "\n" + m.stack : ""), true);
+        break;
+      case "tel":
+        this.el.telemetry.textContent = m.lines.join("\n");
+        return;
+      case "log":
+        this.addLog((m.tag === "" ? "" : m.tag + ": ") + m.s, m.lv >= 6);
+        return;
+    }
+    this.refreshSide();
+  }
+
+  private addLog(text: string, bad: boolean) {
+    this.logLines.push({ text, bad });
+    if (this.logLines.length > LOG_LINES) this.logLines.splice(0, this.logLines.length - LOG_LINES);
+    this.logDirty = true;
+  }
+
+  /** The scoreboard follows the OpMode: its period starts and stops with it. */
+  private followOpMode(state: "init" | "running" | "stopped", name: string) {
+    const auto = this.ops.find((o) => o.name === name)?.auto ?? false;
+    if (state === "init") this.runScore.init(auto);
+    else if (state === "running") this.runScore.start(auto);
+    else this.runScore.stop();
+  }
+
+  /** Whose robot it is: the alliance it starts on. */
+  private alliance(): Alliance {
+    if (this.config.startAt !== "custom") return this.config.startAt;
+    return this.config.start.x < 0 ? "red" : "blue";
+  }
+
+  private startPose(): StartPose {
+    return this.config.startAt === "custom" ? this.config.start : BIOBUZZ.starts[this.config.startAt];
+  }
+
+  private sendSetup() {
+    this.post({ t: "setup", setup: this.config.setup, start: this.startPose() });
+  }
+
+  private hardwareKey(): string {
+    const { sensors, hubs } = this.config.setup;
+    const imus = sensors.filter((s) => s.kind === "imu").map((s) => [s.device, s.logo, s.usb]);
+    return writeRobotConfig(this.config.setup) + JSON.stringify([hubs, imus]);
+  }
+
+  private useSetup(setup: RobotSetup) {
+    this.config.setup = setup;
+    this.hardware.build();
+    this.edited();
+  }
+
+  /** The robot changed: save it, and send it once typing pauses. */
+  private edited() {
+    if (this.saveTimer !== null) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.save();
+      this.sendSetup();
+      this.refreshSide();
+    }, 300);
+  }
+
+  private save() {
+    try {
+      window.localStorage.setItem(SAVED_KEY, JSON.stringify(this.config));
+    } catch {
+      // Storage is full or blocked: it still works until the window closes
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------- Controllers
+
+  private readPads() {
+    const { states, pads } = this.gamepads.read();
+    const plugged = pads.map((p) => p.user + p.status.name).join();
+    if (plugged !== this.pads.map((p) => p.user + p.status.name).join()) this.refreshSide();
+    this.pads = pads;
+    if (this.ops.length === 0) return;
+    const key = states.join("|");
+    const now = Date.now();
+    if (key === this.lastPad && now - this.lastPadMs < PAD_REPEAT_MS) return;
+    this.lastPad = key;
+    this.lastPadMs = now;
+    this.post({ t: "pad", a: states[0], b: states[1] });
+  }
+
+  private opActive(): boolean {
+    return this.opState !== null && this.opState.state !== "stopped";
+  }
+
+  private stopOpMode() {
+    if (!this.opActive()) return;
+    this.post({ t: "pad", a: NEUTRAL, b: NEUTRAL });
+    this.post({ t: "stop" });
+  }
+
+  // -------------------------------------------------------------------------------------------- What the robot does
+
+  private onView(v: RobotSimView) {
+    this.clock += v.t >= this.lastViewT ? v.t - this.lastViewT : 0.015;
+    // A new robot (its clock starts over) comes with a new field
+    if (v.t < this.lastViewT) this.runScore.newMatch();
+    this.lastViewT = v.t;
+    this.view = v;
+    this.updateScore(v);
+  }
+
+  private updateScore(v: RobotSimView) {
+    const me = this.alliance();
+    const { lengthIn, widthIn, aheadIn } = this.config.setup.body;
+    const frame = { length: lengthIn * IN, width: widthIn * IN, ahead: aheadIn * IN };
+    // Drawing frame -> field frame, which the walls and zones are in (see simToLogTranslation)
+    const robot = { x: v.pose[1], y: -v.pose[0], heading: v.pose[2] - Math.PI / 2 };
+    this.runScore.update({
+      time: this.clock,
+      me,
+      tips: { red: v.tips[0], blue: v.tips[1] },
+      balls: countBalls({ red: v.hives[0], blue: v.hives[1] }, v.pollen, [...v.nectarRed, ...v.nectarBlue]),
+      offWall: !touchingWall(robot, frame),
+      parked: inLoadingZone(robot, frame, me),
+      still: Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2
+    });
+  }
+
+  private model(): Config3dRobot | undefined {
+    return robotModel(this.config.robotModel);
+  }
+
+  private partNames(): string[] {
+    const robot = this.model();
+    if (robot === undefined) return [];
+    if (robot.split !== undefined) return robot.split.names;
+    return robot.components.map((_, i) => (robot.name === TEAM_CAD ? TEAM_PARTS[i] : undefined) ?? "Part " + (i + 1));
+  }
+
+  // -------------------------------------------------------------------------------------------- Side panel
+
+  /** Connects the panel in hub.html: every [data-el] in it is `this.el[name]`. */
+  private buildSide() {
+    this.side.querySelectorAll<HTMLElement>("[data-el]").forEach((e) => (this.el[e.dataset.el!] = e));
+    this.side.querySelectorAll<HTMLElement>("[data-page]").forEach((b) =>
+      b.addEventListener("click", () => {
+        this.page = b.dataset.page as typeof this.page;
+        this.logDirty = true;
+        this.refreshSide();
+      })
+    );
+    const click = (name: string, action: () => void) => this.el[name].addEventListener("click", action);
+    click("pick", () => this.post({ t: "pickProject" }));
+    click("build", () => this.build());
+    click("init", () => {
+      const op = this.ops.find((o) => o.cls === this.config.opMode);
+      if (op !== undefined) this.post({ t: "init", cls: op.cls, name: op.name });
+      this.field.focus();
+    });
+    click("start", () => {
+      this.post({ t: "start" });
+      this.field.focus();
+    });
+    click("stop", () => this.stopOpMode());
+    click("match", () => {
+      this.runScore.newMatch();
+      this.post({ t: "newMatch" });
+      this.placeRobot();
+      this.field.focus();
+    });
+    click("place", () => {
+      this.placeRobot();
+      this.field.focus();
+    });
+    click("importCad", () => window.host.send("import-cad", null));
+    click("saveXml", () =>
+      this.post({ t: "saveFile", name: "robot.xml", text: writeRobotConfig(this.config.setup), kind: "xml" })
+    );
+    click("saveSetup", () =>
+      this.post({
+        t: "saveFile",
+        name: "robot-setup.json",
+        text: JSON.stringify(this.config.setup, null, 2),
+        kind: "json"
+      })
+    );
+    const pick = (name: string, action: (value: string) => void) =>
+      this.el[name].addEventListener("change", () => {
+        action((this.el[name] as HTMLSelectElement).value);
+        this.save();
+        this.refreshSide();
+      });
+    pick("ops", (value) => (this.config.opMode = value));
+    pick("cad", (value) => {
+      this.config.robotModel = value;
+      this.newAssets();
+    });
+    pick("from", (value) => this.startFrom(value));
+    this.side.querySelectorAll<HTMLElement>("[data-start]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const before = this.alliance();
+        this.config.startAt = b.dataset.start as StartChoice;
+        if (this.alliance() !== before) this.runScore.newMatch();
+        this.placeRobot();
+        this.save();
+        this.refreshSide();
+      })
+    );
+    this.el.custom.querySelectorAll("input").forEach((input) =>
+      input.addEventListener("change", () => {
+        const value = Number(input.value);
+        if (input.value.trim() !== "" && isFinite(value)) this.config.start[input.name as keyof StartPose] = value;
+        this.placeRobot();
+        this.save();
+        this.refreshSide();
+      })
+    );
+  }
+
+  private build() {
+    this.stopOpMode();
+    this.loadedHardware = this.hardwareKey();
+    this.sendSetup();
+    this.post({ t: "build" });
+  }
+
+  private placeRobot() {
+    this.post({ t: "place", start: this.startPose() });
+  }
+
+  /** The Hardware page's "Start from" list: where to copy the robot's settings from. */
+  private startFrom(value: string) {
+    (this.el.from as HTMLSelectElement).value = "";
+    if (value === "team") {
+      this.config.riggedFor = TEAM_CAD;
+      this.useSetup(teamRobot());
+      this.newAssets(); // links its parts to the CAD in use
+    } else if (value === "empty") this.useSetup(emptySetup());
+    else if (value === "xml") this.post({ t: "pickConfig" });
+    else if (value === "setup") this.post({ t: "openSetup" });
+    else if (value !== "") this.post({ t: "readConfig", path: value });
+  }
+
+  /** Remembers the mechanisms' part links for the CAD they were made for. */
+  private stashRig() {
+    this.config.rigs[this.config.riggedFor] = Object.fromEntries(
+      this.config.setup.mechanisms.map((m) => [
+        m.id,
+        { ...m.cad, pivot: [...m.cad.pivot] as Mechanism["cad"]["pivot"] }
+      ])
+    );
+  }
+
+  /** Another CAD was chosen: its own part links, or none. Part numbers mean nothing in a different CAD. */
+  private relink() {
+    const name = this.model()?.name;
+    if (name === undefined || name === this.config.riggedFor) return;
+    this.stashRig();
+    const rig = this.config.rigs[name];
+    for (const m of this.config.setup.mechanisms) {
+      if (rig?.[m.id] !== undefined) m.cad = { ...rig[m.id], pivot: [...rig[m.id].pivot] };
+      else m.cad.part = -1;
+    }
+    this.config.riggedFor = name;
+    this.edited();
+  }
+
+  private alert(data: ToMain["alert"]) {
+    window.host.send("alert", data);
+  }
+
+  private editParts() {
+    const robot = this.model();
+    if (robot === undefined) return;
+    if (robot.split === undefined && robot.components.length > 0) {
+      // Its files are already one model per part: cutting model.glb again would throw those away
+      this.alert({
+        title: "Moving parts",
+        text:
+          robot.name +
+          " already has its moving parts: " +
+          this.partNames().join(", ") +
+          '. Connect them under each part\'s "In the CAD".'
+      });
+      return;
+    }
+    const original = window.assets?.robots.find((r) => r.name === robot.split?.from);
+    const start =
+      original === undefined ? [] : robot.split!.names.map((name, i) => ({ name, nodes: robot.split!.nodes[i] }));
+    const source = original ?? robot;
+    openCadPartPicker(source, start, (parts, middles) => {
+      // Mechanisms keep their part by name; a part of the same name as a mechanism is connected to it
+      const old = this.partNames();
+      if (original === undefined) this.stashRig();
+      const setup = this.config.setup;
+      for (const m of setup.mechanisms) {
+        const before = old[m.cad.part];
+        const k = parts.findIndex((p) => p.name === before || p.name.toLowerCase() === m.name.toLowerCase());
+        const same = original !== undefined && before !== undefined && parts[k]?.name === before;
+        m.cad.part = k;
+        if (k >= 0 && !same) m.cad.pivot = [...middles[k]];
+      }
+      // These links are for the new CAD, which comes back in receiveCad
+      this.config.riggedFor = source.name + " (moving parts)";
+      this.post({ t: "splitCad", robot: source.name, path: source.path, parts });
+      this.useSetup(setup);
+    });
+  }
+
+  private fillSelect(name: string, groups: [label: string, options: [string, string][]][], value: string) {
+    const select = this.el[name] as HTMLSelectElement;
+    const key = JSON.stringify(groups);
+    if (select.dataset.key !== key) {
+      select.dataset.key = key;
+      select.replaceChildren();
+      for (const [label, options] of groups) {
+        let parent: HTMLElement = select;
+        if (label !== "" && options.length > 0) {
+          parent = document.createElement("optgroup");
+          (parent as HTMLOptGroupElement).label = label;
+          select.appendChild(parent);
+        }
+        for (const [v, text] of options) parent.appendChild(new Option(text, v));
+      }
+    }
+    select.value = value;
+  }
+
+  /** What to do before INIT can be pressed (null = nothing). */
+  private blocked(): string | null {
+    if (this.projectName === "") return "Choose your robot project first.";
+    if (this.status.s === "building" || this.status.s === "starting") return "Loading your code…";
+    if (this.ops.length === 0) return "Press Build to load your code.";
+    if (this.loadedHardware !== this.hardwareKey())
+      return "The ports changed. Press Build so your code sees the new configuration.";
+    if (this.config.opMode === "") return "Choose an OpMode.";
+    return null;
+  }
+
+  private refreshSide() {
+    const side = this.el;
+    const toggle = (key: string, value: string) =>
+      this.side
+        .querySelectorAll<HTMLElement>("[data-" + key + "]")
+        .forEach((b) => b.classList.toggle("active", b.dataset[key] === value));
+    toggle("page", this.page);
+    toggle("start", this.config.startAt);
+    this.side.querySelectorAll<HTMLElement>("[data-body]").forEach((b) => (b.hidden = b.dataset.body !== this.page));
+    side.project.textContent = this.projectName === "" ? "No project chosen" : this.projectName;
+    side.project.title = this.config.project;
+    side.status.textContent = this.status.text;
+    side.status.className = "status " + COLORS_OF[this.status.s];
+    const detail = this.opState?.error ?? this.status.detail ?? "";
+    side.detail.textContent = detail;
+    side.detail.hidden = detail === "";
+
+    if (this.ops.length > 0 && !this.ops.some((o) => o.cls === this.config.opMode)) this.config.opMode = "";
+    const list = (auto: boolean) =>
+      this.ops
+        .filter((o) => o.auto === auto)
+        .sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name))
+        .map((o) => [o.cls, o.name] as [string, string]);
+    this.fillSelect(
+      "ops",
+      [
+        ["", [["", "Choose an OpMode…"]]],
+        ["TeleOp", list(false)],
+        ["Autonomous", list(true)]
+      ],
+      this.config.opMode
+    );
+    const active = this.opActive();
+    const why = this.blocked();
+    const set = (name: string, on: boolean) => ((side[name] as HTMLButtonElement).disabled = !on);
+    set("init", why === null && !active);
+    set("start", this.opState?.state === "init");
+    set("stop", active);
+    set("build", this.projectName !== "" && this.status.s !== "building");
+    (side.ops as HTMLSelectElement).disabled = active;
+    side.why.textContent = active ? "" : why ?? "";
+    side.why.hidden = side.why.textContent === "";
+    (side.fieldset as HTMLFieldSetElement).disabled = active;
+    side.locked.hidden = !active;
+
+    this.fillSelect(
+      "from",
+      [
+        ["", [["", "Copy settings…"]]],
+        ["Ready-made", [["team", "The team robot (11997)"]]],
+        ["Configurations in your project", this.configs.map((c) => [c.path, c.name] as [string, string])],
+        [
+          "Files",
+          [
+            ["xml", "A configuration file (.xml)…"],
+            ["setup", "A saved setup (.json)…"]
+          ]
+        ],
+        ["Blank", [["empty", "An empty robot"]]]
+      ],
+      ""
+    );
+    side.custom.hidden = this.config.startAt !== "custom";
+    side.custom.querySelectorAll("input").forEach((input) => {
+      if (document.activeElement !== input) input.value = String(this.config.start[input.name as keyof StartPose]);
+    });
+    const robots = robotChoices().map(({ name }) => [name, name] as [string, string]);
+    this.fillSelect("cad", [["", robots]], this.model()?.name ?? "");
+  }
+
+  /** The models on this computer changed, or another robot was chosen. */
+  newAssets() {
+    this.relink();
+    this.hardware.build();
+    this.refreshSide();
+  }
+
+  // -------------------------------------------------------------------------------------------- Every frame
+
+  render() {
+    const now = Date.now();
+    if (now - this.lastSlowMs > SLOW_MS) {
+      this.lastSlowMs = now;
+      if (this.view !== null && this.page === "hardware") this.hardware.update(this.view);
+      if (this.logDirty && this.page === "log") this.showLog();
+    }
+    const nextOpMode = this.ops.find((o) => o.cls === this.config.opMode);
+    const score = this.runScore.toLiveScore(nextOpMode?.auto ?? null);
+    this.field.render(this.view, this.model(), this.config.setup, score, this.hud());
+  }
+
+  private showLog() {
+    this.logDirty = false;
+    const log = this.el.log;
+    const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+    log.replaceChildren(
+      ...this.logLines.map((line) => {
+        const row = document.createElement("div");
+        row.textContent = line.text;
+        if (line.bad) row.className = "bad";
+        return row;
+      })
+    );
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  }
+
+  /** The readouts over the field. */
+  private hud(): Hud {
+    const v = this.view;
+    const chips: string[] = [];
+    const warnings: string[] = [];
+    if (v !== null) {
+      chips.push(Math.hypot(v.speed[0], v.speed[1]).toFixed(2) + " m/s");
+      chips.push(v.volts.toFixed(1) + " V, " + v.amps.toFixed(0) + " A");
+      if (this.config.setup.balls.enabled) {
+        chips.push("Holding " + v.held.length);
+        chips.push("Scored " + v.scored + " of " + v.fired);
+        if (v.exitSpeed > 0) chips.push("Last shot " + v.exitSpeed.toFixed(1) + " m/s");
+      }
+      if (v.brownout) warnings.push("Brownout: the battery dropped too low and the hub cut its motors.");
+      const stalled = Object.entries(v.motors).filter(
+        ([, m]) => Math.abs(m[0]) > 0.25 && Math.abs(m[2]) < 3 && m[1] > 2
+      );
+      if (stalled.length > 0) warnings.push("Stalled: " + stalled.map(([name]) => name).join(", "));
+    }
+    const notice = fieldNotice();
+    if (notice !== null) warnings.push(notice);
+    if (this.opState?.error) warnings.push("Your code stopped: " + this.opState.error.split("\n")[0]);
+    const seconds = this.runStart === null ? 0 : this.clock - this.runStart;
+    if (this.opState?.state === "running" && seconds > TELEOP_SECONDS)
+      warnings.push("A match's TeleOp would be over (2:00).");
+    return {
+      pads: this.pads,
+      opMode: this.opState === null ? null : { name: this.opState.name, state: this.opState.state, seconds },
+      chips,
+      warnings
+    };
+  }
+}

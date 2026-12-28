@@ -86,10 +86,6 @@ licenses.sort((a, b) => {
   return a.module.localeCompare(b.module);
 });
 
-// Save JSON version
-fs.writeFileSync("src/licenses.json", JSON.stringify(licenses));
-
-// Save text version
 let fullText = "";
 licenses.forEach((license, index) => {
   if (index === 0) return; // CheeseScope license already included

@@ -7,8 +7,9 @@
 
 import type { GraphicsMode } from "../Preferences";
 import type { Pose3d } from "../geometry";
+import type { LiveScore } from "../physics/FieldScore";
 import Field3dRendererImpl from "./Field3dRendererImpl";
-import HiveHud from "./HiveHud";
+import MatchHud from "./MatchHud";
 import FieldLook from "./field3d/look/FieldLook";
 
 /** What the 3D field draws. Poses are in the field model's own frame (GamePresets.simToLogTranslation). */
@@ -16,6 +17,8 @@ export type Field3dCommand = {
   /** Field id (CheeseScopeAssets). */
   field: string;
   objects: Field3dObject[];
+  /** The scoreboard (null = nothing to score yet). */
+  score: LiveScore | null;
 };
 
 export type Field3dRobot = { type: "robot"; model: string; pose: Pose3d; components: Pose3d[] };
@@ -38,23 +41,26 @@ export default class Field3dRenderer {
   private engine: Field3dRendererImpl | null = null;
   private look: FieldLook | null = null;
   private mode: GraphicsMode | null = null;
-  private hud: HiveHud;
+  private hud: MatchHud;
+  /** A saved view, until there is an engine to give it to. */
+  private camera: unknown = null;
 
   constructor(root: HTMLElement) {
     this.canvas = root.getElementsByClassName("field-3d-canvas")[0] as HTMLCanvasElement;
     this.container = root.getElementsByClassName("field-3d-canvas-container")[0] as HTMLElement;
     this.alert = root.getElementsByClassName("field-3d-alert")[0] as HTMLElement;
     this.spinner = root.getElementsByClassName("field-3d-loading")[0] as HTMLElement;
-    this.hud = new HiveHud(this.container);
+    this.hud = new MatchHud(this.container);
   }
 
   /** Where the camera is. */
   saveState(): unknown {
-    return this.engine?.saveState() ?? null;
+    return this.engine?.saveState() ?? this.camera;
   }
 
   restoreState(state: unknown) {
-    this.engine?.restoreState(state);
+    if (this.engine === null) this.camera = state;
+    else this.engine.restoreState(state);
   }
 
   setCamera(index: number) {
@@ -92,6 +98,6 @@ export default class Field3dRenderer {
     this.useMode(window.preferences.graphics);
     this.look?.update();
     this.engine?.render(command);
-    this.hud.update(command);
+    this.hud.update(command.score);
   }
 }

@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Config3dField } from "../../../CheeseScopeAssets";
+import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import optimizeGeometries from "../OptimizeGeometries";
 import { prepareTransfer } from "./prepareTransfer";
@@ -23,7 +24,7 @@ self.onmessage = (event) => {
   // MAIN LOGIC
 
   const fieldConfig: Config3dField = payload.fieldConfig;
-  const mode: "cinematic" | "standard" | "low-power" = payload.mode;
+  const mode: GraphicsMode = payload.mode;
   const materialSpecular = new THREE.Color().fromArray(payload.materialSpecular);
   const materialShininess: number = payload.materialShininess;
 
@@ -66,8 +67,7 @@ self.onmessage = (event) => {
           mode,
           materialSpecular,
           materialShininess,
-          false,
-          fieldConfig.isFTC
+          false
         );
         fieldStagedPieces = new THREE.Group();
         if (fieldStagedPiecesMeshes.normal.length > 0) fieldStagedPieces.add(fieldStagedPiecesMeshes.normal[0]);
@@ -77,15 +77,7 @@ self.onmessage = (event) => {
 
         scene.rotation.setFromQuaternion(rotationSequenceToQuaternion(fieldConfig.rotations));
         scene.position.set(...fieldConfig.position);
-        let fieldMeshes = optimizeGeometries(
-          scene,
-          mode,
-          materialSpecular,
-          materialShininess,
-          true,
-          fieldConfig.isFTC,
-          1
-        );
+        let fieldMeshes = optimizeGeometries(scene, mode, materialSpecular, materialShininess, true, 1);
         field = new THREE.Group();
         fieldMeshes.carpet.forEach((mesh) => {
           mesh.name = "carpet";
@@ -101,14 +93,7 @@ self.onmessage = (event) => {
         let gamePieceConfig = fieldConfig.gamePieces[index - 1];
         scene.rotation.setFromQuaternion(rotationSequenceToQuaternion(gamePieceConfig.rotations));
         scene.position.set(...gamePieceConfig.position);
-        let meshes = optimizeGeometries(
-          scene,
-          mode,
-          materialSpecular,
-          materialShininess,
-          false,
-          fieldConfig.isFTC
-        ).normal;
+        let meshes = optimizeGeometries(scene, mode, materialSpecular, materialShininess, false).normal;
         if (meshes.length > 0) {
           fieldPieces[gamePieceConfig.name] = meshes[0];
         }

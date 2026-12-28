@@ -175,10 +175,6 @@ export class RobotSimHost {
         if (m.on) this.startClock();
         else this.stopClock();
         break;
-      case "unload":
-        this.stopJava();
-        this.status("off", "Robot code unloaded");
-        break;
     }
   }
 

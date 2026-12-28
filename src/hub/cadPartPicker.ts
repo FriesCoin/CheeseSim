@@ -29,16 +29,16 @@ export function openCadPartPicker(
     start.length > 0 ? start.map((p) => ({ name: p.name, nodes: [...p.nodes] })) : [{ name: "Part 1", nodes: [] }];
   let active = 0;
   const backdrop = document.createElement("div");
-  backdrop.className = "runpicker-backdrop";
+  backdrop.className = "dialog-backdrop";
   backdrop.innerHTML =
-    '<div class="runpicker cadpicker" role="dialog" aria-label="Choose moving parts">' +
-    '<div class="runpicker-header"><div class="runpicker-titles"><div class="runpicker-title">Choose moving parts</div>' +
-    '<div class="runpicker-subtitle">Click a part on the right, then click its pieces on the robot. Drag to look around, scroll to zoom.</div></div>' +
-    '<button type="button" class="runpicker-close quiet" title="Close">✕</button></div>' +
+    '<div class="dialog cadpicker" role="dialog" aria-label="Choose moving parts">' +
+    '<div class="dialog-header"><div class="dialog-titles"><div class="dialog-title">Choose moving parts</div>' +
+    '<div class="dialog-subtitle">Click a part on the right, then click its pieces on the robot. Drag to look around, scroll to zoom.</div></div>' +
+    '<button type="button" class="dialog-close quiet" title="Close">✕</button></div>' +
     '<div class="cadpicker-body"><div class="cadpicker-view"><div class="cadpicker-status">Loading the CAD…</div></div>' +
-    '<div class="cadpicker-side"><div class="cadpicker-parts"></div><div class="robotsim-buttons"><button type="button" class="add">+ Another moving part</button></div>' +
+    '<div class="cadpicker-side"><div class="cadpicker-parts"></div><div class="buttons"><button type="button" class="add">+ Another moving part</button></div>' +
     '<label class="group"><input type="checkbox" checked /> Click picks the whole sub-assembly</label><div class="hover"></div>' +
-    '<div class="robotsim-buttons"><button type="button" class="save primary">Save moving parts</button></div></div></div></div>';
+    '<div class="buttons"><button type="button" class="save primary">Save moving parts</button></div></div></div></div>';
   document.body.appendChild(backdrop);
   const q = <T extends HTMLElement>(selector: string) => backdrop.querySelector(selector) as T;
   const view = q<HTMLElement>(".cadpicker-view");
@@ -72,7 +72,7 @@ export function openCadPartPicker(
     renderer.forceContextLoss();
     backdrop.remove();
   };
-  q(".runpicker-close").addEventListener("click", close);
+  q(".dialog-close").addEventListener("click", close);
 
   /** The part a mesh belongs to, from its own node or any it sits in. */
   const partOf = (mesh: THREE.Object3D): number => {

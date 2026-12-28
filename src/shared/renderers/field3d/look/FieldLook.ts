@@ -14,6 +14,7 @@
  */
 
 import * as THREE from "three";
+import type { GraphicsMode as Mode } from "../../../Preferences";
 import { makeTileCanvas } from "../FtcFieldDetail";
 import { LIGHT_DIR } from "../MoonArena";
 import Surround from "./surround";
@@ -29,7 +30,6 @@ const TILE_Y0 = 0.0102923;
 const SHADOW_STEPS = [1, 2, 4];
 const SLOW_FRAME_MS = 26;
 
-type Mode = "cinematic" | "standard" | "low-power";
 type Stage = {
   scene: THREE.Scene;
   renderer: THREE.WebGLRenderer;

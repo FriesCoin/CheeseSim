@@ -64,8 +64,8 @@ export interface PresetObstacle {
 // Fig 9-10: 53.5 - 65.6 in).
 const HIVE_PIVOT_HEIGHT = 43.95 * IN;
 const HIVE_TILT = (30 * Math.PI) / 180;
-export const CELL_MOUTH_DISTANCE = 21.394 * IN;
-export const CELL_HALF_WIDTH = 10.07 * IN;
+const CELL_MOUTH_DISTANCE = 21.394 * IN;
+const CELL_HALF_WIDTH = 10.07 * IN;
 const CELL_FLOOR_OFFSET = -1.47 * IN;
 const CELL_RIDGE_HEIGHT = 12.52 * IN;
 /** HIVEs are 25.5 in center to center (Fig 9-10); red on the red (left) side. */
@@ -98,7 +98,7 @@ export function cellMouth(alliance: Alliance, hiveCell: HiveCell): TargetMouth {
 // Constants CELL_* numbers. Each CELL is a thin tray (floor, side walls, two sloping roof panels with the slot between them,
 // the closed inner end, two brace rods) open only at its mouth; a beam joins the two trays under the pivot. The frame is
 // four sloped legs (from the base bars up to the apex) and a crossbar overhead. Without these a ball flew through the trays.
-export const CELL_NEAR = 9.644 * IN;
+const CELL_NEAR = 9.644 * IN;
 const CELL_RIDGE_HALF_WIDTH = 0.57 * IN;
 const CELL_ROOF_SLOPE = 0.6396;
 const CELL_ROD_X = 9.655 * IN;
@@ -120,7 +120,9 @@ export function hiveBarSolids(alliance: Alliance, angle: number): FieldSolid[] {
   const wallTop = ridge - CELL_ROOF_SLOPE * (w - rh);
   const t = TRAY_THICKNESS;
   const name = alliance + "-hive";
-  const solids: FieldSolid[] = [makeBox(name + "-beam", -w, w, -CELL_NEAR, CELL_NEAR, floor - t, floor, angle, origin, e)];
+  const solids: FieldSolid[] = [
+    makeBox(name + "-beam", -w, w, -CELL_NEAR, CELL_NEAR, floor - t, floor, angle, origin, e)
+  ];
   for (const side of [1, -1]) {
     const cell = name + (side > 0 ? "-rear" : "-audience");
     const near = side > 0 ? CELL_NEAR : -CELL_MOUTH_DISTANCE;
@@ -308,6 +310,19 @@ export const BIOBUZZ = {
     flowerFoot("flower-blue-foot", 1, 0, FLOWER_ALONG),
     flowerFoot("flower-audience-foot", 0, -1, FLOWER_ALONG)
   ],
+  /** Boxes on the tiles, by alliance. */
+  zones: {
+    // LOADING ZONE: ~23 in x 11 in against the alliance's wall (Fig 9-2, 9-3)
+    loading: {
+      red: { minX: -HALF, maxX: -HALF + 11 * IN, minY: 24 * IN, maxY: 47 * IN },
+      blue: { minX: HALF - 11 * IN, maxX: HALF, minY: -47 * IN, maxY: -24 * IN }
+    },
+    // GARDEN: ~23 in x 2 in strip in opposite corners (red: audience-left, blue: rear-right)
+    garden: {
+      red: { minX: -HALF, maxX: -HALF + 23 * IN, minY: -HALF, maxY: -HALF + 2 * IN },
+      blue: { minX: HALF - 23 * IN, maxX: HALF, minY: HALF - 2 * IN, maxY: HALF }
+    }
+  },
   // Start touching your own wall, on your side, outside the LOADING ZONE (G304)
   starts: {
     red: { x: -HALF + START_BACK, y: -12 * IN, headingDeg: 0 },

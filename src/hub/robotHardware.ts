@@ -133,14 +133,14 @@ export default class RobotHardwarePanel {
 
   private note(parent: HTMLElement, text: string) {
     const note = document.createElement("div");
-    note.className = "shotlab-note";
+    note.className = "note";
     note.textContent = text;
     parent.appendChild(note);
   }
 
   private row(parent: HTMLElement, label: string, input: HTMLElement, unit: string | null, help: string, kind = "") {
     const row = document.createElement("label");
-    row.className = "shotlab-row " + kind;
+    row.className = "form-row " + kind;
     row.title = help;
     const text = document.createElement("span");
     text.textContent = label;
@@ -242,7 +242,7 @@ export default class RobotHardwarePanel {
 
   private buttons(parent: HTMLElement, ...items: [label: string, title: string, click: () => void][]) {
     const row = document.createElement("div");
-    row.className = "robotsim-buttons";
+    row.className = "buttons";
     for (const [label, title, click] of items) {
       const button = document.createElement("button");
       button.type = "button";
@@ -268,7 +268,7 @@ export default class RobotHardwarePanel {
   /** A line worked out from the setup, kept up to date as numbers change. */
   private result(parent: HTMLElement, text: () => string) {
     const element = document.createElement("div");
-    element.className = "robotsim-result";
+    element.className = "result";
     parent.appendChild(element);
     const show = () => {
       element.textContent = text();
@@ -280,7 +280,7 @@ export default class RobotHardwarePanel {
 
   private readout(parent: HTMLElement, read: (v: RobotSimView) => string) {
     const element = document.createElement("div");
-    element.className = "robotsim-live";
+    element.className = "live-values";
     parent.appendChild(element);
     this.readouts.push({ element, read });
   }
@@ -294,7 +294,7 @@ export default class RobotHardwarePanel {
     this.readouts = [];
     this.results = [];
     this.problems = document.createElement("div");
-    this.problems.className = "robotsim-problems";
+    this.problems.className = "problems";
     this.root.appendChild(this.problems);
     this.showProblems();
     this.devices(setup);
@@ -655,7 +655,7 @@ export default class RobotHardwarePanel {
   /** Runs one motor or servo by hand, like the Robot Controller's own hardware test. */
   private tester(parent: HTMLElement, name: string, cls: "motor" | "servo") {
     const row = document.createElement("div");
-    row.className = "robotsim-test";
+    row.className = "test-row";
     const slider = document.createElement("input");
     slider.type = "range";
     const motor = cls === "motor";
@@ -729,7 +729,7 @@ export default class RobotHardwarePanel {
       this.open.add("mech" + m.id);
       this.changed(true);
     });
-    select.className = "robotsim-add";
+    select.className = "wide";
     section.appendChild(select);
   }
 

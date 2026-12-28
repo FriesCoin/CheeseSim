@@ -6,13 +6,13 @@
 
 import * as THREE from "three";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { GraphicsMode } from "../../Preferences";
 import { getSpiralIndex } from "../../util";
-import { disposeObject } from "../Field3dRendererImpl";
+import disposeObject from "./disposeObject";
 
-export const LOW_POWER_MAX_RADIUS = 0.08;
-export const STANDARD_MAX_RADIUS = 0.04;
-export const CINEMATIC_MAX_RADIUS = 0.02;
-export const FTC_MULTIPLIER = 0.25; // FTC components are smaller, adjust appropriately to avoid cutting too agressively
+const LOW_POWER_MAX_RADIUS = 0.02;
+const STANDARD_MAX_RADIUS = 0.01;
+const CINEMATIC_MAX_RADIUS = 0.005;
 
 /**
  * The original (CAD) name of a mesh. GLTFLoader renames nodes ("am-5883: Panel Sticker" becomes "am-5883_Panel_Sticker",
@@ -48,7 +48,7 @@ export function getAprilTagPlateFirstId(label: string): number | null {
  */
 function makeMaterial(
   kind: "normal" | "transparent" | "carpet",
-  mode: "low-power" | "standard" | "cinematic",
+  mode: GraphicsMode,
   materialSpecular: THREE.Color,
   materialShininess: number
 ): THREE.Material {
@@ -105,11 +105,10 @@ function makeMaterial(
 
 export default function optimizeGeometries(
   object: THREE.Object3D,
-  mode: "low-power" | "standard" | "cinematic",
+  mode: GraphicsMode,
   materialSpecular: THREE.Color,
   materialShininess: number,
   enableSimplification = true,
-  isFTC: boolean = false,
   slicingSize?: number
 ): {
   normal: THREE.Mesh[];
@@ -120,7 +119,7 @@ export default function optimizeGeometries(
   /** The four HIVE goal tag plates, kept apart so they can carry real AprilTags. Named "aprilTag_<first id>". */
   aprilTags: THREE.Mesh[];
 } {
-  let geometries = getGeometries(object, mode, enableSimplification, isFTC, slicingSize);
+  let geometries = getGeometries(object, mode, enableSimplification, slicingSize);
 
   let normalMeshes: THREE.Mesh[] = [];
   let transparentMeshes: THREE.Mesh[] = [];
@@ -195,9 +194,8 @@ export default function optimizeGeometries(
 
 function getGeometries(
   object: THREE.Object3D,
-  mode: "low-power" | "standard" | "cinematic",
+  mode: GraphicsMode,
   enableSimplification: boolean,
-  isFTC: boolean,
   slicingSize?: number
 ): {
   normal: THREE.BufferGeometry[][];
@@ -276,13 +274,13 @@ function getGeometries(
       if (enableSimplification && !mesh.name.includes("NOSIMPLIFY")) {
         switch (mode) {
           case "low-power":
-            if (maxRadius < LOW_POWER_MAX_RADIUS * (isFTC ? FTC_MULTIPLIER : 1)) include = false;
+            if (maxRadius < LOW_POWER_MAX_RADIUS) include = false;
             break;
           case "standard":
-            if (maxRadius < STANDARD_MAX_RADIUS * (isFTC ? FTC_MULTIPLIER : 1)) include = false;
+            if (maxRadius < STANDARD_MAX_RADIUS) include = false;
             break;
           case "cinematic":
-            if (maxRadius < CINEMATIC_MAX_RADIUS * (isFTC ? FTC_MULTIPLIER : 1)) include = false;
+            if (maxRadius < CINEMATIC_MAX_RADIUS) include = false;
             break;
         }
       }
@@ -290,11 +288,11 @@ function getGeometries(
       // The HIVE sticker plates and tag plates stay separate meshes in every mode (FtcFieldDetail gives them the
       // BIOBUZZ sign and the real AprilTags)
       const label = getMeshLabel(mesh);
-      if (isFTC && label.includes("Panel Sticker")) {
+      if (label.includes("Panel Sticker")) {
         sign.push(geometry);
         return;
       }
-      const plateFirstId = isFTC ? getAprilTagPlateFirstId(label) : null;
+      const plateFirstId = getAprilTagPlateFirstId(label);
       if (plateFirstId !== null) {
         aprilTags.push({ geometry: geometry, firstId: plateFirstId });
         return;
