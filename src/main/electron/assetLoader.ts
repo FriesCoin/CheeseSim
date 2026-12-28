@@ -12,6 +12,15 @@ import { parseField, parseRobot, sortAssets } from "../assetUtil";
 import { BUNDLED_ASSETS, FIELD_ASSETS, USER_ASSETS } from "./ElectronConstants";
 import { getPreferences } from "./settings";
 
+/** The only models used from that folder: it can hold other seasons' fields and FRC robots too. */
+const FIELD_MODELS = [
+  "Field3d_BioBuzzSim",
+  "Field3d_20262027FTCFieldV1",
+  "Robot_BioBuzzHiveRed",
+  "Robot_BioBuzzHiveBlue",
+  "Robot_FTCDriveBaseV2"
+];
+
 /** The folder for your own robot CAD. */
 export function getUserAssetsPath() {
   return getPreferences().userAssetsFolder ?? USER_ASSETS;
@@ -25,6 +34,7 @@ export function loadAssets(): CheeseScopeAssets {
     for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
       const isField = entry.name.startsWith("Field3d_");
       if (!entry.isDirectory() || (!isField && !entry.name.startsWith("Robot_"))) continue;
+      if (parent === FIELD_ASSETS && !FIELD_MODELS.includes(entry.name)) continue;
       const folder = path.join(parent, entry.name);
       let raw: unknown;
       try {

@@ -46,7 +46,7 @@
     "appId": "io.github.friescoin.cheesescope",
     "copyright": "Copyright © 2021-2026 Littleton Robotics, FTC Team 23511 Seattle Solvers & FTC Team 11997 Chopped Cheese in Space",
     "npmRebuild": false,
-    "publish": [],
+    "publish": null,
     "electronFuses": {
       "runAsNode": false,
       "enableEmbeddedAsarIntegrityValidation": true,
@@ -62,7 +62,10 @@
       "!bundles/test-*",
       "icons/**/*.png",
       "bundledAssets/**/*",
-      "lite/static/bundledAssets/**/*",
+      "lite/static/bundledAssets/Field3d_BioBuzzSim/**/*",
+      "lite/static/bundledAssets/Field3d_20262027FTCFieldV1/**/*",
+      "lite/static/bundledAssets/Robot_BioBuzzHiveRed/**/*",
+      "lite/static/bundledAssets/Robot_BioBuzzHiveBlue/**/*",
       "!node_modules",
       "!**/.*"
     ],
