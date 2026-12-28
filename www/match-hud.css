@@ -1,0 +1,282 @@
+/*
+  Copyright (c) 2021-2026 Littleton Robotics & FTC Team 23511 Seattle Solvers
+
+  Use of this source code is governed by a BSD
+  license that can be found in the LICENSE file
+  at the root directory of this project.
+*/
+
+/* The scoreboard over the 3D field (src/shared/renderers/MatchHud.ts). Sizes follow --u, so it scales with the view. */
+
+.match-hud {
+  --u: clamp(0.6px, 0.085cqw, 1.1px);
+  --hud-red: #c1332c;
+  --hud-blue: #356edb;
+  --hud-dark: #2c2a26;
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0 auto;
+  width: calc(600 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  font-family: "Inter Variable", "Inter", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.field-3d-canvas-container:has(> .match-hud) {
+  container-type: inline-size;
+}
+
+.match-hud[hidden],
+.match-hud-toggle[hidden] {
+  display: none;
+}
+
+.match-hud.moved {
+  right: auto;
+  bottom: auto;
+  margin: 0;
+}
+
+.match-hud:active {
+  cursor: grabbing;
+}
+
+.match-hud .bar {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  width: 100%;
+  height: calc(100 * var(--u));
+  border-radius: calc(24 * var(--u)) calc(24 * var(--u)) 0 0;
+  overflow: hidden;
+  box-shadow: 0 0 calc(26 * var(--u)) rgba(0, 0, 0, 0.35);
+}
+
+.match-hud.moved .bar {
+  border-radius: calc(24 * var(--u));
+}
+
+.match-hud .side,
+.match-hud .mid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.match-hud .side.red {
+  background: var(--hud-red);
+}
+
+.match-hud .side.blue {
+  background: var(--hud-blue);
+}
+
+.match-hud .side.me {
+  box-shadow: inset 0 0 0 calc(3 * var(--u)) #fff;
+}
+
+.match-hud .side.red.me {
+  border-top-left-radius: calc(24 * var(--u));
+}
+
+.match-hud .side.blue.me {
+  border-top-right-radius: calc(24 * var(--u));
+}
+
+.match-hud .side.won::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  background-size: 300% 100%;
+  animation: match-hud-shine 2.4s ease-in-out infinite;
+}
+
+.match-hud .side.ready .note {
+  animation: match-hud-pulse 0.5s ease-in-out infinite alternate;
+}
+
+.match-hud .you {
+  position: absolute;
+  top: calc(8 * var(--u));
+  left: calc(12 * var(--u));
+  font-size: calc(14 * var(--u));
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.match-hud .side.blue .you {
+  left: auto;
+  right: calc(12 * var(--u));
+}
+
+.match-hud .big {
+  font-size: calc(50 * var(--u));
+  font-weight: 800;
+  line-height: 1;
+}
+
+.match-hud .note {
+  max-width: 94%;
+  margin-top: calc(6 * var(--u));
+  font-size: calc(14 * var(--u));
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match-hud .mid {
+  background: var(--hud-dark);
+  cursor: pointer;
+}
+
+.match-hud .period {
+  font-size: calc(15 * var(--u));
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  margin-right: -0.2em;
+  color: #c9c5ba;
+}
+
+.match-hud .clock {
+  font-size: calc(46 * var(--u));
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.match-hud .mid.urgent .clock {
+  color: #ffd23d;
+}
+
+.match-hud .pills {
+  display: flex;
+  gap: calc(10 * var(--u));
+}
+
+.match-hud .pill {
+  padding: calc(7 * var(--u)) calc(16 * var(--u));
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(44, 42, 38, 0.86);
+  color: #d5d1c6;
+  font-size: calc(14 * var(--u));
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.match-hud .pill.gold {
+  background: #f2ce00;
+  border-color: #f2ce00;
+  color: #0b0a06;
+}
+
+.match-hud .pill.red {
+  background: var(--hud-red);
+  color: #fff;
+}
+
+.match-hud .pill.blue {
+  background: var(--hud-blue);
+  color: #fff;
+}
+
+.match-hud .detail {
+  width: 62%;
+  padding: calc(10 * var(--u)) calc(16 * var(--u));
+  border-radius: calc(14 * var(--u));
+  background: rgba(44, 42, 38, 0.92);
+  font-size: calc(14 * var(--u));
+}
+
+.match-hud .detail .names,
+.match-hud .detail .line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(4 * var(--u)) 0;
+}
+
+.match-hud .detail .names {
+  gap: calc(16 * var(--u));
+  color: #c9c5ba;
+}
+
+.match-hud .detail .line {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.match-hud .detail .line span {
+  letter-spacing: 0.08em;
+  color: #c9c5ba;
+}
+
+.match-hud-toggle {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(44, 42, 38, 0.8);
+  color: #d5d1c6;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+button.match-hud-toggle:not(:disabled):hover {
+  background: rgba(44, 42, 38, 1);
+}
+
+.match-hud-toggle.needs-show {
+  background: #f2ce00;
+  color: #0b0a06;
+  font-weight: 700;
+}
+
+/* Driving tabs: the bar replaces the old banner, and the key hints sit above it */
+.drivesim-stage:has(.match-hud:not([hidden])) .match-banner {
+  display: none !important;
+}
+
+.drivesim-stage:has(.match-hud:not([hidden]):not(.moved)) .drivesim-hud3d {
+  padding-bottom: clamp(110px, 21cqw, 160px);
+}
+
+@keyframes match-hud-shine {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+
+@keyframes match-hud-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-hud * {
+    animation: none !important;
+  }
+}

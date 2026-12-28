@@ -6,6 +6,8 @@
   at the root directory of this project.
 */
 
+@import url("match-hud.css");
+
 body {
   font-family:
     ui-sans-serif,

@@ -1,0 +1,289 @@
+// Copyright (c) 2021-2026 Littleton Robotics & FTC Team 23511 Seattle Solvers
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/**
+ * The scoreboard over the 3D field: a low bar at the bottom center, red | clock | blue, that leaves the field in view.
+ *
+ *  - Matches and sim logs (the command has a liveScore): scores, period and clock. Click the clock for the breakdown.
+ *  - Practice (HIVEs but no score): how many balls each raised CELL holds.
+ *  - Both: how many more POLLEN tip each HIVE, and status pills above the bar.
+ *
+ * Drag it to move it; double-click to put it back. Styles: www/match-hud.css.
+ */
+
+import type { BoardSide, LiveScore } from "../../hub/liveScore";
+import { TEAM } from "../team";
+import type { Field3dRendererCommand } from "./Field3dRenderer";
+import { HiveLoad, getHiveLoads } from "./hiveLoad";
+
+type Alliance = "red" | "blue";
+type Side = { big: number; note: string; ready: boolean; names: string[]; me: boolean };
+type HudModel = {
+  period: string;
+  clock: string;
+  urgent: boolean;
+  winner: Alliance | "tie" | null;
+  red: Side;
+  blue: Side;
+  pills: { text: string; tone: "plain" | "gold" | Alliance }[];
+  breakdown: { red: BoardSide; blue: BoardSide } | null;
+};
+
+const HIDDEN_KEY = "solversScoreboardHidden";
+/** MatchBoard titles as they read on the bar. */
+const PERIODS: Record<string, string> = {
+  "Waiting for players": "PRE-MATCH",
+  "AUTO Complete": "TRANSITION",
+  "Match Complete": "FINAL"
+};
+const ROWS: [keyof BoardSide, string][] = [
+  ["leavePark", "LEAVE + PARK"],
+  ["hive", "HIVE"],
+  ["flower", "FLOWER"],
+  ["garden", "GARDEN"],
+  ["foul", "FOUL"]
+];
+const NO_POINTS: BoardSide = { leavePark: 0, hive: 0, flower: 0, garden: 0, foul: 0, total: 0 };
+
+function escapeHtml(text: string): string {
+  return text.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string
+  );
+}
+
+function tipNote(load: HiveLoad | undefined): string {
+  if (load === undefined) return "";
+  return load.toTip === 0 ? "TIPPING" : load.toTip + " MORE TO TIP";
+}
+
+function formatClock(seconds: number): string {
+  const whole = Math.ceil(Math.max(0, seconds) - 1e-9);
+  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+}
+
+/** Everything the bar shows for this frame, or null when there is nothing to show. */
+export function getHudModel(command: Field3dRendererCommand): HudModel | null {
+  const score: LiveScore | null = command.liveScore ?? null;
+  const loads = getHiveLoads(command);
+  if (score === null) {
+    if (loads === null) return null;
+    const side = (load: HiveLoad): Side => ({
+      big: load.pollen + load.nectar,
+      note: tipNote(load),
+      ready: load.toTip === 0,
+      names: [],
+      me: false
+    });
+    return {
+      period: "BALLS IN CELL",
+      clock: "PRACTICE",
+      urgent: false,
+      winner: null,
+      red: side(loads.red),
+      blue: side(loads.blue),
+      pills: [],
+      breakdown: null
+    };
+  }
+
+  const board = score.board;
+  // One robot in a sim log: its alliance carries the points
+  const ours: BoardSide = {
+    ...NO_POINTS,
+    leavePark: (score.leave ? 3 : 0) + (score.park ? 5 : 0),
+    hive: score.tipPoints,
+    total: score.total
+  };
+  const points = {
+    red: board !== undefined ? board.red : score.alliance === "red" ? ours : NO_POINTS,
+    blue: board !== undefined ? board.blue : score.alliance === "blue" ? ours : NO_POINTS
+  };
+  const final = board !== undefined ? board.final : score.final;
+  const seconds = board !== undefined ? board.clockSeconds : Math.min(30, 30 - score.elapsed);
+  const title = board !== undefined ? board.title : score.final ? "AUTO Complete" : "AUTO";
+  const period = PERIODS[title] ?? title.toUpperCase();
+  const teleop = period === "TELEOP";
+
+  const pills: HudModel["pills"] = [];
+  const winner = !final
+    ? null
+    : points.red.total === points.blue.total
+    ? "tie"
+    : points.red.total > points.blue.total
+    ? "red"
+    : "blue";
+  if (board !== undefined && winner !== null) {
+    pills.push(winner === "tie" ? { text: "TIE", tone: "gold" } : { text: winner + " wins", tone: winner });
+  } else if (!final && !teleop && loads !== null) {
+    // Balls in a CELL (the staged NECTAR included) only count once TELEOP starts
+    const load = loads[score.alliance];
+    if (load.nectar > 0) pills.push({ text: "Nectar locked", tone: "plain" });
+    if (load.pollen + load.nectar > 0)
+      pills.push({ text: "+" + (load.pollen + load.nectar) + " pending", tone: "plain" });
+  } else if (teleop && seconds <= 30) {
+    pills.push({ text: "Endgame", tone: "gold" });
+  }
+
+  const side = (alliance: Alliance): Side => ({
+    big: points[alliance].total,
+    note: final ? "" : tipNote(loads?.[alliance]),
+    ready: !final && loads?.[alliance].toTip === 0,
+    names: board?.teams[alliance] ?? (score.alliance === alliance ? [TEAM.number] : []),
+    me: score.alliance === alliance
+  });
+  return {
+    period,
+    clock: formatClock(seconds),
+    urgent: !final && period !== "PRE-MATCH" && seconds <= 10,
+    winner,
+    red: side("red"),
+    blue: side("blue"),
+    pills,
+    breakdown: points
+  };
+}
+
+function sideHtml(alliance: Alliance, side: Side, winner: HudModel["winner"]): string {
+  const state = (side.me ? " me" : "") + (winner === alliance ? " won" : "") + (side.ready ? " ready" : "");
+  return (
+    `<div class="side ${alliance}${state}">` +
+    (side.me ? `<span class="you">YOU</span>` : "") +
+    `<span class="big">${side.big}</span>` +
+    `<span class="note">${escapeHtml(side.note || side.names.join(" + "))}</span></div>`
+  );
+}
+
+function hudHtml(hud: HudModel, open: boolean): string {
+  const { breakdown } = hud;
+  const table =
+    !open || breakdown === null
+      ? ""
+      : `<div class="detail"><div class="names"><span>${escapeHtml(hud.red.names.join(" + "))}</span>` +
+        `<span>${escapeHtml(hud.blue.names.join(" + "))}</span></div>` +
+        ROWS.map(
+          ([key, label]) =>
+            `<div class="line"><b>${breakdown.red[key]}</b><span>${label}</span><b>${breakdown.blue[key]}</b></div>`
+        ).join("") +
+        "</div>";
+  return (
+    `<div class="pills">${hud.pills
+      .map((pill) => `<span class="pill ${pill.tone}">${escapeHtml(pill.text)}</span>`)
+      .join("")}</div>` +
+    table +
+    `<div class="bar">${sideHtml("red", hud.red, hud.winner)}` +
+    `<div class="mid${hud.urgent ? " urgent" : ""}"${
+      breakdown === null ? "" : ' title="Click for the score breakdown"'
+    }>` +
+    `<span class="period">${escapeHtml(hud.period)}</span><span class="clock">${hud.clock}</span></div>` +
+    `${sideHtml("blue", hud.blue, hud.winner)}</div>`
+  );
+}
+
+export default class MatchHud {
+  /** Only one scoreboard shows at a time (Multi Field panes, extra tabs): the first view to draw it keeps it. */
+  private static owner: { hud: MatchHud; lastSeen: number } | null = null;
+  private static hidden: boolean | null = null;
+
+  private root: HTMLElement | null = null;
+  private toggle: HTMLButtonElement | null = null;
+  private lastHtml = "";
+  private open = false;
+
+  constructor(private container: HTMLElement) {}
+
+  update(command: Field3dRendererCommand) {
+    const model = getHudModel(command);
+    const now = performance.now();
+    const owner = MatchHud.owner;
+    const taken = owner !== null && owner.hud !== this && now - owner.lastSeen < 750;
+    if (model === null || taken) {
+      if (this.root !== null) this.root.hidden = true;
+      if (this.toggle !== null) this.toggle.hidden = true;
+      return;
+    }
+    MatchHud.owner = { hud: this, lastSeen: now };
+    const { root, toggle } = this.build();
+    toggle.hidden = false;
+    toggle.textContent = MatchHud.hidden ? "Show scoreboard" : "Hide scoreboard";
+    toggle.classList.toggle("needs-show", MatchHud.hidden === true);
+    root.hidden = MatchHud.hidden === true;
+    const html = hudHtml(model, this.open);
+    if (html === this.lastHtml) return;
+    this.lastHtml = html;
+    root.innerHTML = html;
+  }
+
+  private build(): { root: HTMLElement; toggle: HTMLButtonElement } {
+    if (MatchHud.hidden === null) {
+      try {
+        MatchHud.hidden = localStorage.getItem(HIDDEN_KEY) === "1";
+      } catch {
+        MatchHud.hidden = false;
+      }
+    }
+    if (this.root !== null && this.toggle !== null) return { root: this.root, toggle: this.toggle };
+    const root = document.createElement("div");
+    root.className = "match-hud";
+    this.enablePointer(root);
+    const toggle = document.createElement("button");
+    toggle.className = "match-hud-toggle";
+    toggle.addEventListener("click", () => {
+      MatchHud.hidden = !MatchHud.hidden;
+      try {
+        localStorage.setItem(HIDDEN_KEY, MatchHud.hidden ? "1" : "0");
+      } catch {}
+      toggle.blur(); // Keep the driving keys off the button
+    });
+    this.container.append(root, toggle);
+    this.root = root;
+    this.toggle = toggle;
+    return { root, toggle };
+  }
+
+  /** Drag to move (kept inside the view), click the clock for the breakdown, double-click to reset. */
+  private enablePointer(root: HTMLElement) {
+    let drag: { x: number; y: number; left: number; top: number; moved: boolean; onClock: boolean } | null = null;
+    root.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const box = root.getBoundingClientRect();
+      const view = this.container.getBoundingClientRect();
+      drag = {
+        x: event.clientX,
+        y: event.clientY,
+        left: box.left - view.left,
+        top: box.top - view.top,
+        moved: false,
+        onClock: (event.target as HTMLElement).closest(".mid") !== null
+      };
+      root.setPointerCapture(event.pointerId);
+      event.stopPropagation();
+    });
+    root.addEventListener("pointermove", (event) => {
+      if (drag === null) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      drag.moved = true;
+      root.classList.add("moved");
+      root.style.left = Math.max(0, Math.min(this.container.clientWidth - root.offsetWidth, drag.left + dx)) + "px";
+      root.style.top = Math.max(0, Math.min(this.container.clientHeight - root.offsetHeight, drag.top + dy)) + "px";
+    });
+    root.addEventListener("pointerup", () => {
+      if (drag !== null && !drag.moved && drag.onClock) this.open = !this.open;
+      drag = null;
+    });
+    root.addEventListener("pointercancel", () => (drag = null));
+    root.addEventListener("dblclick", () => {
+      root.classList.remove("moved");
+      root.style.left = root.style.top = "";
+    });
+    // Keep the canvas from also orbiting or zooming under the bar
+    for (const type of ["mousedown", "wheel", "contextmenu"]) {
+      root.addEventListener(type, (event) => event.stopPropagation());
+    }
+  }
+}
