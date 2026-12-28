@@ -132,7 +132,7 @@ export default class SoundCues {
         shot.result === this.me ? "scored" : shot.result === "floor" || shot.result === "out" ? "missed" : "gifted"
       );
     }
-    if (v.held.length + (v.fired - last.fired) > last.held.length) cues.push("pickup");
+    if (v.holding + (v.fired - last.fired) > last.holding) cues.push("pickup");
     if (v.tips[mine] > last.tips[mine]) cues.push("tip");
     if (v.tips[1 - mine] > last.tips[1 - mine]) cues.push("theirTip");
     const lost = Math.hypot(last.speed[0], last.speed[1]) - Math.hypot(v.speed[0], v.speed[1]);

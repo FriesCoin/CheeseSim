@@ -144,6 +144,17 @@ export const POLLEN_BALL: GamePieceProperties = {
   rollingResistance: 0.03
 };
 
+/** A NECTAR in flight: the same shell, bigger and heavier. */
+export const NECTAR_BALL: GamePieceProperties = {
+  ...POLLEN_BALL,
+  mass: GAME_PIECES.nectar.massGrams / 1000,
+  radius: (GAME_PIECES.nectar.diameterIn / 2) * IN,
+  dragCoefficient: GAME_PIECES.nectar.dragCoefficient,
+  magnusScale: GAME_PIECES.nectar.magnusScale,
+  floorRestitution: GAME_PIECES.nectar.restitution,
+  wallRestitution: Math.max(0, GAME_PIECES.nectar.restitution - 0.1)
+};
+
 export const DEFAULT_ENVIRONMENT: EnvironmentProperties = {
   gravity: 9.80665,
   airDensity: 1.2,

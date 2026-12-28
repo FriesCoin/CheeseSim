@@ -1116,6 +1116,13 @@ export default class RobotHardwarePanel {
     const section = this.group(this.root, "balls", "5 · Balls", "How balls get in, through and out of the robot.");
     this.check(section, "This robot handles balls", b, "enabled", "", true);
     if (!b.enabled) return;
+    this.check(
+      section,
+      "It takes NECTAR too (3.6 in)",
+      b,
+      "nectar",
+      "Your human player then brings yours in: one for each TIP, and the rest in the last minute."
+    );
     const rollers = this.mechanismOptions("choose…", ["roller", "flywheel", "other"]);
     this.num(section, "Preloaded", b, "preload", "balls", "", 0);
     const intake = this.group(section, "ballsIn", "Intake");

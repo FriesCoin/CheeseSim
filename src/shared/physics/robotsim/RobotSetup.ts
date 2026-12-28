@@ -152,6 +152,8 @@ export interface EncoderWire {
 
 export interface BallPath {
   enabled: boolean;
+  /** It takes and shoots NECTAR (3.6 in) as well as POLLEN (2.8 in). The human player brings them in only then. */
+  nectar: boolean;
   /** Balls loaded before the match. */
   preload: number;
   /** Pickup zone on the floor (in, ahead of the pose point) and the roller that pulls balls in. */
@@ -427,6 +429,7 @@ export function emptySetup(): RobotSetup {
     sensors: [],
     balls: {
       enabled: false,
+      nectar: false,
       preload: 0,
       intakeFrom: 7,
       intakeTo: 10,

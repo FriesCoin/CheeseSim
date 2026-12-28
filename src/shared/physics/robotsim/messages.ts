@@ -6,6 +6,7 @@
 
 /** Messages between the page and the process that runs the robot (src/main/robotSim). */
 
+import type { Alliance } from "../GamePresets";
 import type { RobotSetup } from "./RobotSetup";
 import type { RobotSimView } from "./RobotSim";
 
@@ -26,6 +27,8 @@ export type ToSim =
   | { t: "pad"; a: number[]; b: number[] }
   | { t: "jog"; device: string; value: number | null }
   | { t: "newMatch" }
+  /** The human player puts a NECTAR in the LOADING ZONE. `spot` 0 to 4: where in it. */
+  | { t: "nectar"; alliance: Alliance; spot: number }
   | { t: "place"; start: StartPose }
   | { t: "run"; on: boolean };
 

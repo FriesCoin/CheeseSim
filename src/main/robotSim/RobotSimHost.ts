@@ -164,6 +164,9 @@ export class RobotSimHost {
       case "jog":
         this.sim?.jog(m.device, m.value);
         break;
+      case "nectar":
+        this.sim?.world.enterNectar(m.alliance, m.spot);
+        break;
       case "newMatch":
         this.sim?.newMatch();
         break;

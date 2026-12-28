@@ -17,6 +17,7 @@ import type { HostRequest, ToMain } from "../shared/WindowMessages";
 import { TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shared/physics/FieldScore";
 import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
 import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
+import HumanPlayer from "../shared/physics/robotsim/HumanPlayer";
 import MatchRunner from "../shared/physics/robotsim/MatchRunner";
 import Referee from "../shared/physics/robotsim/Referee";
 import {
@@ -132,6 +133,7 @@ export default class DriveSim {
   private view: RobotSimView | null = null;
   private runScore = new RunScore();
   private referee = new Referee(this.config.setup);
+  private human = new HumanPlayer((alliance, spot) => this.post({ t: "nectar", alliance, spot }));
   private match = new MatchRunner({
     init: (auto) => {
       this.runScore.init(auto);
@@ -387,6 +389,7 @@ export default class DriveSim {
       if (this.match.isOn()) this.stopOpMode();
       this.runScore.newMatch();
       this.referee = new Referee(this.config.setup);
+      this.human.newMatch();
     }
     this.lastViewT = v.t;
     this.view = v;
@@ -418,6 +421,8 @@ export default class DriveSim {
     const period = this.runScore.toLiveScore(null)?.period ?? "PRE-MATCH";
     const touched = this.pads.some((pad) => pad.status.active);
     this.referee.update(this.clock, period, now, v, touched);
+    if (this.config.setup.balls.enabled && this.config.setup.balls.nectar)
+      this.human.update(this.clock, this.runScore.toLiveScore(null), inLoadingZone(robot, frame, me));
   }
 
   private model(): Config3dRobot | undefined {
@@ -534,6 +539,7 @@ export default class DriveSim {
   private resetField() {
     this.runScore.newMatch();
     this.referee.newMatch();
+    this.human.newMatch();
     this.post({ t: "newMatch" });
     this.placeRobot();
   }
@@ -835,7 +841,7 @@ export default class DriveSim {
       chips.push(Math.hypot(v.speed[0], v.speed[1]).toFixed(2) + " m/s");
       chips.push(v.volts.toFixed(1) + " V, " + v.amps.toFixed(0) + " A");
       if (this.config.setup.balls.enabled) {
-        chips.push("Holding " + v.held.length);
+        chips.push("Holding " + v.holding);
         chips.push("Scored " + v.scored + " of " + v.fired);
         if (v.exitSpeed > 0) chips.push("Last shot " + v.exitSpeed.toFixed(1) + " m/s");
       }
