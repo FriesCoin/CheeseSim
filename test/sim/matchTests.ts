@@ -243,6 +243,83 @@ console.log("\nFull match (Drive Sim)");
   );
 }
 
+// ---------------------------------------------------------------- Practice from TELEOP on
+console.log("\nPractice");
+{
+  const orders: string[] = [];
+  let time = 0;
+  const runner = new MatchRunner({
+    init: (auto) => orders.push("INIT " + auto),
+    start: (auto, seconds) => orders.push("START " + auto + " " + seconds),
+    stop: () => orders.push("STOP " + time.toFixed(0))
+  });
+  const run = (from: "teleop" | "minute") => {
+    orders.length = 0;
+    time = 0;
+    runner.update(0);
+    runner.play(from);
+    for (; time < 140 && (time < 1 || runner.isOn()); time += 0.02) {
+      if (Math.abs(time - 0.5) < 0.01) runner.onOpMode("init", false);
+      runner.update(time);
+    }
+    return orders.join(", ") + ", " + runner.getStep();
+  };
+  const long = run("teleop");
+  const short = run("minute");
+  check(
+    "from TELEOP on, or only its last minute",
+    long === "INIT false, START false 120, STOP 123, over" && short === "INIT false, START false 60, STOP 63, over",
+    long + " | " + short
+  );
+  check("that is practice, not a match for the best score", runner.isPractice());
+
+  const score = new RunScore();
+  const world = new TeleopWorld();
+  const at = (t: number) =>
+    score.update({
+      time: t,
+      me: "red",
+      tips: { red: 0, blue: 0 },
+      balls: worldBalls(world),
+      offWall: true,
+      parked: true,
+      still: true
+    });
+  at(0);
+  score.init(false);
+  score.start(false, 60);
+  at(1);
+  const { clock, period } = score.toLiveScore(null)!;
+  at(61);
+  check(
+    "the clock begins at 1:00",
+    clock === 59 && period === "TELEOP" && score.toLiveScore(null)!.period === "FINAL",
+    clock + " " + period
+  );
+
+  const pollen = (w: TeleopWorld) => w.pollenLog().length;
+  const nectar = (w: TeleopWorld) => w.nectarLog("red").length + w.nectarLog("blue").length;
+  let kept = true;
+  let still = true;
+  const loose: number[] = [];
+  for (let seed = 1; seed <= 20; seed++) {
+    const w = new TeleopWorld();
+    const before = [pollen(w), nectar(w)].join();
+    w.playedOn(seed % 2 === 0 ? 0.3 : 0.8, seed);
+    kept &&= [pollen(w), nectar(w)].join() === before;
+    loose.push(w.free.length);
+    for (let i = 0; i < 300; i++) w.update(0.01);
+    still &&= w.hives.every((h) => h.tips === 0) && w.free.every((p) => Math.hypot(p.vx, p.vy) < 0.1);
+  }
+  check("a field that looks played on has all its balls", kept);
+  check("they lie still, and no HIVE tips by itself", still);
+  check(
+    "more of them lie around in the last minute, and never the same way",
+    loose[0] > loose[1] && new Set(loose).size > 4,
+    loose.join(" ")
+  );
+}
+
 // ---------------------------------------------------------------- Referee
 console.log("\nReferee");
 {
@@ -254,11 +331,11 @@ console.log("\nReferee");
     const sim = new RobotSim(setup, start, 3);
     const referee = new Referee(setup);
     const drive = (power: number) => wheels.forEach((w) => sim.jog(w.device, w.flip ? -power : power));
-    const go = (period: Period, seconds: number, change: Partial<RobotSimView> = {}, touched = false) => {
+    const go = (period: Period, seconds: number, change: Partial<RobotSimView> = {}, touched = false, left = 120) => {
       for (let t = 0; t < seconds; t += 0.015) {
         sim.advance(0.015);
         const v = { ...sim.view(), ...change };
-        referee.update(sim.time, period, fieldNow(v, setup, me), v, touched);
+        referee.update(sim.time, period, fieldNow(v, setup, me), v, touched, left);
       }
       return referee.getNotes();
     };
@@ -352,8 +429,7 @@ console.log("\nReferee");
   flowers.go("TELEOP", 1, dropped(1));
   const pollenOnly = flowers.said();
   flowers.go("TELEOP", 1, dropped(2, "blue"));
-  flowers.go("TELEOP", 59);
-  flowers.go("TELEOP", 1, dropped(3, "blue"));
+  flowers.go("TELEOP", 1, dropped(3, "blue"), false, 59.9);
   check(
     "NECTAR in a FLOWER before the last minute is a foul, after that it isn't (G410)",
     pollenOnly === "" && flowers.said() === "G410 foul x1",
@@ -878,6 +954,17 @@ console.log("\nOther robots");
       );
     return { sim, start, seen, auto, tips: sim.world.hive("red").tips, parked };
   };
+  const crew = new RobotSim(setup, BIOBUZZ.starts.red, 1);
+  crew.setOthers("red", {
+    count: "none",
+    skill: "easy",
+    crew: [
+      { name: "A", alliance: "red", skill: "easy" },
+      { name: "B", alliance: "blue", skill: "hard" }
+    ]
+  });
+  const there = crew.view().others.map((o) => o.name + " " + o.alliance);
+  check("an event's own robots are there without picking Other robots", there.join() === "A red,B blue", there.join());
   const games = [[play("easy", 1)], [play("medium", 1), play("medium", 2)], [play("hard", 1)]];
   const all = games.flat();
   const tips = games.map((same) => same.reduce((sum, g) => sum + g.tips, 0) / same.length);

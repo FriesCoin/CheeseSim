@@ -44,7 +44,7 @@ import {
   TeleopWorld
 } from "../TeleopWorld";
 import { Random } from "../vector";
-import Bots, { BOT_MASS, BotPhase, BotPlan, OtherRobot, squareCorners, touch } from "./Bots";
+import Bots, { BOT_MASS, BotPhase, BotPlan, OtherRobot, crewOf, squareCorners, touch } from "./Bots";
 import { MotorSpec, ROTOR_INERTIA, ServoSpec } from "./MotorCatalog";
 import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, servoSpec } from "./RobotSetup";
 
@@ -430,7 +430,7 @@ export class RobotSim {
   setOthers(me: Alliance, plan: BotPlan) {
     this.alliance = me;
     this.bots = null;
-    if (plan.count === "none") return;
+    if (crewOf(me, plan).length === 0) return;
     this.bots = new Bots(me, plan, this.world, this.rng, (_, position, velocity) =>
       this.flights.push({
         shot: null,
@@ -451,9 +451,13 @@ export class RobotSim {
     this.vx = this.vy = this.omega = 0;
   }
 
-  /** Restocks the field and puts the preloads back in the robot. */
-  newMatch() {
+  /**
+   * Restocks the field and puts the preloads back in the robot.
+   * @param played How much of the match the field looks like it has seen (0 to 1), and the dice for where the balls lie.
+   */
+  newMatch(played?: { share: number; seed: number }) {
     this.world.reset();
+    if (played !== undefined && played.share > 0) this.world.playedOn(played.share, played.seed);
     this.flights = [];
     this.shots = [];
     this.lastShot = [];

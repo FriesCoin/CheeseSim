@@ -20,7 +20,7 @@ import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
 import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
 import { BOT_HALF, BotCount, BotPhase, BotPlan, BotSkill, NO_BOTS } from "../shared/physics/robotsim/Bots";
 import HumanPlayer from "../shared/physics/robotsim/HumanPlayer";
-import MatchRunner from "../shared/physics/robotsim/MatchRunner";
+import MatchRunner, { MatchFrom } from "../shared/physics/robotsim/MatchRunner";
 import Referee from "../shared/physics/robotsim/Referee";
 import RepeatTest from "../shared/physics/robotsim/RepeatTest";
 import {
@@ -80,6 +80,8 @@ type Config = {
   matchTeleOp: string;
   /** The autonomous last picked on each side. */
   autos: Record<Alliance, string>;
+  /** Where a match begins. */
+  from: MatchFrom;
   /** Which CAD the mechanisms' part links are for, and the links made for other CADs (by CAD name, then mechanism). */
   riggedFor: string;
   rigs: Record<string, Record<string, Mechanism["cad"]>>;
@@ -101,6 +103,7 @@ function newConfig(): Config {
     matchAuto: "",
     matchTeleOp: "",
     autos: { red: "", blue: "" },
+    from: "auto",
     riggedFor: TEAM_CAD,
     rigs: {}
   };
@@ -140,6 +143,7 @@ function mergeConfig(saved: any): Config {
       red: typeof saved.autos?.red === "string" ? saved.autos.red : "",
       blue: typeof saved.autos?.blue === "string" ? saved.autos.blue : ""
     },
+    from: saved.from === "teleop" || saved.from === "minute" ? saved.from : "auto",
     riggedFor: typeof saved.riggedFor === "string" ? saved.riggedFor : TEAM_CAD,
     rigs: typeof saved.rigs === "object" && saved.rigs !== null ? saved.rigs : {}
   };
@@ -196,8 +200,8 @@ export default class DriveSim {
       this.runScore.init(auto);
       this.initOpMode(auto ? this.config.matchAuto : this.config.matchTeleOp);
     },
-    start: (auto) => {
-      this.runScore.start(auto);
+    start: (auto, seconds) => {
+      this.runScore.start(auto, seconds);
       this.post({ t: "start" });
       this.refreshSide();
     },
@@ -549,6 +553,7 @@ export default class DriveSim {
       me: this.alliance(),
       setup: this.config.setup,
       match: { step: this.match.getStep(), left: this.match.secondsLeft() },
+      practice: this.match.isPractice(),
       running: this.opState?.state === "running",
       score: this.runScore.toLiveScore(null)
     });
@@ -581,7 +586,7 @@ export default class DriveSim {
     const period = score?.period ?? "PRE-MATCH";
     this.tellOthers(score);
     const touched = this.pads.some((pad) => pad.status.active);
-    this.referee.update(this.clock, period, now, v, touched);
+    this.referee.update(this.clock, period, now, v, touched, score?.clock);
     this.callHumans(score, me, v.others);
   }
 
@@ -669,9 +674,10 @@ export default class DriveSim {
       })
     );
     click("play", () => {
-      this.resetField();
       this.eventMatch = this.config.playing === "event";
-      this.match.play();
+      const from = this.eventMatch ? "auto" : this.config.from;
+      this.resetField(from);
+      this.match.play(from);
       this.refreshSide();
       this.field.focus();
     });
@@ -685,7 +691,7 @@ export default class DriveSim {
     });
     click("stop", () => this.stopOpMode());
     click("match", () => {
-      this.resetField();
+      this.resetField(this.config.playing === "match" ? this.config.from : "auto");
       this.field.focus();
     });
     click("place", () => {
@@ -714,6 +720,10 @@ export default class DriveSim {
     pick("matchAuto", (value) => {
       this.config.matchAuto = value;
       if (value !== "") this.config.autos[this.alliance()] = value;
+    });
+    pick("beginAt", (value) => {
+      this.config.from = value as MatchFrom;
+      this.resetField(this.config.from);
     });
     pick("matchTeleOp", (value) => (this.config.matchTeleOp = value));
     pick("cad", (value) => {
@@ -842,11 +852,12 @@ export default class DriveSim {
   }
 
   /** Restocks the field and puts the robot, reloaded, on its start spot. */
-  private resetField() {
+  private resetField(from: MatchFrom = "auto") {
     this.runScore.newMatch();
     this.referee.newMatch();
     this.humans.forEach((human) => human.newMatch());
-    this.post({ t: "newMatch" });
+    const share = { auto: 0, teleop: 0.3, minute: 0.8 }[from];
+    this.post({ t: "newMatch", played: share > 0 ? { share, seed: Math.floor(Math.random() * 1e6) } : undefined });
     this.placeRobot();
   }
 
@@ -971,21 +982,28 @@ export default class DriveSim {
       [true, this.config.matchAuto, "an autonomous"],
       [false, this.config.matchTeleOp, "a TeleOp"]
     ] as const) {
+      if (auto && this.skipsAuto()) continue;
       if (!this.ops.some((o) => o.auto === auto))
-        return "A full match needs " + kind + " OpMode, and your code has none. Use One OpMode instead.";
+        return "A match needs " + kind + " OpMode, and your code has none. Use One OpMode instead.";
       if (picked === "") return "Choose " + kind + " OpMode.";
     }
     return null;
   }
 
+  /** The match picked begins after AUTO. */
+  private skipsAuto(): boolean {
+    return this.config.playing === "match" && this.config.from !== "auto";
+  }
+
   /** What the match is doing, in the driver's words ("" = no match). */
   private matchNote(): string {
     const left = Math.ceil((this.match.secondsLeft() ?? 0) - 1e-9);
+    const first = this.match.isPractice() ? "TeleOp" : "autonomous";
     switch (this.match.getStep()) {
       case "init":
-        return "Getting your autonomous ready…";
+        return "Getting your " + first + " ready…";
       case "countdown":
-        return "Autonomous starts in " + left + "…";
+        return "Your " + first + " starts in " + left + "…";
       case "auto":
         return this.opActive()
           ? "Autonomous is running. Your TeleOp comes next by itself."
@@ -1059,6 +1077,11 @@ export default class DriveSim {
     const active = this.busy();
     this.side.querySelectorAll<HTMLButtonElement>("[data-playing]").forEach((b) => (b.disabled = active));
     this.side.querySelectorAll<HTMLButtonElement>("[data-start]").forEach((b) => (b.disabled = match));
+    const beginAt = side.beginAt as HTMLSelectElement;
+    beginAt.value = this.config.from;
+    beginAt.disabled = active;
+    side.beginRow.hidden = event;
+    side.autoRow.hidden = this.skipsAuto();
     this.eventPanel.refresh(active);
     side.stop.hidden = side.play.hidden && event && !active;
     side.startRow.hidden = event;
@@ -1192,12 +1215,13 @@ export default class DriveSim {
       if (this.match.isOn()) this.showWhy("");
       if (COLORS_OF[this.status.s] === "busy") this.el.status.textContent = this.statusText();
       showNotes(this.el.referee, this.referee.getNotes());
-      const unready = this.notReady() ?? (this.config.matchAuto === "" ? "Choose an autonomous under Full match." : "");
+      const unready = this.notReady() ?? (this.config.matchAuto === "" ? "Choose an autonomous under Match." : "");
       this.repeatPanel.refresh(this.busy() && !this.repeat.isOn() ? "Stop the OpMode first." : unready);
       this.extras.refresh();
     }
     const next = this.config.playing === "single" ? this.ops.find((o) => o.cls === this.config.opMode) : undefined;
-    const score = this.runScore.toLiveScore(next?.auto ?? null, this.match.secondsLeft());
+    const waiting = this.skipsAuto() ? { auto: null, teleop: TELEOP_SECONDS, minute: 60 }[this.config.from] : null;
+    const score = this.runScore.toLiveScore(next?.auto ?? null, this.match.secondsLeft() ?? waiting);
     const shown = this.extras.shown(this.view);
     const ghost = this.extras.ghostNow(this.clock);
     this.field.render(

@@ -190,7 +190,7 @@ export class RobotSimHost {
         this.sim?.world.enterNectar(m.alliance, m.spot);
         break;
       case "newMatch":
-        this.sim?.newMatch();
+        this.sim?.newMatch(m.played);
         break;
       case "place":
         this.start = m.start;

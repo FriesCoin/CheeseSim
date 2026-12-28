@@ -118,7 +118,7 @@
           <h2>Driver Station</h2>
           <div class="segmented">
             <button type="button" data-playing="match" title="Your autonomous, then your TeleOp, on the match clock">
-              Full match
+              Match
             </button>
             <button type="button" data-playing="single" title="Press INIT, START and STOP yourself">One OpMode</button>
             <button
@@ -132,7 +132,18 @@
           <div data-el="event" class="event"></div>
           <div class="op-modes">
             <div data-el="matchOps">
-              <label class="form-row select"
+              <label
+                class="form-row select"
+                data-el="beginRow"
+                title="Practice your TeleOp or the last minute without waiting for the rest. The field looks played on"
+                ><span>Start at</span
+                ><select data-el="beginAt">
+                  <option value="auto">The beginning</option>
+                  <option value="teleop">TeleOp</option>
+                  <option value="minute">The last minute</option>
+                </select></label
+              >
+              <label class="form-row select" data-el="autoRow"
                 ><span>Autonomous</span
                 ><select data-el="matchAuto"></select
               ></label>

@@ -52,6 +52,7 @@ export default class RunScore {
   private auto = false;
   private running = false;
   private startedAt = 0;
+  private seconds = TELEOP_SECONDS;
   private stoppedAt = 0;
   /** The TIP counters when this match began. */
   private tipsBefore: Record<Alliance, number> = { red: 0, blue: 0 };
@@ -70,10 +71,12 @@ export default class RunScore {
     this.auto = auto;
   }
 
-  start(auto: boolean) {
+  /** @param seconds How long this OpMode has (usually all of its period). */
+  start(auto: boolean, seconds = auto ? AUTO_SECONDS : TELEOP_SECONDS) {
     if (this.period !== "TRANSITION") this.newMatch();
     this.auto = auto;
     this.running = true;
+    this.seconds = seconds;
     this.play();
   }
 
@@ -131,7 +134,7 @@ export default class RunScore {
 
   private secondsLeft(): number {
     const until = this.running ? this.now?.time ?? 0 : this.stoppedAt;
-    return Math.max(0, (this.auto ? AUTO_SECONDS : TELEOP_SECONDS) - (until - this.startedAt));
+    return Math.max(0, this.seconds - (until - this.startedAt));
   }
 
   private judgeAuto() {

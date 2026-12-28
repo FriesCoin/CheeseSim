@@ -236,6 +236,45 @@ export class TeleopWorld {
     }
   }
 
+  /**
+   * Makes a freshly staged field look played on: FLOWERs partly picked, POLLEN in the raised CELLs and all over the tiles, the
+   * staged NECTAR on the floor once a HIVE has tipped. No ball is added or lost.
+   */
+  playedOn(share: number, seed: number) {
+    this.seed = (seed * 2654435761) >>> 0;
+    this.random();
+    let loose = 0;
+    this.flowers = this.flowers.map((stack) => stack.filter(() => this.random() > share || (loose++, false)));
+    this.free = this.free.filter(() => this.random() > share || (loose++, false));
+    const nectar: Alliance[] = [];
+    for (const hive of this.hives) {
+      if (share > 0.5) {
+        nectar.push(...hive.pieces.map(() => hive.alliance));
+        hive.pieces = [];
+      }
+      // Not enough to tip it: 5 POLLEN do that beside the 3 NECTAR, 8 without
+      const most = Math.min(loose, Math.floor(this.random() * (share > 0.5 ? 7 : 3)));
+      for (let i = 0; i < most; i++) if (this.addToCell(hive.alliance, this.upCellOf(hive))) loose--;
+    }
+    for (let i = 0; i < loose; i++) this.free.push({ ...this.openSpot(), z: POLLEN_RADIUS, vx: 0, vy: 0, vz: 0 });
+    for (const alliance of nectar)
+      this.free.push({ ...this.openSpot(), z: NECTAR_RADIUS, vx: 0, vy: 0, vz: 0, nectar: alliance });
+  }
+
+  /** Somewhere on the tiles, clear of the HIVE frame, the FLOWERs, other balls, and the walls where robots start. */
+  private openSpot(): { x: number; y: number } {
+    for (let tries = 0; ; tries++) {
+      const x = (this.random() - 0.5) * 2 * (FIELD_HALF_IN - 4) * IN;
+      const y = (this.random() - 0.5) * 2 * (FIELD_HALF_IN - 4) * IN;
+      const clear =
+        !BIOBUZZ.obstacles.some((o) => x > o.minX - 0.1 && x < o.maxX + 0.1 && y > o.minY - 0.1 && y < o.maxY + 0.1) &&
+        !FLOWER_SITES.some((s) => Math.hypot(s.x - x, s.y - y) < 0.2) &&
+        !(Math.abs(x) > (FIELD_HALF_IN - 24) * IN && Math.abs(y) < 26 * IN) &&
+        !this.free.some((p) => Math.hypot(p.x - x, p.y - y) < 0.1);
+      if (clear || tries > 200) return { x, y };
+    }
+  }
+
   /** Puts a POLLEN at rest on the tiles. */
   addFloorPiece(x: number, y: number) {
     this.free.push({ x, y, z: POLLEN_RADIUS, vx: 0, vy: 0, vz: 0 });

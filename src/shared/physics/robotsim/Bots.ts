@@ -114,7 +114,9 @@ const SKILLS: Record<BotSkill, Skill> = {
 
 const NAMES = { partner: "Brie Mode", opponents: ["Gouda Grief", "Feta Late"] };
 
-function usualCrew(me: Alliance, { count, skill }: BotPlan): BotPlayer[] {
+/** The other robots a plan puts on the field. `me` is your alliance. */
+export function crewOf(me: Alliance, { count, skill, crew }: BotPlan): BotPlayer[] {
+  if (crew !== undefined) return crew;
   const other: Alliance = me === "red" ? "blue" : "red";
   const partner = { name: NAMES.partner, alliance: me, skill };
   const opponents = NAMES.opponents.map((name) => ({ name, alliance: other, skill }));
@@ -275,7 +277,7 @@ export default class Bots {
     private random: Random,
     private shoot: (alliance: Alliance, position: Vector3, velocity: Vector3) => void
   ) {
-    for (const { name, alliance, skill } of plan.crew ?? usualCrew(me, plan)) {
+    for (const { name, alliance, skill } of crewOf(me, plan)) {
       // Your robot has the first spot on your side
       const slot = this.list.filter((b) => b.alliance === alliance).length + (alliance === me ? 1 : 0);
       this.list.push({ name, alliance, slot, skill: SKILLS[skill], ...this.fresh(alliance, slot) });

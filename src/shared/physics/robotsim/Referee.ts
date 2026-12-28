@@ -43,8 +43,8 @@ const RAMMING = 0.9;
 /** A PIN: longer than this (s) without the other robot getting this far away (m, 2 ft). */
 const PIN_ENDS = 3;
 const PIN_AWAY = 0.61;
-/** NECTAR may go into FLOWERs from here on in TELEOP (s): 60 s are left. */
-const NECTAR_FROM = TELEOP_SECONDS - 60;
+/** NECTAR may go into FLOWERs once this much of TELEOP is left (s). */
+const NECTAR_OPEN = 60;
 /** What counts as moving: a mechanism's travel (deg or in), and a turning wheel (RPM). */
 const MOVED = 2;
 const TURNING = 15;
@@ -94,8 +94,16 @@ export default class Referee {
   /**
    * @param time Sim clock (s). It never goes back.
    * @param touched Somebody moved a stick or pressed a button.
+   * @param left Seconds left in the period.
    */
-  update(time: number, period: LiveScore["period"], field: FieldNow, v: RobotSimView, touched: boolean) {
+  update(
+    time: number,
+    period: LiveScore["period"],
+    field: FieldNow,
+    v: RobotSimView,
+    touched: boolean,
+    left = TELEOP_SECONDS
+  ) {
     if (period !== this.period) {
       if (period === "AUTONOMOUS" && this.period === "PRE-MATCH")
         this.checkStart(time, field, this.before.find((b) => time - b.time >= 0.1)?.v ?? v);
@@ -108,7 +116,7 @@ export default class Referee {
     if (period === "AUTONOMOUS" || period === "TELEOP") {
       this.checkHeld(time, field.me, v);
       this.checkFrame(time, field, v);
-      this.checkFlowers(time, period, v);
+      this.checkFlowers(time, period, left, v);
       this.checkContact(time, period, field, v);
       if (this.last !== null && v.lost > this.last.lost)
         this.add(
@@ -264,8 +272,8 @@ export default class Referee {
   }
 
   /** G410: no NECTAR in a FLOWER before the last minute. */
-  private checkFlowers(time: number, period: LiveScore["period"], v: RobotSimView) {
-    if (period === "TELEOP" && time - this.since >= NECTAR_FROM) return;
+  private checkFlowers(time: number, period: LiveScore["period"], left: number, v: RobotSimView) {
+    if (period === "TELEOP" && left <= NECTAR_OPEN) return;
     const early = v.shots.filter((s) => s.result === "flower" && s.nectar !== undefined && !this.early.has(s.id));
     for (const { id } of early) {
       this.early.add(id);
