@@ -11,7 +11,7 @@
  * what the code maps it to. Needs a controller. The view is the auto sim's 3D field.
  */
 
-import { BIOBUZZ, simToLogHeading, simToLogTranslation } from "../../shared/physics/GamePresets";
+import { BIOBUZZ } from "../../shared/physics/GamePresets";
 import { robotParts } from "../../shared/physics/RobotModelParts";
 import type { FromSim, OpModeInfo, StartPose, ToSim } from "../../shared/physics/robotsim/messages";
 import {
@@ -501,8 +501,8 @@ export default class RobotSimController implements TabController {
     const P = ROBOT_SIM_LOG_PREFIX;
     const F = P + "/Field/";
     log.putPose(P + "/Pose", t, {
-      translation: simToLogTranslation([v.pose[0], v.pose[1]]),
-      rotation: simToLogHeading(v.pose[2])
+      translation: [v.pose[0], v.pose[1]],
+      rotation: v.pose[2]
     });
 
     const robot = this.model();
@@ -541,7 +541,7 @@ export default class RobotSimController implements TabController {
     });
 
     const points = (list: [number, number, number][]) =>
-      list.map((p) => simToLogTranslation(p) as [number, number, number]);
+      list;
     log.putTranslation3dArray(F + "Pollen", t, points(v.pollen));
     log.putTranslation3dArray(F + "HeldPollen", t, points(v.held));
     log.putTranslation3dArray(F + "NectarRed", t, points(v.nectarRed));
