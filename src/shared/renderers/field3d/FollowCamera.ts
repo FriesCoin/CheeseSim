@@ -46,9 +46,10 @@ export default class FollowCamera {
       eye.copy(place).addScaledVector(ahead, -1.55).setY(1.15);
       at.copy(place).addScaledVector(ahead, 0.35).setY(0.2);
     } else if (index === FROM_ABOVE) {
-      // The whole field fits; it leans a little toward the robot
+      // The whole field fits; it leans a little toward the robot, if there is room for that beside a dashboard
       at.copy(place).multiplyScalar(0.12).setY(0);
-      eye.copy(at).setY(4.9);
+      at.x *= Math.max(0, Math.min(1, (camera.aspect - 0.6) / 0.6));
+      eye.copy(at).setY(4.9 * Math.max(1, Math.min(1.6, 0.6 / camera.aspect)));
     } else {
       // Beside the audience, sliding along with the action and closing in on it
       at.copy(place).multiplyScalar(0.6).setY(0.5);
