@@ -7,7 +7,7 @@
 
 /** Turns what the simulated robot reports into what the 3D field draws. */
 
-import { Config3dRobot, EVERGREEN_FIELD } from "../shared/CheeseScopeAssets";
+import { Config3dRobot, DRAWN_FIELD } from "../shared/CheeseScopeAssets";
 import type { Pose3d } from "../shared/geometry";
 import type { LiveScore } from "../shared/physics/FieldScore";
 import { TEAM_CAD, restingParts } from "../shared/physics/RobotModelParts";
@@ -37,12 +37,12 @@ function chooseField(): string {
   if (fields.some((field) => field.id === TIPPING_FIELD)) return TIPPING_FIELD;
   // The newest season's ("20262027FTCField")
   const year = (id: string) => Number(/20\d{2}/.exec(id)?.[0] ?? 0);
-  return [...fields].sort((a, b) => year(b.id) - year(a.id))[0]?.id ?? EVERGREEN_FIELD.id;
+  return [...fields].sort((a, b) => year(b.id) - year(a.id))[0]?.id ?? DRAWN_FIELD.id;
 }
 
 /** What to tell the driver when the tipping field isn't on this computer (null = it is). */
 export function fieldNotice(): string | null {
-  if (window.assets === null || chooseField() === TIPPING_FIELD) return null;
+  if (window.assets === null || [TIPPING_FIELD, DRAWN_FIELD.id].includes(chooseField())) return null;
   return "The tipping field isn't installed, so the HIVEs don't tip on screen. The sim still weighs them.";
 }
 
@@ -113,7 +113,11 @@ export function drawField(
     pieces("Pollen", view.held);
     pieces("Nectar (Red)", view.nectarRed);
     pieces("Nectar (Blue)", view.nectarBlue);
-    if (field === TIPPING_FIELD) {
+    if (field === DRAWN_FIELD.id) {
+      view.hives.forEach(({ translation, quaternion }, i) =>
+        objects.push({ type: "hive", alliance: i === 0 ? "red" : "blue", pose: { translation, rotation: quaternion } })
+      );
+    } else if (field === TIPPING_FIELD) {
       view.hives.forEach(({ translation, quaternion }, i) =>
         objects.push({
           type: "robot",

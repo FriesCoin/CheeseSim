@@ -14,7 +14,7 @@
 
 import type { LiveScore } from "../FieldScore";
 import { inLoadingZone, touchingWall } from "../FieldScore";
-import { BIOBUZZ } from "../GamePresets";
+import { Alliance, BIOBUZZ } from "../GamePresets";
 import { IN } from "../RobotConstants";
 import { FieldNow, robotCornersAt } from "./fieldNow";
 import type { Mechanism, RobotSetup } from "./RobotSetup";
@@ -96,7 +96,7 @@ export default class Referee {
     if (period === "AUTONOMOUS") this.checkAuto(time, field, v, touched);
     if (period === "TRANSITION" || period === "FINAL") this.checkStill(time, period, v);
     if (period === "AUTONOMOUS" || period === "TELEOP") {
-      this.checkHeld(time, v);
+      this.checkHeld(time, field.me, v);
       this.checkFrame(time, field, v);
       if (this.last !== null && v.lost > this.last.lost)
         this.add(
@@ -134,13 +134,13 @@ export default class Referee {
       );
     if (inLoadingZone(robot, frame, me))
       this.add(time, "start-zone", "G304", "warning", "The robot can't start in the LOADING ZONE.");
-    if (this.setup.balls.enabled && v.held.length !== MOST_HELD)
+    if (this.setup.balls.enabled && v.holding !== MOST_HELD)
       this.add(
         time,
         "start-balls",
         "G304",
         "warning",
-        "The robot starts with " + v.held.length + " POLLEN. It has to be touching exactly " + MOST_HELD + "."
+        "The robot starts with " + v.holding + " POLLEN. It has to be touching exactly " + MOST_HELD + "."
       );
     const moving = this.moving(v, null);
     if (moving.length > 0)
@@ -161,7 +161,7 @@ export default class Referee {
         "warning",
         "The robot crossed to the other alliance's side in AUTO. Touching their robot or POLLEN there is a MAJOR FOUL."
       );
-    if (this.last !== null && v.held.length + v.fired > this.last.held.length + this.last.fired)
+    if (this.last !== null && v.holding + v.fired > this.last.holding + this.last.fired)
       this.add(time, "stole", "G402", "foul", "The robot took POLLEN on the other alliance's side in AUTO.");
   }
 
@@ -185,9 +185,12 @@ export default class Referee {
     else this.add(time, id, "G404", "warning", "Still moving under power after the match: " + names + ".");
   }
 
-  /** G407: at most 4 at once. */
-  private checkHeld(time: number, v: RobotSimView) {
-    if (v.held.length <= MOST_HELD) {
+  /** G407: at most 4 at once. G408: never the other alliance's NECTAR. */
+  private checkHeld(time: number, me: Alliance, v: RobotSimView) {
+    const theirs = me === "red" ? 1 : 0;
+    if (v.nectarHeld[theirs] > (this.last?.nectarHeld[theirs] ?? 0))
+      this.add(time, "theirs", "G408", "warning", "The robot took the other alliance's NECTAR.");
+    if (v.holding <= MOST_HELD) {
       this.held = null;
       return;
     }
@@ -198,8 +201,8 @@ export default class Referee {
         time,
         "held",
         "G407",
-        this.times >= 3 || v.held.length > MOST_HELD + 1 ? "foul" : "warning",
-        "The robot held " + v.held.length + " POLLEN. The most allowed is " + MOST_HELD + "."
+        this.times >= 3 || v.holding > MOST_HELD + 1 ? "foul" : "warning",
+        "The robot held " + v.holding + " balls. The most allowed is " + MOST_HELD + "."
       );
     } else if (!this.held.noted && time - this.held.since > MOMENTARY) {
       this.held.noted = true;
@@ -208,8 +211,8 @@ export default class Referee {
       note.time = time;
       note.text =
         "The robot held " +
-        v.held.length +
-        " POLLEN for more than " +
+        v.holding +
+        " balls for more than " +
         MOMENTARY +
         " s. The most allowed is " +
         MOST_HELD +

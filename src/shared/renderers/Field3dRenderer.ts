@@ -32,7 +32,9 @@ export type Field3dPieces = {
 export type Field3dTrail = { type: "trajectory"; color: string; poses: Pose3d[] };
 /** Another run of your robot, see-through. The frame's sizes are in meters; `ahead` = its middle in front of the pose. */
 export type Field3dGhost = { type: "ghost"; pose: Pose3d; frame: { length: number; width: number; ahead: number } };
-export type Field3dObject = Field3dRobot | Field3dPieces | Field3dTrail | Field3dGhost;
+/** A HIVE bar of the drawn field. (FIRST's field has its own models for them, drawn as robots.) */
+export type Field3dHive = { type: "hive"; alliance: "red" | "blue"; pose: Pose3d };
+export type Field3dObject = Field3dRobot | Field3dPieces | Field3dTrail | Field3dGhost | Field3dHive;
 
 /** The 3D field in a page: makes the engine for the graphics quality chosen, and again when that changes. */
 export default class Field3dRenderer {

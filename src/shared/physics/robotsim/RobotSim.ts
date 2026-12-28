@@ -27,12 +27,13 @@ import {
   BallState,
   DEFAULT_ENVIRONMENT,
   FTC_FIELD,
+  NECTAR_BALL,
   POLLEN_BALL,
   PhysicsEngine,
   Vector3,
   mouthCrossing
 } from "../PhysicsEngine";
-import { POLLEN_RADIUS, PhysicsRobot, RobotBox } from "../PiecePhysics";
+import { NECTAR_RADIUS, POLLEN_RADIUS, PhysicsRobot, RobotBox, pieceRadius } from "../PiecePhysics";
 import { EMULATOR, IN } from "../RobotConstants";
 import {
   FLOWER_FOOT_ALONG_IN,
@@ -42,6 +43,7 @@ import {
   TeleopWorld
 } from "../TeleopWorld";
 import { Random } from "../vector";
+import type { Fault } from "./Faults";
 import { MotorSpec, ROTOR_INERTIA, ServoSpec } from "./MotorCatalog";
 import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, servoSpec } from "./RobotSetup";
 
@@ -50,6 +52,9 @@ const G = 9.80665;
 /** Motors, gears and tires step this often (s). */
 const STEP = 0.00025;
 const POLLEN_DIAMETER_IN = (POLLEN_RADIUS * 2) / IN;
+const NECTAR_DIAMETER_IN = (NECTAR_RADIUS * 2) / IN;
+const diameterOf = (ball: { nectar?: Alliance }) =>
+  ball.nectar === undefined ? POLLEN_DIAMETER_IN : NECTAR_DIAMETER_IN;
 
 /** One hub's outputs as the emulated hub reports them (see simRuntime HubEmulator.sendOutputs). */
 export interface HubOutput {
@@ -108,6 +113,10 @@ export interface RobotSimView {
   servos: Record<string, number>;
   parts: { part: number; translation: Vector3; quaternion: Quaternion }[];
   pollen: Vector3[];
+  /** Balls in the robot, NECTAR included; and how many of them are red and blue NECTAR. */
+  holding: number;
+  nectarHeld: [number, number];
+  /** Where its POLLEN are. Any NECTAR in it is in the two lists below, with the ones on the field. */
   held: Vector3[];
   nectarRed: Vector3[];
   nectarBlue: Vector3[];
@@ -183,10 +192,13 @@ interface ServoMotor {
 interface PathBall {
   /** Inches along the path. */
   s: number;
+  /** A NECTAR of this alliance (undefined = a POLLEN). */
+  nectar?: Alliance;
 }
 
 interface Flight {
   state: BallState;
+  nectar?: Alliance;
   shot: ShotRecord;
 }
 
@@ -220,6 +232,11 @@ export class RobotSim {
   private amps = 0;
   private usedAmpHours = 0;
   private brownout = false;
+  /** Broken things (see Faults.ts): motors and servos without power, the counts loose encoders stopped at, sensors' last words. */
+  private dead = new Set<string>();
+  private stuckCounts = new Map<string, number>();
+  private silent = new Map<string, number[] | null>();
+  private flatBattery = false;
   /** Raw encoder counts, [hub][port], and the last 50 ms of them for the hub's speed reading. */
   private history: number[][][] = [];
   private hubSpeed: number[][];
@@ -232,6 +249,7 @@ export class RobotSim {
   private onArm: number[] = [];
   private flights: Flight[] = [];
   private engine: PhysicsEngine;
+  private nectarEngine = new PhysicsEngine(NECTAR_BALL, DEFAULT_ENVIRONMENT, FTC_FIELD);
   private flightAngles = { red: NaN, blue: NaN };
   private lastShot: Vector3[] = [];
   private shotTrailOpen = false;
@@ -396,6 +414,22 @@ export class RobotSim {
     for (const a of [...this.motors, ...this.servos]) if (a.device.name === device) a.jog = value;
   }
 
+  /** What is broken now, in place of what was. */
+  setFaults(faults: Fault[]) {
+    const has = (kind: Fault["kind"], device = "") => faults.some((f) => f.kind === kind && f.device === device);
+    const counts = this.counts();
+    this.stuckCounts = new Map(
+      this.motors
+        .filter((m) => m.hub >= 0 && has("encoder", m.device.name))
+        .map((m) => [m.device.name, this.stuckCounts.get(m.device.name) ?? counts[m.hub][m.port]])
+    );
+    this.dead = new Set(faults.filter((f) => f.kind === "motor" || f.kind === "servo").map((f) => f.device));
+    this.silent = new Map(
+      faults.filter((f) => f.kind === "sensor").map((f) => [f.device, this.silent.get(f.device) ?? null])
+    );
+    this.flatBattery = has("battery");
+  }
+
   placeRobot(start: { x: number; y: number; headingDeg: number }) {
     this.x = start.x;
     this.y = start.y;
@@ -505,15 +539,15 @@ export class RobotSim {
         if (o[0] === 0) m.duty = o[3] / 32767;
         m.open = o[2] === 0 || (o[0] === 0 && o[3] === 0 && o[1] === 0);
       }
-      if (this.brownout) m.open = true;
+      if (this.brownout || this.dead.has(m.device.name)) m.open = true;
       m.amps = m.open ? 0 : (m.duty * volts - m.ke * m.k * m.joint.w) / m.ohms;
       if (!m.open) amps += m.duty * m.amps;
     }
     for (const s of this.servos) amps += (s.amps * this.setup.servoVolts) / 12 / 0.85;
     this.amps += (amps - this.amps) * 0.2;
-    const used = this.usedAmpHours / Math.max(0.1, this.setup.battery.ampHours);
+    const used = this.usedAmpHours / Math.max(0.1, this.setup.battery.ampHours) + (this.flatBattery ? 0.9 : 0);
     const rest = this.setup.battery.volts - 1.3 * used - 20 * Math.max(0, used - 0.85);
-    this.volts = Math.max(0, Math.min(14.5, rest - this.amps * this.setup.battery.ohms));
+    this.volts = Math.max(0, Math.min(14.5, rest - this.amps * this.setup.battery.ohms * (this.flatBattery ? 2 : 1)));
     this.usedAmpHours += (Math.max(0, this.amps) * STEP) / 3600;
     if (this.volts < EMULATOR.brownoutVolts) this.brownout = true;
     else if (this.volts > EMULATOR.recoverVolts) this.brownout = false;
@@ -683,7 +717,7 @@ export class RobotSim {
           continue;
         }
         const on = a.hub >= 0 ? this.outputs[a.hub]?.s[a.port] ?? -1 : -1;
-        a.pulse = a.jog ?? on;
+        a.pulse = this.dead.has(a.device.name) ? -1 : a.jog ?? on;
         a.amps = 0;
         if (a.pulse < 0) {
           friction += Math.abs(a.k) * a.spec.stallNm * 0.1;
@@ -918,7 +952,7 @@ export class RobotSim {
   }
 
   private pathHasRoom(): boolean {
-    return this.path.every((b) => b.s >= POLLEN_DIAMETER_IN);
+    return this.path.every((b) => b.s >= (diameterOf(b) + POLLEN_DIAMETER_IN) / 2);
   }
 
   /** Where a ball on the path is, in the robot frame (m, y = 0). */
@@ -944,7 +978,7 @@ export class RobotSim {
     const s = Math.sin(this.heading);
     const r = POLLEN_DIAMETER_IN / 2;
     const at = this.world.free.findIndex((p) => {
-      if (p.nectar !== undefined || p.z > POLLEN_RADIUS + 0.03) return false;
+      if ((p.nectar !== undefined && !balls.nectar) || p.z > pieceRadius(p) + 0.03) return false;
       const dx = (p.x - this.x) / IN;
       const dy = (p.y - this.y) / IN;
       const lx = dx * c + dy * s;
@@ -952,11 +986,11 @@ export class RobotSim {
       return lx >= balls.intakeFrom - r && lx <= balls.intakeTo + r && Math.abs(ly) <= balls.intakeWidth / 2;
     });
     if (at < 0) return;
-    this.world.free.splice(at, 1);
-    this.path.push({ s: 0 });
+    const [taken] = this.world.free.splice(at, 1);
+    this.path.push({ s: 0, nectar: taken.nectar });
   }
 
-  private dropAtIntake(speedInPerSec: number) {
+  private dropAtIntake(speedInPerSec: number, nectar?: Alliance) {
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const ahead = (this.setup.balls.intakeTo + POLLEN_DIAMETER_IN / 2 + 0.3) * IN;
@@ -966,10 +1000,11 @@ export class RobotSim {
     this.world.free.push({
       x: Math.max(-half, Math.min(half, this.x + ahead * c)),
       y: Math.max(-half, Math.min(half, this.y + ahead * s)),
-      z: POLLEN_RADIUS,
+      z: nectar === undefined ? POLLEN_RADIUS : NECTAR_RADIUS,
       vx: vx + v * c,
       vy: vy + v * s,
-      vz: 0
+      vz: 0,
+      nectar
     });
   }
 
@@ -977,25 +1012,26 @@ export class RobotSim {
     const balls = this.setup.balls;
     if (!balls.enabled) return;
     this.path.sort((a, b) => b.s - a.s);
-    const d = POLLEN_DIAMETER_IN;
     let limit = Infinity;
     for (let i = 0; i < this.path.length; i++) {
       const ball = this.path[i];
+      const d = diameterOf(ball);
+      const gap = (other: PathBall | undefined) => (d + diameterOf(other ?? ball)) / 2;
       const v = this.pathSpeed(Math.max(0, ball.s));
       let to = ball.s + v * dt;
       if (v > 0) {
-        to = Math.min(to, limit - d);
+        to = Math.min(to, limit - gap(this.path[i - 1]));
         for (const gate of balls.gates) {
           const stop = gate.at - d / 2;
           if (ball.s <= stop + 1e-6 && to > stop && !this.gateOpen(gate)) to = stop;
         }
         if (to < ball.s) to = ball.s;
       } else if (v < 0 && i + 1 < this.path.length) {
-        to = Math.max(to, Math.min(ball.s, this.path[i + 1].s + d));
+        to = Math.max(to, Math.min(ball.s, this.path[i + 1].s + gap(this.path[i + 1])));
       }
       ball.s = to;
       limit = to;
-      if (to >= this.pathLength && i === 0 && this.launch()) {
+      if (to >= this.pathLength && i === 0 && this.launch(ball.nectar)) {
         this.path.shift();
         i--;
         limit = Infinity;
@@ -1005,7 +1041,7 @@ export class RobotSim {
       if (to < -0.01) {
         this.path.splice(i, 1);
         i--;
-        this.dropAtIntake(-v);
+        this.dropAtIntake(-v, ball.nectar);
       }
     }
     this.pullFromFlower();
@@ -1048,7 +1084,7 @@ export class RobotSim {
   }
 
   /** The next ball touches the flywheel. False if the wheel is too slow to take it. */
-  private launch(): boolean {
+  private launch(nectar?: Alliance): boolean {
     const g = this.setup.balls.shooter;
     const wheel = this.byId.get(g.flywheel);
     if (wheel === undefined) return false;
@@ -1061,7 +1097,8 @@ export class RobotSim {
     const up = g.launchDeg * DEG - hood + this.rng.gaussian(0, spread);
     const yaw = this.heading + turret + this.rng.gaussian(0, spread);
     // The ball sits against the wheel, square to the way it leaves
-    const reach = wheel.radius + POLLEN_RADIUS;
+    const radius = nectar === undefined ? POLLEN_RADIUS : NECTAR_RADIUS;
+    const reach = wheel.radius + radius;
     const side = g.passes === "front" ? 1 : -1;
     const ahead = g.axleAhead * IN + side * reach * Math.sin(up);
     const height = g.axleHeight * IN - side * reach * Math.cos(up);
@@ -1070,7 +1107,7 @@ export class RobotSim {
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const [vx, vy] = this.velocityAt(lx, ly);
-    const spin = (side * surface * g.efficiency) / (2 * POLLEN_RADIUS);
+    const spin = (side * surface * g.efficiency) / (2 * radius);
     const shot: ShotRecord = {
       id: ++this.shotCount,
       t: this.time,
@@ -1084,6 +1121,7 @@ export class RobotSim {
     if (this.shots.length > SHOTS_KEPT) this.shots.shift();
     this.flights.push({
       shot,
+      nectar,
       state: {
         position: [this.x + lx * c - ly * s, this.y + lx * s + ly * c, height],
         velocity: [
@@ -1097,7 +1135,8 @@ export class RobotSim {
       }
     });
     // What the ball takes, the wheel loses: speed plus spin of a hollow ball rolling up the hood
-    const taken = (5 / 6) * this.engine.piece.mass * speed * wheel.radius;
+    const { mass } = nectar === undefined ? this.engine.piece : this.nectarEngine.piece;
+    const taken = (5 / 6) * mass * speed * wheel.radius;
     wheel.w = Math.max(0, wheel.w - taken / wheel.inertia / Math.max(0.3, g.efficiency));
     this.fired++;
     this.exitSpeed = speed;
@@ -1111,21 +1150,23 @@ export class RobotSim {
     const angles = this.world.hiveAngles();
     if (angles.red !== this.flightAngles.red || angles.blue !== this.flightAngles.blue) {
       this.flightAngles = angles;
-      this.engine.field = { ...FTC_FIELD, solids: hiveSolids(angles) };
+      this.engine.field = this.nectarEngine.field = { ...FTC_FIELD, solids: hiveSolids(angles) };
     }
     const keep: Flight[] = [];
     for (const flight of this.flights) {
       const before = flight.state.position;
       const events: { surface: string }[] = [];
-      let state = this.engine.integrateFlight(flight.state, dt, [0, 0, 0]);
+      const engine = flight.nectar === undefined ? this.engine : this.nectarEngine;
+      const { radius } = engine.piece;
+      let state = engine.integrateFlight(flight.state, dt, [0, 0, 0]);
       const after = state.position;
-      const scoredFor = this.score(before, after);
+      const scoredFor = this.score(before, after, flight.nectar);
       if (scoredFor !== null) {
         this.endShot(flight, scoredFor);
         if (flight === this.flights[this.flights.length - 1]) this.shotTrailOpen = false;
         continue;
       }
-      state = this.engine.resolveContacts(state, dt, events as any);
+      state = engine.resolveContacts(state, dt, events as any);
       flight.state = state;
       const [x, y, z] = state.position;
       if (Math.abs(x) > FTC_FIELD.halfX + 0.15 || Math.abs(y) > FTC_FIELD.halfY + 0.15) {
@@ -1133,10 +1174,10 @@ export class RobotSim {
         this.endShot(flight, "out");
         continue;
       }
-      if (z <= POLLEN_RADIUS + 0.002) {
+      if (z <= radius + 0.002) {
         // Down on the tiles: from here it is one of the loose balls robots push around
         const [vx, vy, vz] = state.velocity;
-        this.world.free.push({ x, y, z: Math.max(z, POLLEN_RADIUS), vx, vy, vz });
+        this.world.free.push({ x, y, z: Math.max(z, radius), vx, vy, vz, nectar: flight.nectar });
         this.endShot(flight, "floor");
         if (flight === this.flights[this.flights.length - 1]) this.shotTrailOpen = false;
         continue;
@@ -1152,7 +1193,7 @@ export class RobotSim {
   }
 
   /** Whose raised CELL the ball just went into (null = none). */
-  private score(from: Vector3, to: Vector3): Alliance | null {
+  private score(from: Vector3, to: Vector3, nectar?: Alliance): Alliance | null {
     if (to[2] < 0.8) return null;
     for (const alliance of ["red", "blue"] as Alliance[]) {
       const cell: HiveCell = this.world.upCell(alliance);
@@ -1160,7 +1201,7 @@ export class RobotSim {
       const mouth = cellMouth(alliance, cell);
       const hit = mouthCrossing(from, to, mouth);
       if (hit === null || Math.abs(hit.u) > mouth.halfU || Math.abs(hit.v) > mouth.halfV) continue;
-      if (!this.world.addToCell(alliance, cell, "pollen", [...hit.point])) continue;
+      if (!this.world.addToCell(alliance, cell, nectar === undefined ? "pollen" : "nectar", [...hit.point])) continue;
       this.scored++;
       return alliance;
     }
@@ -1186,6 +1227,12 @@ export class RobotSim {
         if (j !== undefined) value = this.turns(j, wire.ratio) * wire.ticksPerRev;
       }
       out[port.hub][port.port] = wire.flip ? -value : value;
+    }
+    if (this.stuckCounts.size > 0) {
+      for (const m of this.motors) {
+        const stuck = this.stuckCounts.get(m.device.name);
+        if (stuck !== undefined && m.hub >= 0) out[m.hub][m.port] = stuck;
+      }
     }
     return out;
   }
@@ -1220,8 +1267,29 @@ export class RobotSim {
       if (ma > this.output(m.hub, m.port)[6]) frame.oc[m.hub] |= 1 << m.port;
     }
     frame.hc = frame.hc.map((v) => Math.round(v + EMULATOR.hubAmps * 1000));
-    for (const sensor of this.setup.sensors) this.read(sensor, frame);
+    for (const sensor of this.setup.sensors) {
+      if (!this.silent.has(sensor.device)) {
+        this.read(sensor, frame);
+        continue;
+      }
+      // Unplugged: an analog port reads 0 V and a digital one stays high; an I2C chip's last reading is all there is
+      const last = this.silent.get(sensor.device) ?? null;
+      if (last === null) {
+        this.read(sensor, frame);
+        this.silent.set(sensor.device, frame.dev[sensor.device] ?? []);
+      } else if (last.length > 0) frame.dev[sensor.device] = last;
+      this.unplug(sensor, frame);
+    }
     return frame;
+  }
+
+  private unplug(sensor: Sensor, frame: SensorFrame) {
+    const device = this.setup.devices.find((d) => d.name === sensor.device);
+    const hub = this.setup.hubs.findIndex((h) => h.address === device?.hub);
+    if (device === undefined || hub < 0) return;
+    const cls = deviceClass(device.tag);
+    if (cls === "analog") frame.a[hub][device.port] = 0;
+    else if (cls === "digital") frame.d[hub] |= 1 << device.port;
   }
 
   private read(sensor: Sensor, frame: SensorFrame) {
@@ -1249,20 +1317,20 @@ export class RobotSim {
         digital(joint !== undefined && Math.abs(joint.q / joint.unit - sensor.zero) <= sensor.within);
         return;
       case "beam":
-        digital(this.path.some((b) => Math.abs(b.s - sensor.along) < POLLEN_DIAMETER_IN / 2));
+        digital(this.path.some((b) => Math.abs(b.s - sensor.along) < diameterOf(b) / 2));
         return;
       case "color": {
-        const near = this.path.reduce((best, b) => Math.min(best, Math.abs(b.s - sensor.along)), Infinity);
-        const level = Math.max(0, 1 - near / (POLLEN_DIAMETER_IN / 2));
-        frame.dev[device.name] =
-          level > 0
-            ? [
-                Math.round(300 + 1700 * level),
-                Math.round(700 * level),
-                Math.round(180 * level),
-                Math.round(900 * level)
-              ]
-            : [30, 60, 50, 40];
+        // Proximity, then green, blue and red counts of the ball in front of it
+        const levelOf = (b: PathBall) => Math.max(0, 1 - Math.abs(b.s - sensor.along) / (diameterOf(b) / 2));
+        const ball = this.path.reduce<PathBall | null>(
+          (best, b) => (levelOf(b) > (best === null ? 0 : levelOf(best)) ? b : best),
+          null
+        );
+        frame.dev[device.name] = [30, 60, 50, 40];
+        if (ball === null) return;
+        const level = levelOf(ball);
+        const color = { pollen: [700, 180, 900], red: [190, 150, 900], blue: [330, 950, 150] }[ball.nectar ?? "pollen"];
+        frame.dev[device.name] = [300 + 1700 * level, ...color.map((c) => c * level)].map(Math.round);
         return;
       }
       case "distance":
@@ -1375,10 +1443,18 @@ export class RobotSim {
     }
     const servos: RobotSimView["servos"] = {};
     for (const a of this.servos) servos[a.device.name] = a.pulse;
-    const held = this.path.map((b) => {
-      const [ahead, z] = this.pathPoint(b.s);
-      return simToLogTranslation<Vector3>([this.x + ahead * c, this.y + ahead * s, z]);
-    });
+    const inRobot = (kind: Alliance | undefined) =>
+      this.path
+        .filter((b) => b.nectar === kind)
+        .map((b) => {
+          const [ahead, z] = this.pathPoint(b.s);
+          return simToLogTranslation<Vector3>([this.x + ahead * c, this.y + ahead * s, z]);
+        });
+    const inAir = (kind: Alliance | undefined) =>
+      this.flights
+        .filter((f) => f.nectar === kind)
+        .map((f) => simToLogTranslation<Vector3>([...f.state.position] as Vector3));
+    const nectarHeld = { red: inRobot("red"), blue: inRobot("blue") };
     return {
       t: this.time,
       pose: [...simToLogTranslation<[number, number]>([this.x, this.y]), simToLogHeading(this.heading)],
@@ -1389,13 +1465,12 @@ export class RobotSim {
       motors,
       servos,
       parts: this.parts(),
-      pollen: [
-        ...this.world.pollenLog(),
-        ...this.flights.map((f) => simToLogTranslation<Vector3>([...f.state.position] as Vector3))
-      ],
-      held,
-      nectarRed: this.world.nectarLog("red"),
-      nectarBlue: this.world.nectarLog("blue"),
+      pollen: [...this.world.pollenLog(), ...inAir(undefined)],
+      holding: this.path.length,
+      nectarHeld: [nectarHeld.red.length, nectarHeld.blue.length],
+      held: inRobot(undefined),
+      nectarRed: [...this.world.nectarLog("red"), ...inAir("red"), ...nectarHeld.red],
+      nectarBlue: [...this.world.nectarLog("blue"), ...inAir("blue"), ...nectarHeld.blue],
       hives: [this.world.hivePose("red"), this.world.hivePose("blue")],
       lastShot: this.lastShot,
       tips: [this.world.hives[0].tips, this.world.hives[1].tips],

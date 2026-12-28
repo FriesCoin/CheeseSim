@@ -8,13 +8,13 @@ import CameraControls from "camera-controls";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import WorkerManager from "../../hub/WorkerManager";
-import { CheeseScopeAssets, Config3dField, EVERGREEN_FIELD } from "../CheeseScopeAssets";
+import { CheeseScopeAssets, Config3dField, DRAWN_FIELD } from "../CheeseScopeAssets";
 import type { GraphicsMode } from "../Preferences";
 import { rotation3dToQuaternion, rotationSequenceToQuaternion } from "../geometry";
 import { themeColor } from "../themeColors";
 import { checkArrayType, clampValue } from "../util";
 import { Field3dCommand, Field3dObject, Field3dRobot } from "./Field3dRenderer";
-import makeEvergreenField from "./field3d/EvergreenField";
+import { makeBiobuzzField, makeBiobuzzPieces } from "./field3d/BiobuzzField";
 import FollowCamera, { isFollowCamera } from "./field3d/FollowCamera";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
 import MoonArena from "./field3d/MoonArena";
@@ -22,6 +22,7 @@ import ObjectManager from "./field3d/ObjectManager";
 import disposeObject from "./field3d/disposeObject";
 import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
 import GhostManager from "./field3d/objectManagers/GhostManager";
+import HiveManager from "./field3d/objectManagers/HiveManager";
 import RobotManager from "./field3d/objectManagers/RobotManager";
 import TrajectoryManager from "./field3d/objectManagers/TrajectoryManager";
 
@@ -385,7 +386,7 @@ export default class Field3dRendererImpl {
   }
 
   private getField(id: string): Config3dField | null {
-    if (id === EVERGREEN_FIELD.id) return EVERGREEN_FIELD;
+    if (id === DRAWN_FIELD.id) return DRAWN_FIELD;
     return window.assets?.field3ds.find((field) => field.id === id) ?? null;
   }
 
@@ -414,6 +415,9 @@ export default class Field3dRendererImpl {
         break;
       case "ghost":
         manager = new GhostManager(...args);
+        break;
+      case "hive":
+        manager = new HiveManager(...args);
         break;
     }
     manager.setResolution(this.resolutionVector);
@@ -609,8 +613,10 @@ export default class Field3dRendererImpl {
       };
 
       // Load new field
-      if (fieldId === EVERGREEN_FIELD.id) {
-        this.field = makeEvergreenField(this.MATERIAL_SPECULAR, this.MATERIAL_SHININESS);
+      if (fieldId === DRAWN_FIELD.id) {
+        this.field = makeBiobuzzField(this.mode);
+        applyFtcFieldDetail(this.field, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
+        newFieldPieces = makeBiobuzzPieces();
         this.fieldStagedPieces = new THREE.Object3D();
         newFieldReady();
       } else {

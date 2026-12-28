@@ -16,9 +16,10 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import readline from "readline";
+import type { Fault } from "../../shared/physics/robotsim/Faults";
+import type { FromSim, ToSim } from "../../shared/physics/robotsim/messages";
 import { RobotSetup, mergeSetup, writeRobotConfig } from "../../shared/physics/robotsim/RobotSetup";
 import { HubOutput, RobotSim, RobotSimView } from "../../shared/physics/robotsim/RobotSim";
-import type { FromSim, ToSim } from "../../shared/physics/robotsim/messages";
 
 /** A folder with a JDK's java and javac: Android Studio's own first (every FTC team has it), then JAVA_HOME, then the usual places. */
 export function findJava(): string | null {
@@ -105,6 +106,7 @@ export class RobotSimHost {
   private sim: RobotSim | null = null;
   private setup: RobotSetup = mergeSetup(null);
   private start = { x: 0, y: 0, headingDeg: 0 };
+  private faults: Fault[] = [];
   private project: ReturnType<typeof readProject> | null = null;
   private classpath: string[] = [];
   private runtime: string | null = null;
@@ -163,6 +165,13 @@ export class RobotSimHost {
         break;
       case "jog":
         this.sim?.jog(m.device, m.value);
+        break;
+      case "faults":
+        this.faults = m.faults;
+        this.sim?.setFaults(m.faults);
+        break;
+      case "nectar":
+        this.sim?.world.enterNectar(m.alliance, m.spot);
         break;
       case "newMatch":
         this.sim?.newMatch();
@@ -472,6 +481,7 @@ export class RobotSimHost {
     this.start = start;
     this.sim = new RobotSim(setup, start, Date.now() & 0x7fffffff);
     this.sim.setOutputs(this.outputs);
+    this.sim.setFaults(this.faults);
   }
 
   private startClock() {

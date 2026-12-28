@@ -96,7 +96,6 @@ export default class ResizableInstancedMesh {
     this.meshes.forEach((mesh) => {
       if (mesh !== null) {
         mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingBox();
       }
     });
   }

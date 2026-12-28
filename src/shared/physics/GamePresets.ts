@@ -300,6 +300,30 @@ function flowerFoot(id: string, wallX: number, wallY: number, along: number): Pr
   };
 }
 
+/** The HIVE's measurements in one place, for drawing it (m; a CELL's are in the bar's own frame, from the pivot). */
+export const HIVE_SHAPE = {
+  pivotX: HIVE_X,
+  pivotHeight: HIVE_PIVOT_HEIGHT,
+  near: CELL_NEAR,
+  mouth: CELL_MOUTH_DISTANCE,
+  halfWidth: CELL_HALF_WIDTH,
+  floor: CELL_FLOOR_OFFSET,
+  ridge: CELL_RIDGE_HEIGHT,
+  ridgeHalfWidth: CELL_RIDGE_HALF_WIDTH,
+  /** Top of the side walls, where the roof starts. */
+  wallTop: CELL_RIDGE_HEIGHT - CELL_ROOF_SLOPE * (CELL_HALF_WIDTH - CELL_RIDGE_HALF_WIDTH),
+  thickness: TRAY_THICKNESS,
+  rods: { x: CELL_ROD_X, z: CELL_ROD_ACROSS, radius: CELL_ROD_RADIUS },
+  frame: {
+    barIn: FRAME_BAR_IN,
+    barOut: FRAME_BAR_OUT,
+    barHeight: 1 * IN,
+    footY: FRAME_FOOT_Y,
+    apexZ: FRAME_APEX_Z,
+    legHalfThickness: FRAME_LEG_HALF_THICKNESS
+  }
+};
+
 export const BIOBUZZ = {
   obstacles: [
     bar("frame-bar-red", -FRAME_BAR_OUT, -FRAME_BAR_IN),

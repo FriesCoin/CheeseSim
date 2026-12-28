@@ -71,12 +71,12 @@ export const DEFAULT_DRIVER_STATIONS: [number, number][] = [
   [-111 * IN, -24 * IN]
 ];
 
-/** Drawn when the game's own field model isn't installed. */
-export const EVERGREEN_FIELD: Config3dField = {
-  name: "Evergreen",
+/** Drawn in code (BiobuzzField.ts) when FIRST's own field model isn't installed. */
+export const DRAWN_FIELD: Config3dField = {
+  name: "BIOBUZZ",
   path: "",
-  id: "FTC:Evergreen",
-  useGrid: true,
+  id: "FTC:Drawn BIOBUZZ",
+  useGrid: false,
   rotations: [],
   position: [0, 0, 0],
   widthInches: 144,

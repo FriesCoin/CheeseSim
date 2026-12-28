@@ -51,8 +51,8 @@ export default class FollowCamera {
       eye.copy(at).setY(4.9);
     } else {
       // Beside the audience, sliding along with the action and closing in on it
-      at.copy(place).multiplyScalar(0.7).setY(0.45);
-      eye.set(place.x * 0.35, 1.7, -3.1 + place.z * 0.25);
+      at.copy(place).multiplyScalar(0.6).setY(0.5);
+      eye.set(place.x * 0.45, 2.1, -4.3 + place.z * 0.2);
     }
 
     const fresh = index !== this.index;

@@ -18,7 +18,7 @@
  */
 
 import { Alliance, BIOBUZZ, HiveCell, hiveSolids, simToLogTranslation } from "./GamePresets";
-import { FieldPiece, POLLEN_RADIUS, PhysicsRobot, SolidBox, stepPieces } from "./PiecePhysics";
+import { FieldPiece, NECTAR_RADIUS, POLLEN_RADIUS, PhysicsRobot, SolidBox, stepPieces } from "./PiecePhysics";
 import { GAME_PIECES } from "./RobotConstants";
 
 const IN = 0.0254;
@@ -128,6 +128,8 @@ const SLOT_COLS = Math.floor((CELL_HALF_WIDTH_IN * 2) / SLOT_PITCH_IN);
 const SLOT_ROWS = Math.floor((21.394 - CELL_NEAR_IN) / SLOT_PITCH_IN);
 /** Columns in the order a CELL fills: the middle first. */
 const COL_ORDER = [2, 3, 1, 4, 0, 5].filter((c) => c < SLOT_COLS);
+/** The same for NECTAR, which are further apart (0 to 2 are the staged ones). */
+const NECTAR_COLS = [1, 0, 2, -1, 3];
 
 function makeHive(alliance: Alliance): Hive {
   // Red starts with its audience CELL up (angle < 0), blue with its far CELL up (angle > 0): the match's start
@@ -231,6 +233,20 @@ export class TeleopWorld {
     this.free.push({ x, y, z: POLLEN_RADIUS, vx: 0, vy: 0, vz: 0 });
   }
 
+  /** The human player puts a NECTAR down in the LOADING ZONE and rolls it out a little (`spot` 0 to 4: where along it). */
+  enterNectar(alliance: Alliance, spot: number) {
+    const side = alliance === "red" ? -1 : 1;
+    this.free.push({
+      x: side * (FIELD_HALF_IN - 6) * IN,
+      y: -side * (28 + 4 * (((spot % 5) * 2) % 5)) * IN,
+      z: NECTAR_RADIUS + 0.12,
+      vx: -side * (0.35 + 0.15 * this.random()),
+      vy: 0.15 * (this.random() - 0.5),
+      vz: 0,
+      nectar: alliance
+    });
+  }
+
   hive(alliance: Alliance): Hive {
     return this.hives[alliance === "red" ? 0 : 1];
   }
@@ -269,14 +285,15 @@ export class TeleopWorld {
     const hive = this.hive(alliance);
     const inCell = hive.pieces.filter((p) => p.cell === cell);
     const taken = new Set(inCell.map((p) => p.layer * 1000 + p.row * 10 + p.col));
-    // A row holding NECTAR (wider than the grid) is not shared with POLLEN
-    const nectarRows = new Set(inCell.filter((p) => p.kind === "nectar").map((p) => p.layer * 100 + p.row));
+    // A row holding NECTAR (wider than the grid) is not shared with POLLEN, and the other way around
+    const otherRows = new Set(inCell.filter((p) => p.kind !== kind).map((p) => p.layer * 100 + p.row));
     for (let layer = 0; layer < 3; layer++) {
       for (let row = 0; row < SLOT_ROWS; row++) {
-        if (kind === "pollen" && nectarRows.has(layer * 100 + row)) continue;
-        for (const col of COL_ORDER) {
+        if (otherRows.has(layer * 100 + row)) continue;
+        for (const col of kind === "nectar" ? NECTAR_COLS : COL_ORDER) {
           if (taken.has(layer * 1000 + row * 10 + col)) continue;
-          hive.pieces.push({ kind, cell, col, row, layer, slide: 0, slideV: 0, from, age: 0 });
+          const xIn = kind === "nectar" ? (col - 1) * NECTAR_PITCH_IN : undefined;
+          hive.pieces.push({ kind, cell, col, row, layer, xIn, slide: 0, slideV: 0, from, age: 0 });
           return true;
         }
       }

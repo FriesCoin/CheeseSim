@@ -143,10 +143,9 @@ export default class FieldLook {
     if (this.frame++ % SHADOW_STEPS[this.step] === 0) renderer.shadowMap.needsUpdate = true;
   }
 
-  /** A real FTC field (the lights and foam tiles are its size), not an FRC one or the plain Evergreen / Axes fields. */
+  /** An FTC field is loaded (the lights and foam tiles are its size). */
   private isSeasonField(): boolean {
-    const id = this.stage.fieldId();
-    return id.startsWith("FTC:") && !id.endsWith("Evergreen") && !id.endsWith("Axes");
+    return this.stage.fieldId().startsWith("FTC:");
   }
 
   private dress(mesh: THREE.Mesh) {
@@ -183,7 +182,8 @@ export default class FieldLook {
       this.tile.anisotropy = this.stage.renderer.capabilities.getMaxAnisotropy();
     }
     material.map = this.tile;
-    material.color.setScalar(1.45); // The texture darkens the tiles' own gray
+    // The texture darkens the tiles' own gray (FIRST's model has that in its vertices)
+    material.color.setScalar(material.vertexColors ? 1.45 : 0.62);
     material.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec2 vFloor;")

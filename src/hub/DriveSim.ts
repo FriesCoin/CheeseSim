@@ -17,6 +17,7 @@ import type { HostRequest, ToMain } from "../shared/WindowMessages";
 import { TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shared/physics/FieldScore";
 import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
 import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
+import HumanPlayer from "../shared/physics/robotsim/HumanPlayer";
 import MatchRunner from "../shared/physics/robotsim/MatchRunner";
 import Referee from "../shared/physics/robotsim/Referee";
 import {
@@ -35,6 +36,7 @@ import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/ro
 import FieldView, { Hud } from "./FieldView";
 import RunExtras from "./RunExtras";
 import { openCadPartPicker } from "./cadPartPicker";
+import FaultPanel from "./faultPanel";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
 import { showNotes } from "./refereeNotes";
 import RobotHardwarePanel from "./robotHardware";
@@ -116,6 +118,7 @@ export default class DriveSim {
   private config = loadSaved();
   private el: Record<string, HTMLElement> = {};
   private hardware: RobotHardwarePanel;
+  private faults: FaultPanel;
   private gamepads = new Gamepads();
   private page: "drive" | "hardware" | "log" = "drive";
 
@@ -132,6 +135,7 @@ export default class DriveSim {
   private view: RobotSimView | null = null;
   private runScore = new RunScore();
   private referee = new Referee(this.config.setup);
+  private human = new HumanPlayer((alliance, spot) => this.post({ t: "nectar", alliance, spot }));
   private match = new MatchRunner({
     init: (auto) => {
       this.runScore.init(auto);
@@ -183,6 +187,11 @@ export default class DriveSim {
       editParts: () => this.editParts()
     });
     this.hardware.build();
+    this.faults = new FaultPanel(
+      this.el.faults,
+      () => this.config.setup,
+      (faults) => this.post({ t: "faults", faults })
+    );
     this.sendSetup();
     this.post({ t: "run", on: true });
     if (this.config.project !== "") this.post({ t: "project", folder: this.config.project });
@@ -322,6 +331,7 @@ export default class DriveSim {
       this.saveTimer = null;
       this.save();
       this.sendSetup();
+      this.faults.refresh();
       this.refreshSide();
     }, 300);
   }
@@ -387,11 +397,13 @@ export default class DriveSim {
       if (this.match.isOn()) this.stopOpMode();
       this.runScore.newMatch();
       this.referee = new Referee(this.config.setup);
+      this.human.newMatch();
     }
     this.lastViewT = v.t;
     this.view = v;
     this.updateScore(v);
     this.match.update(this.clock);
+    this.faults.update(this.clock);
     this.extras.onView(v, {
       clock: this.clock,
       me: this.alliance(),
@@ -418,6 +430,8 @@ export default class DriveSim {
     const period = this.runScore.toLiveScore(null)?.period ?? "PRE-MATCH";
     const touched = this.pads.some((pad) => pad.status.active);
     this.referee.update(this.clock, period, now, v, touched);
+    if (this.config.setup.balls.enabled && this.config.setup.balls.nectar)
+      this.human.update(this.clock, this.runScore.toLiveScore(null), inLoadingZone(robot, frame, me));
   }
 
   private model(): Config3dRobot | undefined {
@@ -534,6 +548,7 @@ export default class DriveSim {
   private resetField() {
     this.runScore.newMatch();
     this.referee.newMatch();
+    this.human.newMatch();
     this.post({ t: "newMatch" });
     this.placeRobot();
   }
@@ -835,7 +850,7 @@ export default class DriveSim {
       chips.push(Math.hypot(v.speed[0], v.speed[1]).toFixed(2) + " m/s");
       chips.push(v.volts.toFixed(1) + " V, " + v.amps.toFixed(0) + " A");
       if (this.config.setup.balls.enabled) {
-        chips.push("Holding " + v.held.length);
+        chips.push("Holding " + v.holding);
         chips.push("Scored " + v.scored + " of " + v.fired);
         if (v.exitSpeed > 0) chips.push("Last shot " + v.exitSpeed.toFixed(1) + " m/s");
       }
@@ -851,6 +866,7 @@ export default class DriveSim {
     const seconds = this.runStart === null ? 0 : this.clock - this.runStart;
     if (this.config.playing === "single" && this.opState?.state === "running" && seconds > TELEOP_SECONDS)
       warnings.push("A match's TeleOp would be over (2:00).");
+    warnings.push(...this.faults.known().map((name) => "Broken: " + name));
     const call = this.referee.latest(this.clock);
     if (call !== null) warnings.push("Referee, " + call.rule + ": " + call.text);
     return {

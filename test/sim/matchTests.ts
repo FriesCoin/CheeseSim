@@ -15,9 +15,11 @@ import {
   touchingWall,
   worldBalls
 } from "../../src/shared/physics/FieldScore";
-import { BIOBUZZ } from "../../src/shared/physics/GamePresets";
+import { BIOBUZZ, cellMouth } from "../../src/shared/physics/GamePresets";
 import { FRAME, IN } from "../../src/shared/physics/RobotConstants";
 import { TeleopWorld } from "../../src/shared/physics/TeleopWorld";
+import { Fault, possibleFaults, surpriseFault } from "../../src/shared/physics/robotsim/Faults";
+import HumanPlayer from "../../src/shared/physics/robotsim/HumanPlayer";
 import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
 import Referee from "../../src/shared/physics/robotsim/Referee";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
@@ -324,10 +326,9 @@ console.log("\nReferee");
 
   const five = game(BIOBUZZ.starts.blue);
   five.go("TELEOP", 0.1);
-  const held = [0, 1, 2, 3, 4].map((): [number, number, number] => [0, 0, 0.2]);
-  five.go("TELEOP", 1, { held });
+  five.go("TELEOP", 1, { holding: 5 });
   const first = five.said();
-  five.go("TELEOP", 3, { held });
+  five.go("TELEOP", 3, { holding: 5 });
   check(
     "a fifth POLLEN is a warning, and more than that if it stays (G407)",
     first === "G407 warning x1" && five.said() === "G407 foul x1",
@@ -347,6 +348,189 @@ console.log("\nReferee");
   check(
     "the newest note can be shown for a few seconds",
     hands.referee.latest(hands.sim.time)?.rule === "G401" && hands.referee.latest(hands.sim.time + 60) === null
+  );
+}
+
+// ---------------------------------------------------------------- NECTAR and the human player
+console.log("\nNECTAR");
+{
+  const run = new RunScore();
+  const came: number[] = [];
+  const human = new HumanPlayer((alliance, spot) => came.push(alliance === "blue" ? spot : NaN));
+  const at: number[] = [];
+  let tips = 0;
+  const go = (from: number, to: number, blocked = false) => {
+    for (let time = from; time < to; time += 0.05) {
+      run.update({
+        time,
+        me: "blue",
+        tips: { red: 3, blue: tips },
+        balls: {
+          red: { cell: 3, garden: 4, toTip: 3, swinging: false },
+          blue: { cell: 3, garden: 4, toTip: 3, swinging: false }
+        },
+        offWall: false,
+        parked: false,
+        still: true
+      });
+      const before = came.length;
+      human.update(time, run.toLiveScore(null), blocked);
+      if (came.length > before) at.push(time);
+    }
+  };
+  go(0, 1);
+  run.start(false);
+  go(1, 20);
+  check("no NECTAR comes in before your first TIP, whatever the other side does", came.length === 0);
+  tips = 1;
+  go(20, 30);
+  check("one comes in after a TIP, once the human player has seen it", came.length === 1 && at[0] > 21 && at[0] < 22);
+  tips = 2;
+  go(30, 40, true);
+  const waited = came.length === 1;
+  go(40, 41);
+  check("nobody reaches in while the robot is in the LOADING ZONE", waited && came.length === 2);
+  go(41, 60.9);
+  const early = came.length;
+  go(60.9, 75);
+  check(
+    "in the last minute the rest come in one after the other: 5 in all",
+    early === 2 && came.join() === "0,1,2,3,4" && at[4] - at[3] >= 0.95,
+    at.map((t) => t.toFixed(1)).join(" ")
+  );
+  human.newMatch();
+  check("a new match starts with all five waiting", human.getEntered() === 0);
+}
+{
+  // A robot that takes NECTAR drives over one, carries it and shoots it into its CELL
+  const setup = teamRobot();
+  setup.balls.nectar = true;
+  setup.balls.preload = 0;
+  const jog = (sim: RobotSim, kind: string, power: number) =>
+    setup.mechanisms
+      .filter((m) => m.kind === kind)
+      .flatMap((m) => m.drives)
+      .forEach((d) => sim.jog(d.device, d.flip ? -power : power));
+  const fetch = (nectar: boolean) => {
+    setup.balls.nectar = nectar;
+    const sim = new RobotSim(setup, { x: 0.9, y: -0.9, headingDeg: 0 }, 2);
+    sim.world.free = [];
+    sim.world.enterNectar("blue", 0);
+    sim.advance(1.5);
+    const [ball] = sim.world.free;
+    sim.placeRobot({ x: ball.x - 0.5, y: ball.y, headingDeg: 0 });
+    jog(sim, "roller", 1);
+    jog(sim, "wheel", 0.5);
+    for (let i = 0; i < 100 && sim.path.length === 0; i++) sim.advance(0.01);
+    jog(sim, "wheel", 0);
+    sim.advance(0.4);
+    return sim;
+  };
+  const sim = fetch(true);
+  const v = sim.view();
+  check(
+    "it is picked up and carried as a blue NECTAR",
+    v.holding === 1 && v.nectarHeld.join() === "0,1" && v.held.length === 0 && v.nectarBlue.length === 4,
+    `holding ${v.holding}, blue NECTAR drawn ${v.nectarBlue.length}`
+  );
+  check("a robot that only takes POLLEN pushes it along instead", fetch(false).view().holding === 0);
+
+  // Shot from a spot measured on the real robot, 52.7 in out
+  const mouth = cellMouth("blue", "rear").center;
+  sim.placeRobot({
+    x: mouth[0] + 0.763,
+    y: mouth[1] + 1.1,
+    headingDeg: (Math.atan2(-1.1, -0.763) * 180) / Math.PI
+  });
+  const inside = sim as any;
+  const g = setup.balls.shooter;
+  inside.byId.get(g.turret).q = 0;
+  inside.byId.get(g.hood).q = ((0.61 - 0.452) * 85 * Math.PI) / 180;
+  let scored = 0;
+  let drawn = true;
+  for (let shot = 0; shot < 5; shot++) {
+    inside.byId.get(g.flywheel).w = ((1975 / 28) * 2 * Math.PI) / 0.769;
+    const before = sim.view().nectarBlue.length;
+    inside.launch("blue");
+    drawn = drawn && sim.view().nectarBlue.length === before + 1;
+    for (let i = 0; i < 2500 && inside.flights.length > 0; i++) inside.fly(0.001);
+    scored = inside.scored;
+  }
+  sim.world.update(1);
+  const load = sim.world.cellLoad("blue", "rear");
+  check(
+    "a NECTAR shot in the air is drawn blue, and lands in the CELL as NECTAR",
+    drawn && scored >= 2 && load.nectar === 3 + scored && load.pollen === 0,
+    `${scored} of 5 in, ${load.nectar} NECTAR and ${load.pollen} POLLEN in the CELL`
+  );
+  const spots = sim.world.hive("blue").pieces.map((p) => p.layer + " " + p.row + " " + p.col);
+  check("no two of them share a spot", new Set(spots).size === spots.length, spots.join(" | "));
+}
+
+// ---------------------------------------------------------------- Breaking things
+console.log("\nBroken parts");
+{
+  const setup = teamRobot();
+  const wheels = setup.mechanisms.filter((m) => m.kind === "wheel").flatMap((m) => m.drives);
+  /** Half a second forward from the middle of an open stretch. */
+  const drive = (faults: Fault[], later: Fault[] = faults) => {
+    const sim = new RobotSim(setup, { x: 1.2, y: -1.4, headingDeg: 90 }, 4);
+    sim.advance(0.1);
+    sim.setFaults(faults);
+    for (const w of wheels) sim.jog(w.device, w.flip ? -0.7 : 0.7);
+    sim.advance(0.5);
+    sim.setFaults(later);
+    sim.advance(0.5);
+    return sim;
+  };
+  const good = drive([]);
+  const limping = drive([{ kind: "motor", device: "FL" }]);
+  const turned = (sim: RobotSim) => Math.abs((sim.heading * 180) / Math.PI - 90);
+  check(
+    "a dead drive motor draws nothing and pulls the robot off course",
+    turned(good) < 1 && turned(limping) > 5 && limping.view().motors.FL[1] === 0,
+    `${turned(good).toFixed(1)} deg off with four motors, ${turned(limping).toFixed(1)} with three`
+  );
+  const wire = drive([{ kind: "encoder", device: "FR" }]);
+  const port = setup.devices.find((d) => d.name === "FR")!.port;
+  const [stuck, moving] = [wire.sensors().e[0][port], good.sensors().e[0][port]];
+  check(
+    "a loose encoder's count stands still while the wheel turns",
+    stuck === 0 && Math.abs(moving) > 100,
+    `${moving}`
+  );
+  const pods = drive([{ kind: "sensor", device: "octoquad" }]);
+  const before = JSON.stringify(pods.sensors().dev.octoquad);
+  pods.advance(0.3);
+  check(
+    "a silent sensor keeps repeating its last reading",
+    before !== undefined && JSON.stringify(pods.sensors().dev.octoquad) === before
+  );
+  const analog = setup.devices.find((d) => d.name === "turretAbsoluteEncoder")!;
+  const plugged = good.sensors().a[0][analog.port];
+  good.setFaults([{ kind: "sensor", device: analog.name }]);
+  good.sensors();
+  check("an unplugged analog sensor reads 0 V", plugged > 0 && good.sensors().a[0][analog.port] === 0, `${plugged} mV`);
+  const flat = drive([{ kind: "battery", device: "" }]);
+  check(
+    "an empty battery is weak, and a charged one is back to normal",
+    flat.view().volts < 11 && drive([{ kind: "battery", device: "" }], []).view().volts > 11.5,
+    flat.view().volts.toFixed(1) + " V"
+  );
+  const servo = new RobotSim(setup, BIOBUZZ.starts.blue, 1);
+  const gate = setup.mechanisms.find((m) => m.kind === "gate")!;
+  servo.setFaults([{ kind: "servo", device: gate.drives[0].device }]);
+  const rest = servo.mechanismPosition(gate.id);
+  servo.jog(gate.drives[0].device, 1536);
+  servo.advance(1);
+  check("a burnt out servo doesn't move", Math.abs(servo.mechanismPosition(gate.id) - rest) < 1);
+  const kinds = new Set(
+    Array.from({ length: 200 }, (_, i) => surpriseFault(setup, () => ((i * 7919) % 200) / 200).kind)
+  );
+  check(
+    "a surprise can be anything on the list",
+    kinds.size === 5 && possibleFaults(setup).length > 20,
+    [...kinds].join(", ")
   );
 }
 
