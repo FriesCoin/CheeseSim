@@ -283,6 +283,12 @@
   -webkit-app-region: no-drag;
 }
 
+#top #run-tools .volume button {
+  width: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
+
 #run-tools .volume img {
   width: 19px;
 }

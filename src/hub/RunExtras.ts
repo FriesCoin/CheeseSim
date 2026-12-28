@@ -63,6 +63,8 @@ function remember(key: string, value: string) {
 
 export default class RunExtras {
   private sound = new SimSound();
+  /** What muting took the volume from. */
+  private volumeBefore = "60";
   private cues = new SoundCues("blue");
   private roles: { setup: RobotSetup; roles: ReturnType<typeof motorRoles> } | null = null;
   private lastViewMs = 0;
@@ -103,6 +105,13 @@ export default class RunExtras {
     };
     setVolume();
     volume.addEventListener("input", () => {
+      setVolume();
+      remember(SOUND_KEY, volume.value);
+    });
+    this.tool("mute").addEventListener("click", () => {
+      const off = volume.value === "0";
+      if (!off) this.volumeBefore = volume.value;
+      volume.value = off ? this.volumeBefore : "0";
       setVolume();
       remember(SOUND_KEY, volume.value);
     });

@@ -49,10 +49,12 @@
         </button>
         <button type="button" data-tool="report" title="How the last run went, and what to work on">Report</button>
         <button type="button" data-tool="ghost">Ghost</button>
-        <label class="volume" title="Sound">
-          <img src="symbols/volume.svg" alt="" />
-          <input type="range" min="0" max="100" step="5" data-tool="volume" aria-label="Sound volume" />
-        </label>
+        <div class="volume">
+          <button type="button" data-tool="mute" title="Sound on or off" aria-label="Sound on or off">
+            <img src="symbols/volume.svg" alt="" />
+          </button>
+          <input type="range" min="0" max="100" step="5" data-tool="volume" title="Volume" aria-label="Volume" />
+        </div>
       </div>
       <button type="button" id="settings" title="Settings and help" aria-label="Settings and help">
         <img src="symbols/settings.svg" alt="" />
