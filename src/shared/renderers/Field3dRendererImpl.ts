@@ -31,6 +31,9 @@ import TrajectoryManager from "./field3d/objectManagers/TrajectoryManager";
 const IN = 0.0254;
 const GRID_COLOR = "#888";
 
+/** A view at least this much wider than it is high shows the camera's own angle. */
+const WIDE_VIEW = 1.4;
+
 export default class Field3dRendererImpl {
   private LOWER_POWER_MAX_FPS = 30;
   private MAX_ORBIT_FOV = 160;
@@ -810,6 +813,12 @@ export default class Field3dRendererImpl {
       this.alert.hidden =
         this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera || followCamera || this.primaryRobotGroup.visible;
       this.alert.innerText = "The robot isn't on the field yet.";
+
+      // Beside a dashboard the view is narrow: look wider, so the field still fits
+      if (orbitalCamera || dsCamera || followCamera) {
+        const narrow = clampValue((WIDE_VIEW * this.canvas.clientHeight) / (this.canvas.clientWidth || 1), 1, 1.8);
+        fov = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * narrow) * (180 / Math.PI);
+      }
 
       // Update camera FOV
       if (fov !== this.camera.fov) {

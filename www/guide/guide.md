@@ -110,7 +110,8 @@ drive. Does your code cope? Do your drivers notice?
 
 ## Set up your robot (Hardware page)
 
-The simulator has to know how your robot is built. It starts with Team 11997's robot. To start from something else, use the
+The simulator has to know how your robot is built. It starts with a ready-made robot, designed by FTC 23511
+Seattle Solvers. To start from something else, use the
 **Copy settings…** list: a configuration in your project, a file, or **An empty robot**.
 
 The box at the top lists what is **still to do**. Then work down the page:
@@ -141,7 +142,7 @@ configuration file.
 
 ## Your robot's CAD
 
-Without your CAD the team's robot is drawn, whatever your code does. To use yours, press **Import robot CAD…** on the Drive page, or drop
+Without your CAD the ready-made robot is drawn, whatever your code does. To use yours, press **Import robot CAD…** on the Drive page, or drop
 a **`.glb`** file on the window.
 
 **Export it from Onshape:**

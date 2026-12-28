@@ -58,19 +58,41 @@ body.on-win32:not(.fullscreen) #top {
 }
 
 #top .name {
-  flex: 1;
   font-family: var(--cs-font-display);
   font-size: 19px;
 }
 
-#settings {
+#settings,
+#panel {
   width: 32px;
   height: 32px;
   border-radius: 50%;
 }
 
-#settings > img {
+#settings > img,
+#panel > img {
   width: 20px;
+}
+
+#panel {
+  margin-right: auto;
+}
+
+/* The panel folded away */
+body.no-panel #side {
+  display: none;
+}
+
+body.no-panel .field-view,
+body.no-panel[data-layout="dashboard"] #dashboards {
+  border-top-left-radius: 0;
+}
+
+/* A small window: the picture is enough */
+@media (max-width: 1130px) {
+  #top .name {
+    display: none;
+  }
 }
 
 main {

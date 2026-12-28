@@ -65,6 +65,17 @@ window.host.receive((message) => {
   }
 });
 
+const PANEL_KEY = "cheesescope.panelHidden";
+const togglePanel = (hidden = !document.body.classList.contains("no-panel")) => {
+  document.body.classList.toggle("no-panel", hidden);
+  localStorage.setItem(PANEL_KEY, String(hidden));
+};
+togglePanel(localStorage.getItem(PANEL_KEY) === "true");
+document.getElementById("panel")!.addEventListener("click", () => togglePanel());
+document.addEventListener("keydown", (event) => {
+  if (event.code === "KeyB" && (event.ctrlKey || event.metaKey)) togglePanel();
+});
+
 const settings = document.getElementById("settings")!;
 settings.addEventListener("click", () => {
   const { left, bottom } = settings.getBoundingClientRect();

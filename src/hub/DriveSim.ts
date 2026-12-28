@@ -910,7 +910,7 @@ export default class DriveSim {
       "from",
       [
         ["", [["", "Copy settings…"]]],
-        ["Ready-made", [["team", "The team robot (11997)"]]],
+        ["Ready-made", [["team", "A robot with a shooter (by FTC 23511)"]]],
         ["Configurations in your project", this.configs.map((c) => [c.path, c.name] as [string, string])],
         [
           "Files",
