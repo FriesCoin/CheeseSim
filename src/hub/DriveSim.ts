@@ -43,6 +43,7 @@ import Gamepads, { NEUTRAL, Pad } from "./gamepads";
 import { showNotes } from "./refereeNotes";
 import RepeatPanel from "./repeatPanel";
 import RobotHardwarePanel from "./robotHardware";
+import ShotPanel from "./shotPanel";
 import { fieldNotice, robotChoices, robotModel } from "./simField";
 
 /** Your robot, start spot and project are kept here. (The name is from the app's first version: people's robots are in it.) */
@@ -222,6 +223,7 @@ export default class DriveSim {
       () => this.config.setup,
       (faults) => this.post({ t: "faults", faults })
     );
+    new ShotPanel(this.el.shots, () => this.config.setup);
     this.repeatPanel = new RepeatPanel(this.el.repeat, this.repeat, (count) => {
       this.repeat.begin(count, this.startPose());
       this.sendOthers();
