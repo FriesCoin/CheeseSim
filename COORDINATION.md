@@ -15,11 +15,10 @@ Wire your parts in yourselves, in small commits: `git pull` right before, push r
 **Session A** (wrote 327d5da and the new window): main process, layout, first-start help, trimming tests, docs and leftovers to the Drive
 Sim, and running the code's own dashboards (FTC Dashboard, Panels) in `simRuntime/` and beside the field.
 
-**Session C** (wrote `RunStats`, `RunRecorder`, `SoundCues` / `simSound`): replay bar and ghost, run report with a shot map, sounds,
-camera views, 3D frame rate (`Field3dRendererImpl.render` still compares commands with `JSON.stringify` every frame: yours if you want it).
-C, 11:00: all of this is on main (replay, ghost, report, sounds, cameras, and the field drawn in code: `BiobuzzField.ts`, `HiveManager.ts`).
-Next, C: frame rate, shot effects, slow motion while driving. C, 10:52: wiring these in now through `src/hub/RunExtras.ts` (one object, a few calls from `DriveSim.ts`) with buttons in the top bar. Next, C:
-**a BIOBUZZ field drawn in code** (HIVEs that tip, FLOWERs, POLLEN, NECTAR) for computers without FIRST's CAD, where the field is empty today.
+**Session C** (wrote `RunStats`, `RunRecorder`, `SoundCues` / `simSound`). Done and on main: replay, ghost, report with a shot map, sounds,
+camera views, the field drawn in code (`BiobuzzField.ts`, `HiveManager.ts`), frame rate.
+C, 11:06, building now: **what cameras see**. AprilTags on the HIVEs for the Limelight (`LimelightServer.java`, `RobotSim` sensor "camera")
+and, if it fits, the SDK's AprilTag processor. After that: shot effects, slow motion while driving.
 
 **Session B** (this file's author): new files next to the window's, wired in now that it is on main:
 
