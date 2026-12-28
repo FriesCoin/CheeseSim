@@ -19,17 +19,21 @@ const ALLIANCE = { red: 0xd32020, blue: 0x1f70e0 };
 export default class BotManager extends ObjectManager<Field3dBot> {
   private group: THREE.Group | null = null;
   private balls: THREE.Mesh[] = [];
+  private pollen: THREE.Material | null = null;
+  private nectar: THREE.Material | null = null;
   private made = "";
 
   dispose(): void {
     if (this.group === null) return;
     this.root.remove(this.group);
     disposeObject(this.group);
+    this.pollen?.dispose();
+    this.nectar?.dispose();
     this.group = null;
     this.balls = [];
   }
 
-  setObjectData({ name, alliance, pose, holding }: Field3dBot): void {
+  setObjectData({ name, alliance, pose, holding, nectar }: Field3dBot): void {
     const key = alliance + name;
     if (this.group === null || key !== this.made) {
       this.dispose();
@@ -39,7 +43,10 @@ export default class BotManager extends ObjectManager<Field3dBot> {
     }
     this.group.position.set(...pose.translation);
     this.group.quaternion.copy(rotation3dToQuaternion(pose.rotation));
-    this.balls.forEach((ball, i) => (ball.visible = i < holding));
+    this.balls.forEach((ball, i) => {
+      ball.visible = i < holding;
+      ball.material = i < nectar ? this.nectar! : this.pollen!;
+    });
   }
 
   private build(name: string, alliance: "red" | "blue"): THREE.Group {
@@ -96,14 +103,15 @@ export default class BotManager extends ObjectManager<Field3dBot> {
       [2.2, 4.2]
     ])
       add(box(0.6, 0.6, 9), metal, x, y, 8.6);
-    const pollen = material(0xf2ce1e, { roughness: 0.4 });
+    this.pollen = material(0xf2ce1e, { roughness: 0.4 });
+    this.nectar = material(ALLIANCE[alliance], { roughness: 0.4 });
     const ball = new THREE.SphereGeometry(1.4 * IN, 18, 12);
     this.balls = [
       [-3.8, -1.8, 6.6],
       [-0.2, 1.7, 6.6],
       [-3.7, 1.9, 9],
       [-0.4, -1.6, 9.2]
-    ].map(([x, y, z]) => add(ball, pollen, x, y, z));
+    ].map(([x, y, z]) => add(ball, this.pollen!, x, y, z));
 
     // Shooter: a flywheel between two plates, tipped up
     const shooter = new THREE.Group();

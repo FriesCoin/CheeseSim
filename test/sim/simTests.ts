@@ -211,7 +211,7 @@ const BIG = { ...FTC_FIELD, halfX: 50, halfY: 50 };
     "match start: red audience CELL up, blue rear CELL up, 4 POLLEN per FLOWER, 3 NECTAR per up CELL",
     fresh.upCell("red") === "audience" &&
       fresh.upCell("blue") === "rear" &&
-      fresh.flowers.every((n) => n === 4) &&
+      fresh.flowers.every((balls) => balls.length === 4) &&
       fresh.cellLoad("red", "audience").nectar === 3 &&
       fresh.cellLoad("blue", "rear").nectar === 3
   );
@@ -531,8 +531,8 @@ console.log("\nScoreboard");
 {
   // Drive Sim: the match the OpModes play
   const balls = (change: Partial<AllianceBalls> = {}): Record<"red" | "blue", AllianceBalls> => ({
-    red: { cell: 3, garden: 4, toTip: 3, swinging: false, ...change },
-    blue: { cell: 3, garden: 4, toTip: 3, swinging: false }
+    red: { cell: 3, garden: 4, flower: 0, toTip: 3, swinging: false, ...change },
+    blue: { cell: 3, garden: 4, flower: 0, toTip: 3, swinging: false }
   });
   const run = new RunScore();
   let now: FieldMoment = {
@@ -616,8 +616,8 @@ console.log("\nFull match (Drive Sim)");
         me: "blue",
         tips: { red: 0, blue: time > 110 ? 1 : 0 },
         balls: {
-          red: { cell: 3, garden: 4, toTip: 3, swinging: false },
-          blue: { cell: 0, garden: 4, toTip: 8, swinging: false }
+          red: { cell: 3, garden: 4, flower: 0, toTip: 3, swinging: false },
+          blue: { cell: 0, garden: 4, flower: 0, toTip: 8, swinging: false }
         },
         offWall: time > 110,
         parked: false,

@@ -142,7 +142,11 @@ export default class SoundCues {
       if (shot.result === "air" || this.landed.has(shot.id)) continue;
       this.landed.add(shot.id);
       cues.push(
-        shot.result === this.me ? "scored" : shot.result === "floor" || shot.result === "out" ? "missed" : "gifted"
+        shot.result === this.me || shot.result === "flower"
+          ? "scored"
+          : shot.result === "floor" || shot.result === "out"
+          ? "missed"
+          : "gifted"
       );
     }
     if (v.holding + (v.fired - last.fired) > last.holding) cues.push("pickup");

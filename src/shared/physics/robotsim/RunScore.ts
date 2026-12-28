@@ -165,6 +165,7 @@ export default class RunScore {
           ...made,
           leavePark: made.leavePark + pending.leavePark,
           hive: made.hive + pending.hive,
+          flower: made.flower + pending.flower,
           garden: made.garden + pending.garden
         },
         pending: { ...NO_POINTS }

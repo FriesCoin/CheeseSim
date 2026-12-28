@@ -130,7 +130,7 @@ export default class RunStats {
     const shots = [...this.shots.values()].sort((a, b) => a.id - b.id);
     const other = this.me === "red" ? "blue" : "red";
     const count = (...results: ShotRecord["result"][]) => shots.filter((s) => results.includes(s.result)).length;
-    const made = count(this.me);
+    const made = count(this.me, "flower");
     const gifted = count(other);
     const missed = count("floor", "out");
     const landed = made + gifted + missed;
@@ -206,7 +206,7 @@ export function advice(run: RunSummary, me: Alliance, most = 3): string[] {
         " HIVE. Check which HIVE your code aims at."
     ]);
   if (run.accuracy !== null && run.missed >= 3 && run.accuracy < 0.75) {
-    const hits = middleDistance(run.shots.filter((shot) => shot.result === me));
+    const hits = middleDistance(run.shots.filter((shot) => shot.result === me || shot.result === "flower"));
     const misses = middleDistance(run.shots.filter((shot) => shot.result === "floor" || shot.result === "out"));
     let text = percent(run.accuracy) + " of your shots went in.";
     if (hits !== null && misses !== null && Math.abs(hits - misses) > 0.2)

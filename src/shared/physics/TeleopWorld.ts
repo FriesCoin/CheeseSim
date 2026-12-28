@@ -68,7 +68,6 @@ const FLOWER_ALONG_IN = 23.392;
 export const FLOWER_FROM_WALL_IN = 2.629;
 export const FLOWER_FOOT_ALONG_IN = 5.951;
 export const FLOWER_FOOT_DEEP_IN = 5.013;
-const FLOWER_STACK_START_IN = 1.83;
 
 export type PieceKind = "pollen" | "nectar";
 
@@ -101,6 +100,15 @@ export interface Hive {
   tips: number;
   pieces: CellPiece[];
 }
+
+/** A POLLEN, or a NECTAR of this alliance. */
+export type FlowerBall = "pollen" | Alliance;
+const fullFlowers = (): FlowerBall[][] => FLOWER_SITES.map(() => Array<FlowerBall>(4).fill("pollen"));
+/** A FLOWER's lower ring, and its top ring (in above the tiles, manual Figure 9-12). */
+const FLOWER_BOTTOM_IN = 0.43;
+export const FLOWER_TOP_IN = 21.5;
+const flowerRadiusIn = (ball: FlowerBall) =>
+  (ball === "pollen" ? GAME_PIECES.pollen.diameterIn : GAME_PIECES.nectar.diameterIn) / 2;
 
 export interface FlowerSite {
   x: number;
@@ -182,8 +190,8 @@ export class TeleopWorld {
   hives: Hive[] = [makeHive("red"), makeHive("blue")];
   /** Every loose piece on the field (resting, rolling or in the air): the GARDEN's POLLEN, missed shots, what fell out of a CELL. */
   free: FieldPiece[] = [];
-  /** POLLEN left in each FLOWER (index into FLOWER_SITES). */
-  flowers: number[] = [4, 4, 4, 4];
+  /** What is in each FLOWER, bottom to top (index into FLOWER_SITES). */
+  flowers: FlowerBall[][] = fullFlowers();
   /** Small deterministic scatter for balls tumbling out of a CELL (so a run is repeatable). */
   private seed = 12345;
 
@@ -199,7 +207,7 @@ export class TeleopWorld {
   /** Stages the match: bars at their starting tilt, FLOWERs and GARDENs full, three NECTAR in each up CELL. */
   reset() {
     this.hives = [makeHive("red"), makeHive("blue")];
-    this.flowers = [4, 4, 4, 4];
+    this.flowers = fullFlowers();
     this.seed = 12345;
     this.free = [];
     // Four POLLEN along each alliance's GARDEN, in the corner (red audience-left, blue rear-right)
@@ -231,6 +239,42 @@ export class TeleopWorld {
   /** Puts a POLLEN at rest on the tiles. */
   addFloorPiece(x: number, y: number) {
     this.free.push({ x, y, z: POLLEN_RADIUS, vx: 0, vy: 0, vz: 0 });
+  }
+
+  /** Height of each ball's middle in a FLOWER (in): they rest on each other. */
+  private flowerHeights(site: number): number[] {
+    let bottom = FLOWER_BOTTOM_IN;
+    return this.flowers[site].map((ball) => {
+      const r = flowerRadiusIn(ball);
+      bottom += 2 * r;
+      return bottom - r;
+    });
+  }
+
+  /** Takes the lowest ball out of a FLOWER. Only a POLLEN fits through the opening (G418), so a NECTAR there blocks it. */
+  takeFromFlower(site: number): boolean {
+    if (this.flowers[site][0] !== "pollen") return false;
+    this.flowers[site].shift();
+    return true;
+  }
+
+  /** Drops a ball in at the top. False if the FLOWER is full: it would rest above the top ring. */
+  addToFlower(site: number, ball: FlowerBall): boolean {
+    const heights = this.flowerHeights(site);
+    const last = this.flowers[site].length - 1;
+    const top = last < 0 ? FLOWER_BOTTOM_IN : heights[last] + flowerRadiusIn(this.flowers[site][last]);
+    if (top >= FLOWER_TOP_IN) return false;
+    this.flowers[site].push(ball);
+    return true;
+  }
+
+  private flowerLog(kind: FlowerBall): [number, number, number][] {
+    return FLOWER_SITES.flatMap((at, site) => {
+      const heights = this.flowerHeights(site);
+      return this.flowers[site].flatMap((ball, k) =>
+        ball === kind ? [simToLogTranslation<[number, number, number]>([at.x, at.y, heights[k] * IN])] : []
+      );
+    });
   }
 
   /** The human player puts a NECTAR down in the LOADING ZONE and rolls it out a little (`spot` 0 to 4: where along it). */
@@ -414,11 +458,7 @@ export class TeleopWorld {
     const out: [number, number, number][] = [];
     for (const piece of this.free)
       if (piece.nectar === undefined) out.push(simToLogTranslation([piece.x, piece.y, piece.z]));
-    FLOWER_SITES.forEach((site, i) => {
-      for (let k = 0; k < this.flowers[i]; k++) {
-        out.push(simToLogTranslation([site.x, site.y, (FLOWER_STACK_START_IN + k * 2.8) * IN]));
-      }
-    });
+    out.push(...this.flowerLog("pollen"));
     for (const hive of this.hives) {
       for (const piece of hive.pieces) {
         if (piece.kind === "pollen") out.push(simToLogTranslation(pieceField(hive, piece)));
@@ -433,6 +473,7 @@ export class TeleopWorld {
     const out = hive.pieces.filter((p) => p.kind === "nectar").map((p) => simToLogTranslation(pieceField(hive, p)));
     for (const piece of this.free)
       if (piece.nectar === alliance) out.push(simToLogTranslation([piece.x, piece.y, piece.z]));
+    out.push(...this.flowerLog(alliance));
     return out;
   }
 

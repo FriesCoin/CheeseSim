@@ -13,15 +13,15 @@
  * It only needs positions in the drawing frame. Pure (no DOM), so `npm run test:sim` can check it.
  */
 
-import { Alliance, BIOBUZZ } from "./GamePresets";
+import { Alliance, BIOBUZZ, simToLogTranslation } from "./GamePresets";
 import { FTC_FIELD } from "./PhysicsEngine";
 import { NECTAR_RADIUS, POLLEN_RADIUS } from "./PiecePhysics";
 import { GAME_PIECES, IN } from "./RobotConstants";
-import { TIP_GRAMS, TeleopWorld } from "./TeleopWorld";
+import { FLOWER_SITES, FLOWER_TOP_IN, TIP_GRAMS, TeleopWorld } from "./TeleopWorld";
 import type { Vector3 } from "./vector";
 
-/** Match points from the Competition Manual (TU15), Table 10-2. FLOWERs are left out: no sim puts NECTAR in one. */
-export const POINTS = { leave: 3, park: 5, tip: 20, cell: 2, garden: 1 };
+/** Match points from the Competition Manual (TU15), Table 10-2. `cell`, `garden` and `flower` are for each ball. */
+export const POINTS = { leave: 3, park: 5, tip: 20, cell: 2, garden: 1, flower: 2, bottomNectar: 5 };
 export const AUTO_SECONDS = 30;
 export const TELEOP_SECONDS = 120;
 /** PARK is shown as pending in the last this-many seconds of TELEOP. */
@@ -81,6 +81,8 @@ export type AllianceBalls = {
   garden: number;
   /** POLLEN that would still tip its HIVE. */
   toTip: number;
+  /** What the FLOWERs are worth to it: 2 for every ball in the ones it owns, 5 where its NECTAR is the lowest. */
+  flower: number;
   /** Its HIVE is swinging from one side to the other. */
   swinging: boolean;
 };
@@ -94,12 +96,44 @@ function unrotate(v: Vector3, q: HivePose["quaternion"]): Vector3 {
   return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)];
 }
 
+/** A FLOWER's scoring volume: between its middle and top rings (m above the tiles, manual Figure 9-12 and section 10.5.2). */
+const FLOWER_MIDDLE = 3.98 * IN;
+const FLOWER_TOP = FLOWER_TOP_IN * IN;
+/** A ball this close to a FLOWER's axis (m) is in it. */
+const IN_FLOWER = 1.2 * IN;
+
+/**
+ * The highest NECTAR in a FLOWER owns it: 2 points for every ball in there, whoever put it in. The lowest NECTAR earns 5. A ball
+ * counts if any part of it is between the middle and the top ring.
+ */
+function flowerPoints(pollen: Vector3[], nectar: Record<Alliance, Vector3[]>): Record<Alliance, number> {
+  const points = { red: 0, blue: 0 };
+  for (const site of FLOWER_SITES) {
+    const [x, y] = simToLogTranslation([site.x, site.y]);
+    const inside = (radius: number) => (ball: Vector3) =>
+      Math.hypot(ball[0] - x, ball[1] - y) < IN_FLOWER &&
+      ball[2] + radius > FLOWER_MIDDLE &&
+      ball[2] - radius < FLOWER_TOP;
+    const heights = (["red", "blue"] as const).flatMap((alliance) =>
+      nectar[alliance].filter(inside(NECTAR_RADIUS)).map((ball) => ({ alliance, z: ball[2] }))
+    );
+    if (heights.length === 0) continue;
+    heights.sort((a, b) => a.z - b.z);
+    const balls = heights.length + pollen.filter(inside(POLLEN_RADIUS)).length;
+    points[heights[heights.length - 1].alliance] += balls * POINTS.flower;
+    points[heights[0].alliance] += POINTS.bottomNectar;
+  }
+  return points;
+}
+
 /** Counts the balls that matter to each alliance. Positions and HIVE poses are in the drawing frame (m). */
 export function countBalls(
   hives: Record<Alliance, HivePose>,
   pollen: Vector3[],
-  nectar: Vector3[]
+  nectarOf: Record<Alliance, Vector3[]>
 ): Record<Alliance, AllianceBalls> {
+  const nectar = [...nectarOf.red, ...nectarOf.blue];
+  const flower = flowerPoints(pollen, nectarOf);
   const count = (alliance: Alliance): AllianceBalls => {
     const { translation: pivot, quaternion: q } = hives[alliance];
     // Sine of the bar's tilt: positive when its own +X end is the raised one
@@ -130,6 +164,7 @@ export function countBalls(
       cell: cellPollen + cellNectar,
       garden: pollen.filter(inGarden(POLLEN_RADIUS)).length + nectar.filter(inGarden(NECTAR_RADIUS)).length,
       toTip: Math.max(0, Math.ceil((TIP_GRAMS - grams) / GAME_PIECES.pollen.massGrams - 1e-6)),
+      flower: flower[alliance],
       swinging: Math.abs(rise) < RESTING_TILT
     };
   };
@@ -138,16 +173,16 @@ export function countBalls(
 
 /** The same for a simulated field (the tests). */
 export function worldBalls(world: TeleopWorld): Record<Alliance, AllianceBalls> {
-  return countBalls({ red: world.hivePose("red"), blue: world.hivePose("blue") }, world.pollenLog(), [
-    ...world.nectarLog("red"),
-    ...world.nectarLog("blue")
-  ]);
+  return countBalls({ red: world.hivePose("red"), blue: world.hivePose("blue") }, world.pollenLog(), {
+    red: world.nectarLog("red"),
+    blue: world.nectarLog("blue")
+  });
 }
 
 /** What those balls would be worth if the match ended now. */
 export function ballPoints(balls: AllianceBalls | undefined): Points {
   if (balls === undefined) return { ...NO_POINTS };
-  return { ...NO_POINTS, hive: balls.cell * POINTS.cell, garden: balls.garden * POINTS.garden };
+  return { ...NO_POINTS, hive: balls.cell * POINTS.cell, garden: balls.garden * POINTS.garden, flower: balls.flower };
 }
 
 // -------------------------------------------------------------------------------------------- Robots
