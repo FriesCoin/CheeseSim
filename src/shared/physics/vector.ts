@@ -8,7 +8,6 @@
 
 export type Vector3 = [number, number, number];
 
-export const ZERO: Vector3 = [0, 0, 0];
 export const UP: Vector3 = [0, 0, 1];
 
 export function add(a: Vector3, b: Vector3): Vector3 {
@@ -51,14 +50,6 @@ export function rotateZ(v: Vector3, angle: number): Vector3 {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]];
-}
-
-/** Distance from a point to an axis-aligned box (0 when inside). */
-export function distanceToBox(p: Vector3, min: Vector3, max: Vector3): number {
-  const dx = Math.max(min[0] - p[0], 0, p[0] - max[0]);
-  const dy = Math.max(min[1] - p[1], 0, p[1] - max[1]);
-  const dz = Math.max(min[2] - p[2], 0, p[2] - max[2]);
-  return Math.hypot(dx, dy, dz);
 }
 
 /** Seeded PRNG (mulberry32) so Monte Carlo runs are reproducible. */

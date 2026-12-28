@@ -12,7 +12,7 @@
 
   A button with words looks like a button by default. Add a class for the other kinds:
   - "primary": the one thing to press here (green)
-  - "stop": ends something, or is recording (coral)
+  - "stop": ends something (coral)
   - "quiet": a link-like button (close, details)
 */
 
@@ -82,8 +82,7 @@ button.primary {
   --btn-text: var(--cs-go-text);
 }
 
-button.stop,
-button.recording {
+button.stop {
   --btn: var(--cs-bad);
   --btn-hover: color-mix(in srgb, var(--cs-bad) 88%, #fff);
   --btn-lip: var(--cs-bad-lip);
@@ -303,9 +302,7 @@ a {
 
 /* ---------------------------------------------------------------- The awning: over the sidebar, dialogs, the guide and the boot screen */
 
-.awning,
-.with-awning::before {
-  content: "";
+.awning {
   display: block;
   flex: none;
   height: 20px;

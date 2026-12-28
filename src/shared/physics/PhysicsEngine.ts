@@ -435,8 +435,3 @@ function integrateOrientation(q: Rotation3d, w0: Vector3, w1: Vector3, dt: numbe
   const n = Math.hypot(out[0], out[1], out[2], out[3]);
   return [out[0] / n, out[1] / n, out[2] / n, out[3] / n];
 }
-
-/** Convenience: fresh state at rest orientation. */
-export function makeBallState(position: Vector3, velocity: Vector3, angularVelocity: Vector3): BallState {
-  return { position, velocity, angularVelocity, orientation: [1, 0, 0, 0], time: 0 };
-}

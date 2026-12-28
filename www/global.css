@@ -57,7 +57,6 @@ button > object {
   pointer-events: none;
 }
 
-button.blurred > img,
 button:disabled > img {
   opacity: 0.4;
 }
