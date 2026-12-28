@@ -31,7 +31,7 @@ All downloads, with release notes, are on the [Releases page](https://github.com
 
 Needs more than the install:
 - **Drive Competition multiplayer and the leaderboard:** an internet connection.
-- **Drive Sim (your own TeleOp code):** a controller, your robot-code project and Android Studio on that computer.
+- **Drive Sim (your own TeleOp code):** your robot-code project and Android Studio on that computer. A controller is optional: without one, the keyboard drives (WASD, arrows to turn).
 - **Multisim and running autos from the app:** the team's robot-code repository checked out on that computer.
 
 ---
