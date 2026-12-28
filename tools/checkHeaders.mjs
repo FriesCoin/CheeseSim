@@ -13,6 +13,7 @@ const files = execSync("git ls-files src www simRuntime test tools *.mjs", { enc
 const missing = files.filter(
   (file) =>
     /\.(ts|js|mjs|cjs|java|css|html)$/.test(file) &&
+    !file.includes("/examples/") && // Code for teams to copy
     fs.existsSync(file) &&
     !fs.readFileSync(file, "utf-8").slice(0, 400).includes("Copyright (c)")
 );
