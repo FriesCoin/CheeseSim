@@ -8,34 +8,24 @@ import CameraControls from "camera-controls";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import WorkerManager from "../../hub/WorkerManager";
-import { BuiltIn3dFields, CheeseScopeAssets, Config3dField, CoordinateSystem } from "../CheeseScopeAssets";
-import { Rotation3d, rotationSequenceToQuaternion } from "../geometry";
+import { CheeseScopeAssets, Config3dField, EVERGREEN_FIELD } from "../CheeseScopeAssets";
+import type { GraphicsMode } from "../Preferences";
+import { rotation3dToQuaternion, rotationSequenceToQuaternion } from "../geometry";
 import { themeColor } from "../themeColors";
-import { Units } from "../units";
 import { checkArrayType, clampValue } from "../util";
-import AllianceTags from "./field3d/AllianceTags";
-import makeAxesField from "./field3d/AxesField";
+import { Field3dCommand, Field3dObject, Field3dRobot } from "./Field3dRenderer";
 import makeEvergreenField from "./field3d/EvergreenField";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
 import MoonArena from "./field3d/MoonArena";
 import ObjectManager from "./field3d/ObjectManager";
-import AprilTagManager from "./field3d/objectManagers/AprilTagManager";
-import AxesManager from "./field3d/objectManagers/AxesManager";
-import ConeManager from "./field3d/objectManagers/ConeManager";
 import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
-import HeatmapManager from "./field3d/objectManagers/HeatmapManager";
 import RobotManager from "./field3d/objectManagers/RobotManager";
 import TrajectoryManager from "./field3d/objectManagers/TrajectoryManager";
-import {
-  Field3dRendererCommand,
-  Field3dRendererCommand_AnyObj,
-  Field3dRendererCommand_RobotObj
-} from "./Field3dRenderer";
-import TabRenderer from "./TabRenderer";
 
-export const FTC_GRID_COLOR = "#888";
+const IN = 0.0254;
+const GRID_COLOR = "#888";
 
-export default class Field3dRendererImpl implements TabRenderer {
+export default class Field3dRendererImpl {
   private LOWER_POWER_MAX_FPS = 30;
   private MAX_ORBIT_FOV = 160;
   private MIN_ORBIT_FOV = 10;
@@ -45,33 +35,21 @@ export default class Field3dRendererImpl implements TabRenderer {
     new THREE.Vector3(-1e5, this.MIN_CAMERA_HEIGHT, -1e5),
     new THREE.Vector3(1e5, 1e5, 1e5)
   );
-  private ORBIT_FIELD_FRC_DEFAULT_TARGET = new THREE.Vector3(0, 0.5, 0);
-  private ORBIT_FIELD_FTC_DEFAULT_TARGET = new THREE.Vector3(0, 0.2, 0);
-  private ORBIT_ROBOT_FRC_DEFAULT_TARGET = new THREE.Vector3(0, 0.5, 0);
-  private ORBIT_ROBOT_FTC_DEFAULT_TARGET = new THREE.Vector3(0, 0.25, 0);
-  private ORBIT_FIELD_FRC_DEFAULT_POSITION = new THREE.Vector3(0, 6, -12);
-  private ORBIT_FIELD_FTC_DEFAULT_POSITION = new THREE.Vector3(0, 2, -4);
-  private ORBIT_ROBOT_FRC_DEFAULT_POSITION = new THREE.Vector3(2, 1, 1);
-  private ORBIT_ROBOT_FTC_DEFAULT_POSITION = new THREE.Vector3(1, 0.5, 0.5);
-  private DS_CAMERA_HEIGHT = Units.convert(62, "inches", "meters"); // https://www.ergocenter.ncsu.edu/wp-content/uploads/sites/18/2017/09/Anthropometric-Summary-Data-Tables.pdf
-  private DS_CAMERA_OFFSET_FRC = 1.5; // Distance away from the glass
-  private DS_CAMERA_TARGET_FTC = new THREE.Vector3(0, -0.2, 0);
-  private CONTROLS_MIN_DISTANCE_FRC = 1;
-  private CONTROLS_MIN_DISTANCE_FTC = 0.5;
+  private ORBIT_FIELD_TARGET = new THREE.Vector3(0, 0.2, 0);
+  private ORBIT_FIELD_POSITION = new THREE.Vector3(0, 2, -4);
+  private ORBIT_ROBOT_TARGET = new THREE.Vector3(0, 0.25, 0);
+  private ORBIT_ROBOT_POSITION = new THREE.Vector3(1, 0.5, 0.5);
+  private DRIVER_EYE_HEIGHT = 62 * IN; // https://www.ergocenter.ncsu.edu/wp-content/uploads/sites/18/2017/09/Anthropometric-Summary-Data-Tables.pdf
+  private DRIVER_TARGET = new THREE.Vector3(0, -0.2, 0);
+  private MIN_DISTANCE = 0.5;
   private MATERIAL_SPECULAR: THREE.Color = new THREE.Color(0x888888); // Overridden if not cinematic
   private MATERIAL_SHININESS: number = 120; // Overridden if not cinematic
-  private SPOT_LIGHT_POSITIONS_FRC = [
-    [0, 1, 8, 0, -2, 0],
-    [6, -3, 8, 6, 2, 0],
-    [-6, -3, 8, -6, 2, 0]
-  ] as const;
-  private SPOT_LIGHT_POSITIONS_FTC = [
+  private SPOT_LIGHTS = [
     [0, 0, 4, 0, 0, 0],
     [2, -1.5, 4, 0, 1, 0],
     [-2, 1.5, 4, 0, -1, 0]
   ] as const;
-  private SPOT_LIGHT_INTENSITY_FRC = 100;
-  private SPOT_LIGHT_INTENSITY_FTC = 20;
+  private SPOT_LIGHT_INTENSITY = 20;
   private WPILIB_ROTATION = rotationSequenceToQuaternion([
     {
       axis: "x",
@@ -94,52 +72,43 @@ export default class Field3dRendererImpl implements TabRenderer {
   ]);
 
   private shouldResetCamera = true;
-  private mode: "cinematic" | "standard" | "low-power";
+  private mode: GraphicsMode;
   private canvas: HTMLCanvasElement;
   private canvasContainer: HTMLElement;
   private alert: HTMLElement;
   private spinner: HTMLElement;
 
   private clock = new THREE.Clock();
-  private renderer: THREE.WebGLRenderer;
-  private scene: THREE.Scene;
-  private camera: THREE.PerspectiveCamera;
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
   private controls: CameraControls;
-  private wpilibCoordinateGroup: THREE.Group; // Rotated to match WPILib coordinates
-  private wpilibFieldCoordinateGroup: THREE.Group; // Field coordinates using the selected coordinate system
-  /** RED / BLUE tags over robots (Drive Sim matches). */
-  private allianceTags = new AllianceTags();
+  /** Z up, like the field and robot models. */
+  readonly wpilibCoordinateGroup: THREE.Group;
+  /** The frame poses are given in (FTC's traditional one). */
+  private wpilibFieldCoordinateGroup: THREE.Group;
   private field: THREE.Object3D | null = null;
   private fieldStagedPieces: THREE.Object3D | null = null;
   private fieldPieces: { [key: string]: THREE.Mesh } = {};
   private primaryRobotGroup: THREE.Group;
   private fixedCameraObj: THREE.Object3D;
-  private fixedCameraOverrideObj: THREE.Object3D;
-  private dsCameraGroup: THREE.Group;
-  private dsCameraObj: THREE.Object3D;
-  private spotLights: THREE.SpotLight[] = [];
-  private FTCGrid: THREE.GridHelper | null = null;
+  private grid: THREE.GridHelper | null = null;
 
   private objectManagers: {
-    type: Field3dRendererCommand_AnyObj["type"];
-    manager: ObjectManager<Field3dRendererCommand_AnyObj>;
+    type: Field3dObject["type"];
+    manager: ObjectManager<Field3dObject>;
     active: boolean;
   }[] = [];
 
   private shouldRender = false;
-  /** Cinematic offline rendering (shared/cinematic/OfflinePipeline.ts). Null in normal use; nothing below changes then. */
-  cinematic: CinematicHook | null = null;
   private cameraIndex: CameraIndex = CameraIndexEnum.OrbitField;
   private orbitFov = 50;
   private primaryRobotModel = "";
   private resolutionVector = new THREE.Vector2();
-  private fieldConfigCache: Config3dField | null = null;
   private robotLoadingCount = 0;
   private shouldLoadNewField = false;
   private isFieldLoading = false;
-  private aspectRatio: number | null = null;
   private lastCameraIndex = -1;
-  private lastAutoDriverStation = -1;
   private lastFrameTime = 0;
   private lastWidth: number | null = 0;
   private lastHeight: number | null = 0;
@@ -150,9 +119,7 @@ export default class Field3dRendererImpl implements TabRenderer {
   private arena = new MoonArena();
   private lastCommandString: string = "";
   private lastAssets: CheeseScopeAssets | null = null;
-  private lastFieldId: string = "";
-  private lastIsFTC: boolean | null = null;
-  private lastCoordinateSystem: CoordinateSystem | null = null;
+  lastFieldId: string = "";
   private keysPressed: Set<string> = new Set();
 
   static {
@@ -160,8 +127,7 @@ export default class Field3dRendererImpl implements TabRenderer {
   }
 
   constructor(
-    mode: "cinematic" | "standard" | "low-power",
-    useAA: boolean,
+    mode: GraphicsMode,
     canvas: HTMLCanvasElement,
     canvasContainer: HTMLElement,
     alert: HTMLElement,
@@ -175,7 +141,7 @@ export default class Field3dRendererImpl implements TabRenderer {
     this.renderer = new THREE.WebGLRenderer({
       canvas: canvas,
       powerPreference: mode === "cinematic" ? "high-performance" : mode === "low-power" ? "low-power" : "default",
-      antialias: useAA
+      antialias: mode !== "low-power"
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = mode === "cinematic";
@@ -217,12 +183,11 @@ export default class Field3dRendererImpl implements TabRenderer {
       if (startPx && event.clientX === startPx[0] && event.clientY === startPx[1]) {
         let robotConfig = window.assets?.robots.find((robotData) => robotData.name === this.primaryRobotModel);
         let cameraList = robotConfig === undefined ? [] : robotConfig.cameras.map((camera) => camera.name);
-        window.sendMainMessage("ask-3d-camera", {
+        window.sendMainMessage("camera-menu", {
           options: cameraList,
           position: [event.clientX, event.clientY],
           selectedIndex: this.cameraIndex >= cameraList.length ? CameraIndexEnum.OrbitField : this.cameraIndex,
-          fov: this.orbitFov,
-          isFTC: this.fieldConfigCache !== null && this.fieldConfigCache.isFTC
+          fov: this.orbitFov
         });
       }
       startPx = null;
@@ -234,7 +199,7 @@ export default class Field3dRendererImpl implements TabRenderer {
     this.wpilibCoordinateGroup.rotation.setFromQuaternion(this.WPILIB_ROTATION);
     this.wpilibFieldCoordinateGroup = new THREE.Group();
     this.wpilibCoordinateGroup.add(this.wpilibFieldCoordinateGroup);
-    this.wpilibFieldCoordinateGroup.add(this.allianceTags.group);
+    this.wpilibFieldCoordinateGroup.setRotationFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
     this.wpilibCoordinateGroup.add(this.arena.group);
     this.scene.fog = this.arena.getFog();
 
@@ -249,7 +214,7 @@ export default class Field3dRendererImpl implements TabRenderer {
     // Create controls
     {
       this.controls = new CameraControls(this.camera, canvas);
-      this.controls.minDistance = this.CONTROLS_MIN_DISTANCE_FRC;
+      this.controls.minDistance = this.MIN_DISTANCE;
       this.controls.maxDistance = Infinity;
       this.controls.smoothTime = 0.1;
       this.controls.draggingSmoothTime = 0.1;
@@ -273,8 +238,8 @@ export default class Field3dRendererImpl implements TabRenderer {
       light.position.set(0, 0, 10);
       this.wpilibCoordinateGroup.add(light);
     } else {
-      this.SPOT_LIGHT_POSITIONS_FRC.forEach(([x, y, z, targetX, targetY, targetZ]) => {
-        const light = new THREE.SpotLight(0xffffff, this.SPOT_LIGHT_INTENSITY_FRC, 0, 50 * (Math.PI / 180), 0.2, 2);
+      this.SPOT_LIGHTS.forEach(([x, y, z, targetX, targetY, targetZ]) => {
+        const light = new THREE.SpotLight(0xffffff, this.SPOT_LIGHT_INTENSITY, 0, 50 * (Math.PI / 180), 0.2, 2);
         light.position.set(x, y, z);
         light.target.position.set(targetX, targetY, targetZ);
         light.castShadow = true;
@@ -285,7 +250,6 @@ export default class Field3dRendererImpl implements TabRenderer {
         light.shadow.radius = 3;
         light.shadow.blurSamples = 16;
         this.wpilibCoordinateGroup.add(light, light.target);
-        this.spotLights.push(light);
       });
       {
         const light = new THREE.PointLight(0xff0000, 35);
@@ -304,17 +268,7 @@ export default class Field3dRendererImpl implements TabRenderer {
       this.fixedCameraObj = new THREE.Object3D();
       this.primaryRobotGroup = new THREE.Group().add(this.fixedCameraObj);
       this.primaryRobotGroup.visible = false;
-      this.fixedCameraOverrideObj = new THREE.Object3D();
-      this.fixedCameraOverrideObj.visible = false;
-      this.wpilibFieldCoordinateGroup.add(this.primaryRobotGroup, this.fixedCameraOverrideObj);
-    }
-
-    // Create DS camera object
-    {
-      this.dsCameraObj = new THREE.Object3D();
-      this.dsCameraObj.position.set(-this.DS_CAMERA_OFFSET_FRC, 0.0, this.DS_CAMERA_HEIGHT);
-      this.dsCameraGroup = new THREE.Group().add(this.dsCameraObj);
-      this.wpilibCoordinateGroup.add(this.dsCameraGroup);
+      this.wpilibFieldCoordinateGroup.add(this.primaryRobotGroup);
     }
 
     // Create key bindings
@@ -384,7 +338,7 @@ export default class Field3dRendererImpl implements TabRenderer {
   }
 
   /** Switches the selected camera. */
-  set3DCamera(index: number) {
+  setCamera(index: number) {
     this.cameraIndex = index;
     this.shouldRender = true;
   }
@@ -395,111 +349,45 @@ export default class Field3dRendererImpl implements TabRenderer {
     this.shouldRender = true;
   }
 
-  stop() {}
+  /** Frees the graphics card: a new engine is about to take over. */
+  stop() {
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
 
-  /** Resets the camera position and controls target. */
-  private resetCamera(command: Field3dRendererCommand, isFTC: boolean, animate = true) {
+  /** Puts the camera where this view starts. */
+  private resetCamera(field: Config3dField, animate = true) {
     animate = animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.controls.minDistance = isFTC ? this.CONTROLS_MIN_DISTANCE_FTC : this.CONTROLS_MIN_DISTANCE_FRC;
-    if (this.cameraIndex === -1) {
-      // Orbit field
-      if (isFTC) {
-        this.controls.setLookAt(
-          this.ORBIT_FIELD_FTC_DEFAULT_POSITION.x,
-          this.ORBIT_FIELD_FTC_DEFAULT_POSITION.y,
-          this.ORBIT_FIELD_FTC_DEFAULT_POSITION.z,
-          this.ORBIT_FIELD_FTC_DEFAULT_TARGET.x,
-          this.ORBIT_FIELD_FTC_DEFAULT_TARGET.y,
-          this.ORBIT_FIELD_FTC_DEFAULT_TARGET.z,
-          animate
-        );
-      } else {
-        this.controls.setLookAt(
-          this.ORBIT_FIELD_FRC_DEFAULT_POSITION.x,
-          this.ORBIT_FIELD_FRC_DEFAULT_POSITION.y,
-          this.ORBIT_FIELD_FRC_DEFAULT_POSITION.z,
-          this.ORBIT_FIELD_FRC_DEFAULT_TARGET.x,
-          this.ORBIT_FIELD_FRC_DEFAULT_TARGET.y,
-          this.ORBIT_FIELD_FRC_DEFAULT_TARGET.z,
-          animate
-        );
-      }
-    } else if (this.cameraIndex === -2) {
-      // Orbit robot
-      if (isFTC) {
-        this.controls.setLookAt(
-          this.ORBIT_ROBOT_FTC_DEFAULT_POSITION.x,
-          this.ORBIT_ROBOT_FTC_DEFAULT_POSITION.y,
-          this.ORBIT_ROBOT_FTC_DEFAULT_POSITION.z,
-          this.ORBIT_ROBOT_FTC_DEFAULT_TARGET.x,
-          this.ORBIT_ROBOT_FTC_DEFAULT_TARGET.y,
-          this.ORBIT_ROBOT_FTC_DEFAULT_TARGET.z,
-          animate
-        );
-      } else {
-        this.controls.setLookAt(
-          this.ORBIT_ROBOT_FRC_DEFAULT_POSITION.x,
-          this.ORBIT_ROBOT_FRC_DEFAULT_POSITION.y,
-          this.ORBIT_ROBOT_FRC_DEFAULT_POSITION.z,
-          this.ORBIT_ROBOT_FRC_DEFAULT_TARGET.x,
-          this.ORBIT_ROBOT_FRC_DEFAULT_TARGET.y,
-          this.ORBIT_ROBOT_FRC_DEFAULT_TARGET.z,
-          animate
-        );
-      }
+    const look = (from: THREE.Vector3, at: THREE.Vector3) =>
+      this.controls.setLookAt(from.x, from.y, from.z, at.x, at.y, at.z, animate);
+    if (this.cameraIndex === CameraIndexEnum.OrbitField) {
+      look(this.ORBIT_FIELD_POSITION, this.ORBIT_FIELD_TARGET);
+    } else if (this.cameraIndex === CameraIndexEnum.OrbitRobot) {
+      look(this.ORBIT_ROBOT_POSITION, this.ORBIT_ROBOT_TARGET);
     } else {
-      // Driver Station
-      let fieldConfig = this.getFieldConfig(command);
-      if (fieldConfig !== null) {
-        let driverStation = -1;
-        if (this.cameraIndex < -3) {
-          driverStation = -4 - this.cameraIndex;
-        } else {
-          driverStation = command.autoDriverStation;
-        }
-        if (driverStation >= 0 && driverStation < fieldConfig.driverStations.length) {
-          let position = fieldConfig.driverStations[driverStation];
-          this.dsCameraGroup.position.set(position[0], position[1], 0);
-          this.dsCameraGroup.rotation.set(0, 0, Math.atan2(-position[1], -position[0]));
-          this.dsCameraObj.position.set(isFTC ? 0.0 : -this.DS_CAMERA_OFFSET_FRC, 0.0, this.DS_CAMERA_HEIGHT);
-          let cameraPosition = this.dsCameraObj.getWorldPosition(new THREE.Vector3());
-          let cameraTarget = isFTC ? this.DS_CAMERA_TARGET_FTC : this.ORBIT_FIELD_FRC_DEFAULT_TARGET;
-          this.controls.setLookAt(
-            cameraPosition.x,
-            cameraPosition.y,
-            cameraPosition.z,
-            cameraTarget.x,
-            cameraTarget.y,
-            cameraTarget.z,
-            animate
-          );
-        }
-      }
+      const station = field.driverStations[CameraIndexEnum.DriverBlueLeft - this.cameraIndex];
+      if (station === undefined) return;
+      const eye = new THREE.Vector3(station[0], station[1], this.DRIVER_EYE_HEIGHT);
+      look(this.wpilibCoordinateGroup.localToWorld(eye), this.DRIVER_TARGET);
     }
   }
 
-  private getFieldConfig(command: Field3dRendererCommand): Config3dField | null {
-    if (window.assets === null) return null;
-    let fieldConfig = [...window.assets.field3ds, ...BuiltIn3dFields].find(
-      (fieldData) => fieldData.id === command.field
-    );
-    if (fieldConfig === undefined) return null;
-    return fieldConfig;
+  private getField(id: string): Config3dField | null {
+    if (id === EVERGREEN_FIELD.id) return EVERGREEN_FIELD;
+    return window.assets?.field3ds.find((field) => field.id === id) ?? null;
   }
 
-  /** Make a new object manager for the provided type. */
-  private makeObjectManager(type: Field3dRendererCommand_AnyObj["type"]): ObjectManager<Field3dRendererCommand_AnyObj> {
-    let args = [
+  private makeObjectManager(type: Field3dObject["type"]): ObjectManager<Field3dObject> {
+    const args = [
       this.wpilibFieldCoordinateGroup,
       this.MATERIAL_SPECULAR,
       this.MATERIAL_SHININESS,
       this.mode,
       () => (this.shouldRender = true)
     ] as const;
-    let manager: ObjectManager<Field3dRendererCommand_AnyObj>;
+    let manager: ObjectManager<Field3dObject>;
     switch (type) {
       case "robot":
-      case "ghost":
         manager = new RobotManager(
           ...args,
           () => this.robotLoadingCount++,
@@ -512,47 +400,14 @@ export default class Field3dRendererImpl implements TabRenderer {
       case "trajectory":
         manager = new TrajectoryManager(...args);
         break;
-      case "heatmap":
-        manager = new HeatmapManager(
-          this.wpilibCoordinateGroup,
-          this.MATERIAL_SPECULAR,
-          this.MATERIAL_SHININESS,
-          this.mode,
-          () => (this.shouldRender = true),
-          () => this.fieldConfigCache
-        );
-        break;
-      case "aprilTag":
-        manager = new AprilTagManager(...args);
-        break;
-      case "aprilTagBuiltIn":
-        // Built-in AprilTags are unaffected by the selected coordinate system
-        manager = new AprilTagManager(
-          this.wpilibCoordinateGroup,
-          this.MATERIAL_SPECULAR,
-          this.MATERIAL_SHININESS,
-          this.mode,
-          () => (this.shouldRender = true)
-        );
-        break;
-      case "axes":
-        manager = new AxesManager(...args);
-        break;
-      case "cone":
-        manager = new ConeManager(...args);
-        break;
     }
     manager.setResolution(this.resolutionVector);
     return manager;
   }
 
-  getAspectRatio(): number | null {
-    return this.aspectRatio;
-  }
-
-  render(command: Field3dRendererCommand): void {
+  render(command: Field3dCommand): void {
     // Update controls
-    let delta = this.cinematic !== null ? 0 : this.clock.getDelta();
+    let delta = this.clock.getDelta();
     let controlsUpdated = false;
     if (this.keysPressed.has("KeyW")) {
       if (this.controls.distance <= this.controls.minDistance) {
@@ -656,8 +511,8 @@ export default class Field3dRendererImpl implements TabRenderer {
       this.shouldRender = true;
     }
 
-    // Exit if not visible (offline rendering has no layout)
-    if (this.cinematic === null && this.canvas.getBoundingClientRect().width === 0) {
+    // Exit if not visible
+    if (this.canvas.getBoundingClientRect().width === 0) {
       return; // Continue trying to render
     }
 
@@ -667,112 +522,39 @@ export default class Field3dRendererImpl implements TabRenderer {
       return; // Continue trying to render
     }
 
-    // Update field if currently axes and coordinate system changes
-    if (
-      command.coordinateSystem !== this.lastCoordinateSystem &&
-      this.lastCoordinateSystem !== null &&
-      (command.field === "FRC:Axes" || command.field === "FTC:Axes")
-    ) {
-      this.shouldLoadNewField = true;
-      this.shouldRender = true;
-    }
-    this.lastCoordinateSystem = command.coordinateSystem;
-
     // Check if rendering should continue
-    if (this.cinematic !== null) this.shouldRender = true;
     if (!this.shouldRender) {
       return;
     }
     this.lastFrameTime = now;
     this.shouldRender = false;
 
-    // Get field config
-    let fieldId = command.field;
-    let fieldConfigTmp = this.getFieldConfig(command);
-    this.fieldConfigCache = fieldConfigTmp;
-    if (fieldConfigTmp === null) return;
-    let fieldConfig = fieldConfigTmp;
+    const fieldId = command.field;
+    const fieldConfig = this.getField(fieldId);
+    if (fieldConfig === null) return;
 
     // Reset camera on first render
     if (this.shouldResetCamera) {
-      this.resetCamera(command, fieldConfig.isFTC);
+      this.resetCamera(fieldConfig);
       this.shouldResetCamera = false;
-    }
-
-    // Update field coordinates
-    switch (command.coordinateSystem) {
-      case "wall-alliance":
-        this.wpilibFieldCoordinateGroup.setRotationFromAxisAngle(
-          new THREE.Vector3(0, 0, 1),
-          command.isRedAlliance ? 0 : Math.PI
-        );
-        this.wpilibFieldCoordinateGroup.position.set(
-          Units.convert(fieldConfig.widthInches / 2, "inches", "meters") * (command.isRedAlliance ? -1.0 : 1.0),
-          Units.convert(fieldConfig.heightInches / 2, "inches", "meters") * (command.isRedAlliance ? -1.0 : 1.0),
-          0
-        );
-        break;
-      case "wall-blue":
-        this.wpilibFieldCoordinateGroup.setRotationFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
-        this.wpilibFieldCoordinateGroup.position.set(
-          Units.convert(fieldConfig.widthInches / 2, "inches", "meters"),
-          Units.convert(fieldConfig.heightInches / 2, "inches", "meters"),
-          0
-        );
-        break;
-      case "center-rotated":
-        this.wpilibFieldCoordinateGroup.setRotationFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
-        this.wpilibFieldCoordinateGroup.position.set(0, 0, 0);
-        break;
-      case "center-red":
-        this.wpilibFieldCoordinateGroup.setRotationFromAxisAngle(new THREE.Vector3(0, 0, 1), 0);
-        this.wpilibFieldCoordinateGroup.position.set(0, 0, 0);
-        break;
     }
 
     // Update field
     if (fieldId !== this.lastFieldId || newFieldAssets) {
       this.shouldLoadNewField = true;
       this.lastFieldId = fieldId;
-
-      // Reset camera if switching between FRC and FTC, or if using DS camera
-      if ((fieldConfig.isFTC !== this.lastIsFTC && this.lastIsFTC !== null) || this.cameraIndex < -2) {
-        this.resetCamera(command, fieldConfig.isFTC);
+      if (this.cameraIndex < CameraIndexEnum.OrbitRobot) this.resetCamera(fieldConfig);
+      if (this.grid !== null) {
+        this.wpilibCoordinateGroup.remove(this.grid);
+        this.grid.dispose();
+        this.grid = null;
       }
-
-      // Reset spot light positions in cinematic mode
-      if (this.mode === "cinematic" && fieldConfig.isFTC !== this.lastIsFTC) {
-        (fieldConfig.isFTC ? this.SPOT_LIGHT_POSITIONS_FTC : this.SPOT_LIGHT_POSITIONS_FRC).forEach(
-          ([x, y, z, targetX, targetY, targetZ], index) => {
-            const light = this.spotLights[index];
-            light.position.set(x, y, z);
-            light.target.position.set(targetX, targetY, targetZ);
-            light.intensity = fieldConfig.isFTC ? this.SPOT_LIGHT_INTENSITY_FTC : this.SPOT_LIGHT_INTENSITY_FRC;
-          }
-        );
+      if (fieldConfig.useGrid) {
+        // One square per tile
+        this.grid = new THREE.GridHelper(fieldConfig.widthInches * IN, 6, GRID_COLOR, GRID_COLOR);
+        this.grid.rotateX(Math.PI / 2);
+        this.wpilibCoordinateGroup.add(this.grid);
       }
-
-      // Reset the FTC grid.
-      if (this.FTCGrid !== null) {
-        this.wpilibCoordinateGroup.remove(this.FTCGrid);
-        this.FTCGrid.dispose();
-      }
-
-      // Create a new grid and render it if switching to an FTC field
-      if (fieldConfig.isFTC && fieldConfig.useGrid) {
-        // Create new grid.
-        this.FTCGrid = new THREE.GridHelper(
-          Units.convert(fieldConfig.widthInches, "inches", "meters"), // Size of field
-          6, // Six divisions to a standard FTC field
-          FTC_GRID_COLOR,
-          FTC_GRID_COLOR
-        );
-        this.FTCGrid.rotateX(Math.PI / 2);
-
-        this.wpilibCoordinateGroup.add(this.FTCGrid);
-      }
-
-      this.lastIsFTC = fieldConfig.isFTC;
     }
     if (this.shouldLoadNewField && !this.isFieldLoading) {
       this.shouldLoadNewField = false;
@@ -809,19 +591,8 @@ export default class Field3dRendererImpl implements TabRenderer {
       };
 
       // Load new field
-      if (fieldId === "FRC:Evergreen" || fieldId === "FTC:Evergreen") {
-        this.isFieldLoading = false;
-        this.field = makeEvergreenField(this.MATERIAL_SPECULAR, this.MATERIAL_SHININESS, fieldId === "FTC:Evergreen");
-        this.fieldStagedPieces = new THREE.Object3D();
-        newFieldReady();
-      } else if (fieldId === "FRC:Axes" || fieldId === "FTC:Axes") {
-        this.isFieldLoading = false;
-        this.field = makeAxesField(
-          this.MATERIAL_SPECULAR,
-          this.MATERIAL_SHININESS,
-          command.coordinateSystem,
-          fieldId === "FTC:Axes"
-        );
+      if (fieldId === EVERGREEN_FIELD.id) {
+        this.field = makeEvergreenField(this.MATERIAL_SPECULAR, this.MATERIAL_SHININESS);
         this.fieldStagedPieces = new THREE.Object3D();
         newFieldReady();
       } else {
@@ -834,10 +605,8 @@ export default class Field3dRendererImpl implements TabRenderer {
         }).then((result) => {
           const loader = new THREE.ObjectLoader();
           this.field = loader.parse(result.field);
-          if (fieldConfig.isFTC) {
-            // The sign and the AprilTags are used in every mode; the tile floor detail is cinematic only
-            applyFtcFieldDetail(this.field, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
-          }
+          // The sign and the AprilTags are used in every mode; the tile floor detail is cinematic only
+          applyFtcFieldDetail(this.field, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
           this.fieldStagedPieces = loader.parse(result.fieldStagedPieces);
           Object.entries(result.fieldPieces).forEach(([name, meshData]) => {
             newFieldPieces[name] = loader.parse(meshData) as THREE.Mesh;
@@ -848,29 +617,13 @@ export default class Field3dRendererImpl implements TabRenderer {
       }
     }
 
-    this.allianceTags.update(command.tags ?? []);
-
     // Update primary robot
-    let robotObjects = command.objects.filter((object) => object.type === "robot") as Field3dRendererCommand_RobotObj[];
-    this.primaryRobotGroup.visible = false;
-    if (robotObjects.length > 0) {
-      this.primaryRobotModel = robotObjects[0].model;
-      if (robotObjects[0].poses.length > 0) {
-        let pose = robotObjects[0].poses[0].pose;
-        this.primaryRobotGroup.position.set(...pose.translation);
-        this.primaryRobotGroup.rotation.setFromQuaternion(rotation3dToQuaternion(pose.rotation));
-        this.primaryRobotGroup.visible = true;
-      }
-    }
-
-    // Update camera override
-    this.fixedCameraOverrideObj.visible = command.cameraOverride !== null;
-    if (command.cameraOverride !== null) {
-      let pose = command.cameraOverride.pose;
-      this.fixedCameraOverrideObj.position.set(...pose.translation);
-      this.fixedCameraOverrideObj.rotation.setFromQuaternion(
-        rotation3dToQuaternion(pose.rotation).multiply(this.CAMERA_ROTATION)
-      );
+    const robot = command.objects.find((object): object is Field3dRobot => object.type === "robot");
+    this.primaryRobotGroup.visible = robot !== undefined;
+    if (robot !== undefined) {
+      this.primaryRobotModel = robot.model;
+      this.primaryRobotGroup.position.set(...robot.pose.translation);
+      this.primaryRobotGroup.rotation.setFromQuaternion(rotation3dToQuaternion(robot.pose.rotation));
     }
 
     // Update staged game pieces
@@ -885,8 +638,7 @@ export default class Field3dRendererImpl implements TabRenderer {
         (entry) =>
           !entry.active &&
           entry.type === object.type &&
-          ((object.type !== "robot" && object.type !== "ghost") ||
-            object.model === (entry.manager as RobotManager).getModel())
+          (object.type !== "robot" || object.model === (entry.manager as RobotManager).getModel())
       );
       if (entry === undefined) {
         entry = this.objectManagers.find((entry) => !entry.active && entry.type === object.type);
@@ -901,31 +653,10 @@ export default class Field3dRendererImpl implements TabRenderer {
       } else {
         entry.active = true;
       }
-      if (newRobotAssets && (entry.type === "robot" || entry.type === "ghost")) {
+      if (newRobotAssets && entry.type === "robot") {
         (entry.manager as RobotManager).newAssets();
       }
-      if (entry.type === "heatmap") {
-        (entry.manager as HeatmapManager).setIsRedAlliance(command.isRedAlliance);
-      }
       entry.manager.setObjectData(object);
-    });
-    this.objectManagers.forEach((entry) => {
-      if (!entry.active && (entry.type === "robot" || entry.type === "ghost")) {
-        let model = (entry.manager as RobotManager).getModel();
-        if (command.allRobotModels.includes(model)) {
-          entry.active = true;
-          entry.manager.setObjectData({
-            type: entry.type as "robot" | "ghost",
-            model: model,
-            color: "#000000",
-            poses: [],
-            components: [],
-            mechanisms: { xz: null, yz: null },
-            visionTargets: [],
-            swerveModuleVelocities: []
-          });
-        }
-      }
     });
     this.objectManagers
       .filter((entry) => !entry.active)
@@ -938,17 +669,13 @@ export default class Field3dRendererImpl implements TabRenderer {
     {
       // Reset camera index if invalid
       let robotConfig = window.assets?.robots.find((robotData) => robotData.name === this.primaryRobotModel);
-      // Camera POV tab: a camera mounted on the robot, always a fixed view (index 0 is just "not an orbit/DS camera")
-      const pov = this.cinematic === null ? command.povCamera ?? null : null;
-      if (pov !== null) this.cameraIndex = 0;
-      else if (robotConfig !== undefined && this.cameraIndex >= robotConfig.cameras.length)
+      if (robotConfig !== undefined && this.cameraIndex >= robotConfig.cameras.length)
         this.cameraIndex = CameraIndexEnum.OrbitField;
 
       // Update camera controls
       let orbitalCamera =
-        this.cinematic === null &&
-        (this.cameraIndex === CameraIndexEnum.OrbitField || this.cameraIndex === CameraIndexEnum.OrbitRobot);
-      let dsCamera = this.cinematic === null && this.cameraIndex < CameraIndexEnum.OrbitRobot;
+        this.cameraIndex === CameraIndexEnum.OrbitField || this.cameraIndex === CameraIndexEnum.OrbitRobot;
+      let dsCamera = this.cameraIndex < CameraIndexEnum.OrbitRobot;
       if (orbitalCamera !== this.controls.enabled) {
         this.controls.enabled = orbitalCamera;
         this.controls.setBoundary(orbitalCamera ? this.GROUND_BOUNDARY : undefined);
@@ -956,16 +683,7 @@ export default class Field3dRendererImpl implements TabRenderer {
 
       // Update container and camera based on mode
       let fov = this.orbitFov;
-      this.aspectRatio = null;
-      if (this.cinematic !== null) {
-        // Cinematic: the camera is the command's cameraOverride (a pose in the log's frame), fixed size and vertical fov
-        this.aspectRatio = this.cinematic.width / this.cinematic.height;
-        fov = this.cinematic.fov;
-        if (this.fixedCameraOverrideObj.visible) {
-          this.camera.position.copy(this.fixedCameraOverrideObj.getWorldPosition(new THREE.Vector3()));
-          this.camera.quaternion.copy(this.fixedCameraOverrideObj.getWorldQuaternion(new THREE.Quaternion()));
-        }
-      } else if (orbitalCamera || dsCamera) {
+      if (orbitalCamera || dsCamera) {
         this.canvas.classList.remove("fixed");
         this.canvasContainer.classList.remove("fixed");
         this.canvas.style.width = "";
@@ -1012,36 +730,15 @@ export default class Field3dRendererImpl implements TabRenderer {
         }
 
         // Reset coordinate frame with animation
-        if (
-          this.cameraIndex !== this.lastCameraIndex ||
-          (this.cameraIndex === CameraIndexEnum.DSAuto && this.lastAutoDriverStation !== command.autoDriverStation)
-        ) {
-          this.resetCamera(command, fieldConfig.isFTC, this.lastCameraIndex < 0);
-        }
+        if (this.cameraIndex !== this.lastCameraIndex) this.resetCamera(fieldConfig, this.lastCameraIndex < 0);
       } else {
         this.canvas.classList.add("fixed");
         this.canvasContainer.classList.add("fixed");
 
         // Get fixed aspect ratio and FOV
-        let cameraConfig =
-          pov !== null
-            ? {
-                name: "Camera POV",
-                position: pov.position,
-                rotations: [
-                  { axis: "x" as const, degrees: pov.roll },
-                  { axis: "y" as const, degrees: pov.pitch },
-                  { axis: "z" as const, degrees: pov.yaw }
-                ],
-                resolution: [pov.aspectRatio, 1] as [number, number],
-                fov: pov.fov
-              }
-            : robotConfig === undefined
-            ? undefined
-            : robotConfig.cameras[this.cameraIndex];
+        let cameraConfig = robotConfig?.cameras[this.cameraIndex];
         let aspectRatio = cameraConfig === undefined ? 4 / 3 : cameraConfig.resolution[0] / cameraConfig.resolution[1];
         if (cameraConfig !== undefined) fov = cameraConfig.fov / aspectRatio;
-        this.aspectRatio = aspectRatio;
         let parentAspectRatio = this.canvas.parentElement
           ? this.canvas.parentElement.clientWidth / this.canvas.parentElement.clientHeight
           : aspectRatio;
@@ -1055,9 +752,7 @@ export default class Field3dRendererImpl implements TabRenderer {
 
         // Update camera position
         let referenceObj: THREE.Object3D | null = null;
-        if (this.fixedCameraOverrideObj.visible) {
-          referenceObj = this.fixedCameraOverrideObj;
-        } else if (this.primaryRobotGroup.visible && cameraConfig !== undefined) {
+        if (this.primaryRobotGroup.visible && cameraConfig !== undefined) {
           this.fixedCameraObj.position.set(...cameraConfig.position);
           this.fixedCameraObj.rotation.setFromQuaternion(
             rotationSequenceToQuaternion(cameraConfig.rotations).multiply(this.CAMERA_ROTATION)
@@ -1071,21 +766,9 @@ export default class Field3dRendererImpl implements TabRenderer {
       }
 
       // Update camera alert
-      if (this.cameraIndex === CameraIndexEnum.OrbitRobot) {
-        this.alert.hidden = this.primaryRobotGroup.visible;
-        this.alert.innerHTML = 'Robot pose not available</br>for camera "Orbit Robot".';
-      } else if (this.cameraIndex === CameraIndexEnum.DSAuto) {
-        this.alert.hidden = command.autoDriverStation >= 0;
-        this.alert.innerHTML = "Driver Station position</br>not available.";
-      } else if (this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera) {
-        this.alert.hidden = true;
-      } else {
-        this.alert.hidden = this.primaryRobotGroup.visible || this.fixedCameraOverrideObj.visible;
-        this.alert.innerHTML =
-          'Robot pose not available</br>for camera "' +
-          (pov !== null ? "Camera POV" : robotConfig ? robotConfig.cameras[this.cameraIndex].name : "???") +
-          '".';
-      }
+      this.alert.hidden =
+        this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera || this.primaryRobotGroup.visible;
+      this.alert.innerText = "The robot isn't on the field yet.";
 
       // Update camera FOV
       if (fov !== this.camera.fov) {
@@ -1094,7 +777,6 @@ export default class Field3dRendererImpl implements TabRenderer {
       }
 
       this.lastCameraIndex = this.cameraIndex;
-      this.lastAutoDriverStation = command.autoDriverStation;
     }
 
     // Update spinner
@@ -1107,10 +789,8 @@ export default class Field3dRendererImpl implements TabRenderer {
     }
 
     // Render new frame
-    const devicePixelRatio =
-      this.cinematic !== null ? 1 : window.devicePixelRatio * (this.mode === "low-power" ? 0.75 : 1);
-    const clientWidth = this.cinematic !== null ? this.cinematic.width : this.canvas.clientWidth;
-    const clientHeight = this.cinematic !== null ? this.cinematic.height : this.canvas.clientHeight;
+    const devicePixelRatio = window.devicePixelRatio * (this.mode === "low-power" ? 0.75 : 1);
+    const { clientWidth, clientHeight } = this.canvas;
     if (
       this.canvas.width / devicePixelRatio !== clientWidth ||
       this.canvas.height / devicePixelRatio !== clientHeight
@@ -1129,98 +809,20 @@ export default class Field3dRendererImpl implements TabRenderer {
       this.scene.background = new THREE.Color(background);
     }
     this.renderer.setPixelRatio(devicePixelRatio);
-    if (this.cinematic !== null) {
-      this.cinematic.draw(this.renderer, this.scene, this.camera);
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
-  }
-
-  /** True when no field, robot model or field asset is still loading (offline rendering waits for this). */
-  isIdle(): boolean {
-    return this.robotLoadingCount === 0 && !this.isFieldLoading && !this.shouldLoadNewField;
-  }
-
-  /** Where the primary robot is drawn (diagnostics for comparing views). */
-  debugPrimaryRobot() {
-    return {
-      visible: this.primaryRobotGroup.visible,
-      local: this.primaryRobotGroup.position.toArray(),
-      world: this.primaryRobotGroup.getWorldPosition(new THREE.Vector3()).toArray(),
-      mode: this.mode
-    };
-  }
-
-  /** The arena backdrop dome, which the offline pipeline draws as its own layer (it is not tone mapped). */
-  getArenaDome(): THREE.Mesh {
-    return this.arena.dome;
-  }
-
-  /**
-   * Points the live orbit camera at the same view as a cinematic camera (pose in the log's frame, +X forward).
-   * Used to compare the offline renderer against the live view.
-   */
-  lookThroughCinematicPose(
-    position: [number, number, number],
-    rotation: [number, number, number, number],
-    fov: number
-  ) {
-    // Orbit Field puts the scene group at the origin; "Orbit Robot" shifts it to put the robot there. Switch first,
-    // so the world coordinates computed below are the ones the camera will actually be in.
-    this.set3DCamera(CameraIndexEnum.OrbitField);
-    this.wpilibCoordinateGroup.position.set(0, 0, 0);
-    this.wpilibCoordinateGroup.rotation.setFromQuaternion(this.WPILIB_ROTATION);
-    this.wpilibCoordinateGroup.updateMatrixWorld(true);
-    const probe = new THREE.Object3D();
-    this.wpilibFieldCoordinateGroup.add(probe);
-    probe.position.set(...position);
-    probe.quaternion.copy(rotation3dToQuaternion(rotation));
-    const eye = probe.getWorldPosition(new THREE.Vector3());
-    const forward = new THREE.Vector3(1, 0, 0).applyQuaternion(probe.getWorldQuaternion(new THREE.Quaternion()));
-    this.wpilibFieldCoordinateGroup.remove(probe);
-    const target = eye.clone().add(forward.multiplyScalar(2));
-    this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false);
-    this.controls.update(0);
-    this.setFov(fov);
-    this.lastCameraIndex = this.cameraIndex; // Don't let a camera reset undo this
-    this.shouldRender = true;
-    return {
-      requestedEye: eye.toArray(),
-      requestedTarget: target.toArray(),
-      renderedCameraBeforeThisCall: this.camera.position.toArray(),
-      renderedFov: this.camera.fov,
-      renderedAspect: this.camera.aspect,
-      groupPosition: this.wpilibCoordinateGroup.position.toArray(),
-      eye: this.controls.getPosition(new THREE.Vector3()).toArray(),
-      target: this.controls.getTarget(new THREE.Vector3()).toArray()
-    };
+    this.renderer.render(this.scene, this.camera);
   }
 }
-
-/** Hook for offline rendering: fixed output size, vertical fov, and a custom draw instead of renderer.render. */
-export type CinematicHook = {
-  width: number;
-  height: number;
-  /** Vertical field of view (degrees). */
-  fov: number;
-  draw: (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => void;
-};
 
 type CameraIndex = number | CameraIndexEnum;
 enum CameraIndexEnum {
   OrbitField = -1,
   OrbitRobot = -2,
-  DSAuto = -3,
-  DSB1 = -4,
-  DSB2 = -5,
-  DSB3 = -6,
-  DSR1 = -7,
-  DSR2 = -8,
-  DSR3 = -9
+  /** The others follow it: blue right, red left, red right (CheeseScopeAssets driverStations). */
+  DriverBlueLeft = -4
 }
 
 /** Disposes of all materials and geometries in object. */
-export function disposeObject(object: THREE.Object3D) {
+function disposeObject(object: THREE.Object3D) {
   object.traverse((node) => {
     let mesh = node as THREE.Mesh;
     if (mesh.isMesh) {
@@ -1232,12 +834,4 @@ export function disposeObject(object: THREE.Object3D) {
       }
     }
   });
-}
-
-export function rotation3dToQuaternion(input: Rotation3d): THREE.Quaternion {
-  return new THREE.Quaternion(input[1], input[2], input[3], input[0]);
-}
-
-export function quaternionToRotation3d(input: THREE.Quaternion): Rotation3d {
-  return [input.w, input.x, input.y, input.z];
 }

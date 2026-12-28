@@ -12,7 +12,7 @@
  * counter-clockwise positive seen from above. A mechanism's own positive direction is listed in MECHANISM_KINDS.
  */
 
-import { DRIVETRAIN, EMULATOR } from "../RobotConstants";
+import { EMULATOR, FRAME } from "../RobotConstants";
 import { MOTORS, MotorSpec, ODOMETRY_PODS, SERVOS, ServoSpec } from "./MotorCatalog";
 
 export type MechanismKind = "wheel" | "flywheel" | "roller" | "turret" | "hood" | "arm" | "gate" | "slide" | "other";
@@ -413,9 +413,9 @@ export function emptySetup(): RobotSetup {
     hubs: [{ name: "Control Hub", address: 173 }],
     devices: [],
     body: {
-      lengthIn: DRIVETRAIN.lengthIn,
-      widthIn: DRIVETRAIN.widthIn,
-      aheadIn: DRIVETRAIN.frameCenterAheadIn,
+      lengthIn: FRAME.lengthIn,
+      widthIn: FRAME.widthIn,
+      aheadIn: FRAME.aheadIn,
       massLb: 28,
       comAheadIn: 0,
       comHeightIn: 5

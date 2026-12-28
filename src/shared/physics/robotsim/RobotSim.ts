@@ -23,10 +23,17 @@ import {
   simToLogTranslation
 } from "../GamePresets";
 import { HubVelocityLoop } from "../mechanism/HubVelocityLoop";
-import { BallState, DEFAULT_ENVIRONMENT, FTC_FIELD, PhysicsEngine, Vector3, mouthCrossing } from "../PhysicsEngine";
+import {
+  BallState,
+  DEFAULT_ENVIRONMENT,
+  FTC_FIELD,
+  POLLEN_BALL,
+  PhysicsEngine,
+  Vector3,
+  mouthCrossing
+} from "../PhysicsEngine";
 import { POLLEN_RADIUS, PhysicsRobot, RobotBox } from "../PiecePhysics";
 import { EMULATOR, IN } from "../RobotConstants";
-import { applyGamePreset, buildGamePiece, defaultShotLabConfig } from "../ShotLab";
 import {
   FLOWER_FOOT_ALONG_IN,
   FLOWER_FOOT_DEEP_IN,
@@ -245,14 +252,11 @@ export class RobotSim {
     }
     for (const j of this.joints) this.finishJoint(j);
 
-    const config = defaultShotLabConfig();
-    applyGamePreset(config);
-    this.engine = new PhysicsEngine(buildGamePiece(config), DEFAULT_ENVIRONMENT, FTC_FIELD);
+    this.engine = new PhysicsEngine(POLLEN_BALL, DEFAULT_ENVIRONMENT, FTC_FIELD);
     const points = setup.balls.points;
     for (let i = 1; i < points.length; i++) {
       this.pathLength += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
     }
-    this.world.held = 0;
     this.loadBalls();
   }
 
@@ -378,7 +382,6 @@ export class RobotSim {
   /** Restocks the field and puts the preloads back in the robot. */
   newMatch() {
     this.world.reset();
-    this.world.held = 0;
     this.flights = [];
     this.lastShot = [];
     this.onArm = [];
@@ -749,7 +752,7 @@ export class RobotSim {
       boxes
     };
     if (open) this.pickUp();
-    this.world.updateBodies(dt, [robot]);
+    this.world.update(dt, [robot]);
     if (this.time >= this.nextTrail) {
       this.nextTrail = this.time + 0.02;
       const last = this.flights[this.flights.length - 1];

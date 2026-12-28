@@ -5,13 +5,14 @@
 // at the root directory of this project.
 
 import * as THREE from "three";
-import { Field3dRendererCommand_AnyObj } from "../Field3dRenderer";
+import type { GraphicsMode } from "../../Preferences";
+import type { Field3dObject } from "../Field3dRenderer";
 
-export default abstract class ObjectManager<ObjectType extends Field3dRendererCommand_AnyObj> {
+export default abstract class ObjectManager<ObjectType extends Field3dObject> {
   protected root: THREE.Object3D;
   protected materialSpecular: THREE.Color;
   protected materialShininess: number;
-  protected mode: "low-power" | "standard" | "cinematic";
+  protected mode: GraphicsMode;
   protected requestRender: () => void;
   protected resolution = new THREE.Vector2();
 
@@ -19,7 +20,7 @@ export default abstract class ObjectManager<ObjectType extends Field3dRendererCo
     root: THREE.Object3D,
     materialSpecular: THREE.Color,
     materialShininess: number,
-    mode: "low-power" | "standard" | "cinematic",
+    mode: GraphicsMode,
     requestRender: () => void
   ) {
     this.root = root;

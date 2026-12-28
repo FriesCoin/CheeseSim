@@ -5,30 +5,24 @@
 // at the root directory of this project.
 
 /**
- * The BIOBUZZ field's moving parts for the Drive Competition: the same world the robot repo's auto sim runs
+ * The BIOBUZZ field's moving parts: the same world the robot repo's auto sim runs
  * (BioBuzz-2026 `sim/BioBuzzField` + `BioBuzzSim`), in the CheeseScope sim frame (see GamePresets).
  *
  * - Two HIVE bars that tip about their pivots. The torque model is a straight port: each bar has its own weight,
  *   damping and a hard stop at 30 deg, and the POLLEN / NECTAR resting in its CELLs weigh it down. A tip finishes
  *   when the bar settles on the other stop.
  * - Four POLLEN in each FLOWER, four along each GARDEN, three NECTAR in each alliance's up CELL.
- * - The robot's intake mouth (floor POLLEN) and pollinator wedge (FLOWER POLLEN), with the same CAD numbers.
  *
  * Everything here is pure (no DOM, no log), so `npm run test:sim` can check it. Lengths are metres in the sim frame;
  * the bar's own physics runs in inches and pounds like the Java it comes from.
  */
 
 import { Alliance, BIOBUZZ, HiveCell, hiveSolids, simToLogTranslation } from "./GamePresets";
-import { FieldPiece, NECTAR_RADIUS, POLLEN_RADIUS, PhysicsRobot, SolidBox, stepPieces } from "./PiecePhysics";
+import { FieldPiece, POLLEN_RADIUS, PhysicsRobot, SolidBox, stepPieces } from "./PiecePhysics";
 import { GAME_PIECES } from "./RobotConstants";
-
-export { NECTAR_RADIUS, POLLEN_RADIUS };
-export type { FieldPiece };
 
 const IN = 0.0254;
 const DEG = Math.PI / 180;
-
-export const HOLD_LIMIT = 4;
 
 // HIVE bar (BioBuzzField): inches, pounds, seconds
 const HIVE_TILT = 30 * DEG;
@@ -76,21 +70,6 @@ export const FLOWER_FOOT_ALONG_IN = 5.951;
 export const FLOWER_FOOT_DEEP_IN = 5.013;
 const FLOWER_STACK_START_IN = 1.83;
 
-// Robot intake (BioBuzzSimConfig CAD_* / WEDGE_*), robot frame, inches
-const INTAKE_MOUTH_FORWARD_IN = 6.8;
-const INTAKE_MOUTH_DEPTH_IN = 2.0;
-const INTAKE_MOUTH_WIDTH_IN = 12.19;
-const WEDGE_TIP_FORWARD_IN = 13.21;
-/** Seconds between FLOWER pickups (the roll down the wedge takes about this long). */
-export const FLOWER_PICKUP_PERIOD = 0.4;
-/** Held POLLEN as the CAD draws them along the transfer, the next to launch first: {forward, left, up}. */
-const HELD_QUEUE_IN: [number, number, number][] = [
-  [-0.33, 0, 9.89],
-  [0.89, 0, 5.52],
-  [3.04, 0, 3.32],
-  [6.49, 0, 1.99]
-];
-
 export type PieceKind = "pollen" | "nectar";
 
 interface CellPiece {
@@ -123,26 +102,6 @@ export interface Hive {
   pieces: CellPiece[];
 }
 
-/** Anything that holds POLLEN (a robot): the world's own `held` is the single Drive Competition robot; a match gives each robot one. */
-export interface PieceHolder {
-  held: number;
-  /** Earliest time the next FLOWER pickup may happen (the roll down the wedge takes FLOWER_PICKUP_PERIOD). */
-  nextFlowerTime: number;
-}
-
-/** A world's state as plain numbers, small enough to send over the network many times a second (see toSnapshot). */
-export interface WorldSnapshot {
-  /** Per HIVE: angle, omega, side, tips, then its CELL pieces (each a flat number array). */
-  h: [number, number, number, number, number[][]][];
-  /** Free pieces, 7 numbers each: x, y, z, vx, vy, vz, kind (0 POLLEN, 1 red NECTAR, 2 blue NECTAR). */
-  f: number[];
-  fl: number[];
-  held: number;
-  seed: number;
-}
-
-const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
-
 export interface FlowerSite {
   x: number;
   y: number;
@@ -169,17 +128,6 @@ const SLOT_COLS = Math.floor((CELL_HALF_WIDTH_IN * 2) / SLOT_PITCH_IN);
 const SLOT_ROWS = Math.floor((21.394 - CELL_NEAR_IN) / SLOT_PITCH_IN);
 /** Columns in the order a CELL fills: the middle first. */
 const COL_ORDER = [2, 3, 1, 4, 0, 5].filter((c) => c < SLOT_COLS);
-
-export interface FlowerPickup {
-  flower: number;
-}
-
-export interface IntakeResult {
-  /** POLLEN taken off the floor. */
-  floor: number;
-  /** FLOWER taken (index into FLOWER_SITES) or -1. */
-  flower: number;
-}
 
 function makeHive(alliance: Alliance): Hive {
   // Red starts with its audience CELL up (angle < 0), blue with its far CELL up (angle > 0): the match's start
@@ -228,19 +176,12 @@ function pieceField(hive: Hive, piece: CellPiece): [number, number, number] {
   return [from[0] + (at[0] - from[0]) * u, from[1] + (at[1] - from[1]) * u, from[2] + (at[2] - from[2]) * u];
 }
 
-export function hiveName(hive: Hive): string {
-  return hive.alliance === "red" ? "Red HIVE" : "Blue HIVE";
-}
-
 export class TeleopWorld {
   hives: Hive[] = [makeHive("red"), makeHive("blue")];
   /** Every loose piece on the field (resting, rolling or in the air): the GARDEN's POLLEN, missed shots, what fell out of a CELL. */
   free: FieldPiece[] = [];
   /** POLLEN left in each FLOWER (index into FLOWER_SITES). */
   flowers: number[] = [4, 4, 4, 4];
-  /** POLLEN in the robot. */
-  held = HOLD_LIMIT;
-  nextFlowerTime = -Infinity;
   /** Small deterministic scatter for balls tumbling out of a CELL (so a run is repeatable). */
   private seed = 12345;
 
@@ -253,12 +194,10 @@ export class TeleopWorld {
     this.reset();
   }
 
-  /** Stages the match: bars at their starting tilt, FLOWERs and GARDENs full, three NECTAR in each up CELL, robot loaded. */
+  /** Stages the match: bars at their starting tilt, FLOWERs and GARDENs full, three NECTAR in each up CELL. */
   reset() {
     this.hives = [makeHive("red"), makeHive("blue")];
     this.flowers = [4, 4, 4, 4];
-    this.held = HOLD_LIMIT;
-    this.nextFlowerTime = -Infinity;
     this.seed = 12345;
     this.free = [];
     // Four POLLEN along each alliance's GARDEN, in the corner (red audience-left, blue rear-right)
@@ -345,22 +284,8 @@ export class TeleopWorld {
     return false;
   }
 
-  /**
-   * Advances both HIVE bars and every loose piece by `dt` seconds. With the robot given, its body pushes pieces around;
-   * `intakeOn` lets balls ride over the floor wedges into the intake mouth instead of being shoved.
-   */
-  update(
-    dt: number,
-    robot?: { x: number; y: number; heading: number; vx: number; vy: number; omega: number },
-    intakeOn = false
-  ) {
-    const body: PhysicsRobot[] =
-      robot === undefined ? [] : [{ ...robot, wedgesSolid: !(intakeOn && this.held < HOLD_LIMIT) }];
-    this.updateBodies(dt, body);
-  }
-
-  /** Same as `update` for any number of robots (a match): each body says itself whether its wedges are solid. */
-  updateBodies(dt: number, bodies: PhysicsRobot[]) {
+  /** Advances both HIVE bars and every loose piece by `dt` seconds. The robot's body pushes pieces around. */
+  update(dt: number, bodies: PhysicsRobot[] = []) {
     if (dt <= 0) return;
     for (const hive of this.hives) {
       this.updateHive(hive, dt);
@@ -463,164 +388,6 @@ export class TeleopWorld {
     }
   }
 
-  /**
-   * The intake: takes POLLEN off the floor that touches the intake mouth, and one POLLEN out of a FLOWER when the
-   * pollinator wedge is in its bottom opening. Only while there is room (G407: at most 4).
-   */
-  intake(robot: { x: number; y: number; heading: number }, now: number, holder: PieceHolder = this): IntakeResult {
-    const result: IntakeResult = { floor: 0, flower: -1 };
-    if (holder.held >= HOLD_LIMIT) return result;
-    const c = Math.cos(robot.heading);
-    const s = Math.sin(robot.heading);
-    const keep: FieldPiece[] = [];
-    for (const piece of this.free) {
-      // Only POLLEN near the tiles go in (not NECTAR, not one that is flying past)
-      if (holder.held >= HOLD_LIMIT || piece.nectar !== undefined || piece.z > POLLEN_RADIUS + 0.03) {
-        keep.push(piece);
-        continue;
-      }
-      const dx = piece.x - robot.x;
-      const dy = piece.y - robot.y;
-      const lx = (dx * c + dy * s) / IN;
-      const ly = (-dx * s + dy * c) / IN;
-      // A floor ball counts once its edge overlaps the pickup zone
-      if (
-        Math.abs(lx - INTAKE_MOUTH_FORWARD_IN) <= INTAKE_MOUTH_DEPTH_IN / 2 + 1.4 &&
-        Math.abs(ly) <= INTAKE_MOUTH_WIDTH_IN / 2 + 1.4
-      ) {
-        holder.held++;
-        result.floor++;
-      } else {
-        keep.push(piece);
-      }
-    }
-    this.free = keep;
-
-    if (holder.held < HOLD_LIMIT && now >= holder.nextFlowerTime) {
-      const tipX = robot.x + c * WEDGE_TIP_FORWARD_IN * IN;
-      const tipY = robot.y + s * WEDGE_TIP_FORWARD_IN * IN;
-      for (let i = 0; i < FLOWER_SITES.length; i++) {
-        const site = FLOWER_SITES[i];
-        if (this.flowers[i] <= 0) continue;
-        const rx = tipX - site.x;
-        const ry = tipY - site.y;
-        const out = (rx * site.outward[0] + ry * site.outward[1]) / IN;
-        const along = (-rx * site.outward[1] + ry * site.outward[0]) / IN;
-        // Facing the FLOWER's wall, wedge tip inside its bottom opening
-        const facing = -(c * site.outward[0] + s * site.outward[1]);
-        if (
-          facing >= 0.85 &&
-          Math.abs(along) <= FLOWER_FOOT_ALONG_IN &&
-          out >= -FLOWER_FROM_WALL_IN &&
-          out <= FLOWER_FOOT_DEEP_IN - 2.5
-        ) {
-          this.flowers[i]--;
-          holder.held++;
-          holder.nextFlowerTime = now + FLOWER_PICKUP_PERIOD;
-          result.flower = i;
-          break;
-        }
-      }
-    }
-    return result;
-  }
-
-  /** Pieces resting in an alliance's up CELL right now (each worth 2 at the end of the match). */
-  upCellCount(alliance: Alliance): number {
-    const hive = this.hive(alliance);
-    const up = this.upCellOf(hive);
-    return hive.pieces.filter((p) => p.cell === up).length;
-  }
-
-  /** True while an alliance's HIVE is swinging (between its stops): nothing scores in it then. */
-  isTipping(alliance: Alliance): boolean {
-    const hive = this.hive(alliance);
-    return Math.abs(hive.angle) < HIVE_TILT - 0.5 * DEG || Math.abs(hive.omega) > 0.05;
-  }
-
-  // -------------------------------------------------------------------------------------------
-  // Network snapshots (multiplayer): the host sends its world, everyone else replaces theirs with it
-  // -------------------------------------------------------------------------------------------
-
-  toSnapshot(): WorldSnapshot {
-    const f: number[] = [];
-    for (const p of this.free) {
-      f.push(
-        r4(p.x),
-        r4(p.y),
-        r4(p.z),
-        r4(p.vx),
-        r4(p.vy),
-        r4(p.vz),
-        p.nectar === undefined ? 0 : p.nectar === "red" ? 1 : 2
-      );
-    }
-    return {
-      h: this.hives.map((hive) => [
-        r4(hive.angle),
-        r4(hive.omega),
-        hive.side,
-        hive.tips,
-        hive.pieces.map((p) => [
-          p.kind === "pollen" ? 0 : 1,
-          p.cell === "rear" ? 0 : 1,
-          p.col,
-          p.row,
-          p.layer,
-          p.xIn ?? NaN,
-          r4(p.slide),
-          r4(p.slideV),
-          r4(p.age),
-          ...(p.from === undefined ? [] : p.from.map(r4))
-        ])
-      ]),
-      f,
-      fl: [...this.flowers],
-      held: this.held,
-      seed: this.seed
-    };
-  }
-
-  applySnapshot(snap: WorldSnapshot) {
-    this.hives = snap.h.map(([angle, omega, side, tips, pieces], i) => ({
-      alliance: i === 0 ? "red" : "blue",
-      pivotX: ((i === 0 ? -HIVE_PIVOT_X_IN : HIVE_PIVOT_X_IN) * IN) as number,
-      angle,
-      omega,
-      side,
-      tips,
-      pieces: pieces.map((a) => ({
-        kind: a[0] === 0 ? "pollen" : "nectar",
-        cell: a[1] === 0 ? "rear" : "audience",
-        col: a[2],
-        row: a[3],
-        layer: a[4],
-        // JSON turns NaN into null
-        xIn: typeof a[5] === "number" && isFinite(a[5]) ? a[5] : undefined,
-        slide: a[6],
-        slideV: a[7],
-        age: a[8],
-        from: a.length >= 12 ? ([a[9], a[10], a[11]] as [number, number, number]) : undefined
-      }))
-    })) as Hive[];
-    this.free = [];
-    for (let i = 0; i + 6 < snap.f.length; i += 7) {
-      const kind = snap.f[i + 6];
-      this.free.push({
-        x: snap.f[i],
-        y: snap.f[i + 1],
-        z: snap.f[i + 2],
-        vx: snap.f[i + 3],
-        vy: snap.f[i + 4],
-        vz: snap.f[i + 5],
-        nectar: kind === 1 ? "red" : kind === 2 ? "blue" : undefined
-      });
-    }
-    this.flowers = [...snap.fl];
-    this.held = snap.held;
-    this.seed = snap.seed;
-  }
-
   // -------------------------------------------------------------------------------------------
   // What the 3D views draw (all in the sim frame unless named "log")
   // -------------------------------------------------------------------------------------------
@@ -649,18 +416,6 @@ export class TeleopWorld {
     const out = hive.pieces.filter((p) => p.kind === "nectar").map((p) => simToLogTranslation(pieceField(hive, p)));
     for (const piece of this.free)
       if (piece.nectar === alliance) out.push(simToLogTranslation([piece.x, piece.y, piece.z]));
-    return out;
-  }
-
-  /** The POLLEN in the robot, queued along the transfer as the CAD draws them (next to launch first), log frame. */
-  heldLog(robot: { x: number; y: number; heading: number }, held = this.held): [number, number, number][] {
-    const c = Math.cos(robot.heading);
-    const s = Math.sin(robot.heading);
-    const out: [number, number, number][] = [];
-    for (let i = 0; i < Math.min(held, HELD_QUEUE_IN.length); i++) {
-      const [fx, fy, fz] = HELD_QUEUE_IN[i];
-      out.push(simToLogTranslation([robot.x + (fx * c - fy * s) * IN, robot.y + (fx * s + fy * c) * IN, fz * IN]));
-    }
     return out;
   }
 

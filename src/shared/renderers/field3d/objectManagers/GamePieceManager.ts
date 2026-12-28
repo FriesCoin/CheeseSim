@@ -6,11 +6,12 @@
 
 import * as THREE from "three";
 import { Pose3d, Rotation3d } from "../../../geometry";
-import { Field3dRendererCommand_GamePieceObj } from "../../Field3dRenderer";
+import type { GraphicsMode } from "../../../Preferences";
+import type { Field3dPieces } from "../../Field3dRenderer";
 import ObjectManager from "../ObjectManager";
 import ResizableInstancedMesh from "../ResizableInstancedMesh";
 
-/** Per-piece motion state used to animate balls whose log has no orientation. */
+/** Per-ball motion, to give each one a rolling or spinning orientation. */
 interface BallMotion {
   position: THREE.Vector3;
   orientation: THREE.Quaternion;
@@ -19,12 +20,12 @@ interface BallMotion {
   /** Radians turned per meter travelled; sign flips for backspin. */
   rate: number;
   hasRolled: boolean;
-  lastTime: number | null;
+  lastTime: number;
   /** Velocity (m/s) over the previous frame pair, to tell free flight from rolling. */
   velocity: THREE.Vector3 | null;
 }
 
-/** Jumps larger than this (m) between frames are scrubs/teleports, not motion. */
+/** Jumps larger than this (m) between frames are teleports, not motion. */
 const MAX_FRAME_STEP = 1.5;
 /** Spin per meter of a ball in flight that has never touched the floor, as a fraction of rolling (backspin). */
 const LAUNCH_SPIN_FRACTION = -1.2;
@@ -52,13 +53,7 @@ function seededOrientation(index: number): THREE.Quaternion {
   );
 }
 
-export default class GamePieceManager extends ObjectManager<Field3dRendererCommand_GamePieceObj> {
-  /**
-   * Offline (cinematic) rendering sets this: rolling/spin is integrated over successive renders, so it depends on which
-   * frames were drawn before, and a preview at t could never match a render frame at t. With it set, balls keep a fixed
-   * seeded orientation (no roll or spin), which makes every frame a pure function of (replay, shot, t).
-   */
-  static stateless = false;
+export default class GamePieceManager extends ObjectManager<Field3dPieces> {
   private gamePieces: { [key: string]: THREE.Mesh };
   private instances: ResizableInstancedMesh | null = null;
   private lastVariant = "";
@@ -69,7 +64,7 @@ export default class GamePieceManager extends ObjectManager<Field3dRendererComma
     root: THREE.Object3D,
     materialSpecular: THREE.Color,
     materialShininess: number,
-    mode: "low-power" | "standard" | "cinematic",
+    mode: GraphicsMode,
     requestRender: () => void,
     gamePieces: { [key: string]: THREE.Mesh }
   ) {
@@ -83,7 +78,7 @@ export default class GamePieceManager extends ObjectManager<Field3dRendererComma
     this.instances?.dispose(false, false);
   }
 
-  setObjectData(object: Field3dRendererCommand_GamePieceObj): void {
+  setObjectData(object: Field3dPieces): void {
     // Create new instances
     if (object.variant !== this.lastVariant || this.instances === null) {
       this.lastVariant = object.variant;
@@ -96,7 +91,7 @@ export default class GamePieceManager extends ObjectManager<Field3dRendererComma
 
     // Update poses (balls get a rolling / spinning orientation derived from their motion)
     const radius = this.ballRadius(object.variant);
-    this.instances?.setPoses(object.poses.map((x, index) => this.animate(x.pose, index, radius, object.time ?? null)));
+    this.instances?.setPoses(object.poses.map((x, index) => this.animate(x, index, radius, object.time)));
   }
 
   /** Radius of a (roughly) spherical piece, or null for pieces that shouldn't be rolled. */
@@ -117,10 +112,10 @@ export default class GamePieceManager extends ObjectManager<Field3dRendererComma
   /**
    * Gives a ball an orientation from how it moved since the last frame: it rolls on the floor
    * (no slipping), and in flight it keeps turning about the horizontal axis (backspin when it was
-   * launched, or the roll it had when it left the floor). Pure function of displacement, so
-   * scrubbing backwards un-rolls the ball. Poses that already carry a rotation are left alone.
+   * launched, or the roll it had when it left the floor). Poses
+   * that already carry a rotation are left alone.
    */
-  private animate(pose: Pose3d, index: number, radius: number | null, time: number | null): Pose3d {
+  private animate(pose: Pose3d, index: number, radius: number | null, time: number): Pose3d {
     const hasRotation = Math.abs(pose.rotation[0]) < 0.9999;
     if (radius === null || hasRotation) return pose;
 
@@ -141,11 +136,9 @@ export default class GamePieceManager extends ObjectManager<Field3dRendererComma
 
     const step = position.clone().sub(state.position);
     const distance = step.length();
-    const dt = time !== null && state.lastTime !== null ? time - state.lastTime : null;
-    if (GamePieceManager.stateless) {
-      state.orientation = seededOrientation(index);
-    } else if (distance > MAX_FRAME_STEP || (dt !== null && Math.abs(dt) > 0.5)) {
-      // Timeline jump or a piece reappearing elsewhere: restart from a fresh orientation
+    const dt = time - state.lastTime;
+    if (distance > MAX_FRAME_STEP || Math.abs(dt) > 0.5) {
+      // A piece reappearing elsewhere: restart from a fresh orientation
       state.orientation = seededOrientation(index);
       state.hasRolled = false;
       state.rate = 0;
@@ -161,14 +154,14 @@ export default class GamePieceManager extends ObjectManager<Field3dRendererComma
       // Free flight (a shot or a fall) vs. rolling on something (floor, or the tipping CELL's bar).
       // Free flight accelerates at gravity alone; anything else that is moving is being carried.
       let velocity: THREE.Vector3 | null = null;
-      if (dt !== null && Math.abs(dt) > 1e-4) velocity = step.clone().divideScalar(dt);
+      if (Math.abs(dt) > 1e-4) velocity = step.clone().divideScalar(dt);
       let freeFlight: boolean;
       if (velocity === null) {
         freeFlight = false;
       } else if (state.velocity === null) {
         freeFlight = velocity.length() > LAUNCH_SPEED; // no history yet: fast = just launched
       } else {
-        const acceleration = velocity.clone().sub(state.velocity).divideScalar(dt!);
+        const acceleration = velocity.clone().sub(state.velocity).divideScalar(dt);
         freeFlight = acceleration.distanceTo(GRAVITY) < FREE_FLIGHT_TOLERANCE && velocity.length() > 0.5;
       }
       state.velocity = velocity;

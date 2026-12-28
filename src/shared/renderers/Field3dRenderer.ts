@@ -1,261 +1,97 @@
 // Copyright (c) 2021-2026 Littleton Robotics
+// Changes Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
 //
 // Use of this source code is governed by a BSD
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-import type { LiveScore } from "../../hub/liveScore";
-import { CoordinateSystem } from "../CheeseScopeAssets";
-import { AnnotatedPose3d, ModuleVelocity } from "../geometry";
-import { MechanismState } from "../log/LogMechanismState";
+import type { GraphicsMode } from "../Preferences";
+import type { Pose3d } from "../geometry";
 import Field3dRendererImpl from "./Field3dRendererImpl";
-import MatchHud from "./MatchHud";
-import TabRenderer from "./TabRenderer";
-import type { AllianceTag } from "./field3d/AllianceTags";
+import HiveHud from "./HiveHud";
 import FieldLook from "./field3d/look/FieldLook";
 
-export default class Field3dRenderer implements TabRenderer {
-  private CANVAS: HTMLCanvasElement;
-  private CANVAS_CONTAINER: HTMLElement;
-  private ALERT: HTMLElement;
-  private SPINNER: HTMLElement;
-
-  private implementation: Field3dRendererImpl | null = null;
-  private lastMode: "cinematic" | "standard" | "low-power" | null = null;
-  private lastUseAA = true;
-  private stateRestoreCache: unknown | null = null;
-  private matchHud: MatchHud;
-  private look: FieldLook | null = null;
-
-  constructor(root: HTMLElement) {
-    this.CANVAS = root.getElementsByClassName("field-3d-canvas")[0] as HTMLCanvasElement;
-    this.CANVAS_CONTAINER = root.getElementsByClassName("field-3d-canvas-container")[0] as HTMLElement;
-    this.ALERT = root.getElementsByClassName("field-3d-alert")[0] as HTMLElement;
-    this.SPINNER = root.getElementsByClassName("spinner-cubes-container")[0] as HTMLElement;
-    this.matchHud = new MatchHud(this.CANVAS_CONTAINER);
-    this.updateImplementation();
-  }
-
-  saveState(): unknown {
-    return this.implementation === null ? null : this.implementation.saveState();
-  }
-
-  restoreState(state: unknown): void {
-    if (state !== null) {
-      if (this.implementation === null) {
-        this.stateRestoreCache = state;
-      } else {
-        this.implementation.restoreState(state);
-      }
-    }
-  }
-
-  /** Switches the selected camera. */
-  set3DCamera(index: number) {
-    this.implementation?.set3DCamera(index);
-  }
-
-  /** Moves the live orbit camera to a cinematic pose (log frame, +X forward). For comparing against offline renders. */
-  lookThroughCinematicPose(
-    position: [number, number, number],
-    rotation: [number, number, number, number],
-    fov: number
-  ) {
-    return this.implementation?.lookThroughCinematicPose(position, rotation, fov);
-  }
-
-  debugPrimaryRobot() {
-    return this.implementation?.debugPrimaryRobot();
-  }
-
-  /** Updates the orbit FOV. */
-  setFov(fov: number) {
-    this.implementation?.setFov(fov);
-  }
-
-  private updateImplementation() {
-    // Get current mode
-    let mode: "cinematic" | "standard" | "low-power" | null = null;
-    if (window.preferences) {
-      if (window.isBattery && window.preferences.field3dModeBattery !== "") {
-        mode = window.preferences.field3dModeBattery;
-      } else {
-        mode = window.preferences.field3dModeAc;
-      }
-    }
-
-    let useAA = true;
-    if (window.preferences) {
-      useAA = window.preferences.field3dAntialiasing;
-    }
-
-    // Recreate visualizer if necessary
-    if ((mode !== this.lastMode || useAA != this.lastUseAA) && mode !== null) {
-      this.lastMode = mode;
-      this.lastUseAA = useAA;
-      let state: any = null;
-      if (this.implementation !== null) {
-        state = this.implementation.saveState();
-        this.implementation.stop();
-      }
-      {
-        let newCanvas = document.createElement("canvas");
-        this.CANVAS.classList.forEach((className) => {
-          newCanvas.classList.add(className);
-        });
-        newCanvas.id = this.CANVAS.id;
-        this.CANVAS.replaceWith(newCanvas);
-        this.CANVAS = newCanvas;
-      }
-      const implementation = new Field3dRendererImpl(
-        mode,
-        useAA,
-        this.CANVAS,
-        this.CANVAS_CONTAINER,
-        this.ALERT,
-        this.SPINNER
-      );
-      this.implementation = implementation;
-      // Added from out here so offline cinematic renders, which use the implementation directly, keep their look
-      this.look = new FieldLook(mode, {
-        scene: implementation["scene"],
-        renderer: implementation["renderer"],
-        camera: implementation["camera"],
-        zUp: implementation["wpilibCoordinateGroup"],
-        fieldId: () => implementation["lastFieldId"]
-      });
-      if (this.stateRestoreCache !== null) {
-        this.implementation.restoreState(this.stateRestoreCache);
-        this.stateRestoreCache = null;
-      } else if (state !== null) {
-        this.implementation.restoreState(state);
-      }
-    }
-  }
-
-  getAspectRatio(): number | null {
-    return this.implementation === null ? null : this.implementation.getAspectRatio();
-  }
-
-  render(command: Field3dRendererCommand): void {
-    this.updateImplementation();
-    this.look?.update();
-    this.implementation?.render(command);
-    this.matchHud.update(command);
-  }
-}
-
-// Most poses are still in their original coordinate system
-// Heatmap poses are already converted to a center-red coordinate system
-export type Field3dRendererCommand = {
+/** What the 3D field draws. Poses are in the field model's own frame (GamePresets.simToLogTranslation). */
+export type Field3dCommand = {
+  /** Field id (CheeseScopeAssets). */
   field: string;
-  isRedAlliance: boolean;
-  coordinateSystem: CoordinateSystem;
-  objects: Field3dRendererCommand_AnyObj[];
-  cameraOverride: AnnotatedPose3d | null;
-  autoDriverStation: number;
-  allRobotModels: string[];
-  /** Live BioBuzz match score at the playhead (null when the log is not a robot-code sim run). */
-  liveScore?: LiveScore | null;
-  /** Camera POV tab: a camera mounted on the primary robot (robot frame, +X forward, +Y left, +Z up). */
-  povCamera?: Field3dRendererCommand_PovCamera | null;
-  /** RED / BLUE tags floating over robots (Drive Competition matches). Log-frame positions. */
-  tags?: AllianceTag[];
+  objects: Field3dObject[];
 };
 
-export type Field3dRendererCommand_PovCamera = {
-  /** Meters in the robot frame. */
-  position: [number, number, number];
-  /** Degrees, applied in order roll (X), pitch (Y, positive looks down), yaw (Z, positive turns left). */
-  roll: number;
-  pitch: number;
-  yaw: number;
-  /** Horizontal field of view in degrees. */
-  fov: number;
-  /** Image width / height. */
-  aspectRatio: number;
-};
-
-export type Field3dRendererCommand_AnyObj =
-  | Field3dRendererCommand_RobotObj
-  | Field3dRendererCommand_GhostObj
-  | Field3dRendererCommand_GamePieceObj
-  | Field3dRendererCommand_TrajectoryObj
-  | Field3dRendererCommand_HeatmapObj
-  | Field3dRendererCommand_AprilTagObj
-  | Field3dRendererCommand_AprilTagBuiltInObj
-  | Field3dRendererCommand_AxesObj
-  | Field3dRendererCommand_ConeObj;
-
-export type Field3dRendererCommand_GenericRobotObj = {
-  model: string;
-  poses: AnnotatedPose3d[];
-  components: AnnotatedPose3d[];
-  mechanisms: {
-    xz: MechanismState | null;
-    yz: MechanismState | null;
-  };
-  visionTargets: AnnotatedPose3d[];
-  swerveModuleVelocities: {
-    values: ModuleVelocity[];
-    color: string;
-  }[];
-};
-
-export type Field3dRendererCommand_RobotObj = Field3dRendererCommand_GenericRobotObj & {
-  type: "robot";
-};
-
-export type Field3dRendererCommand_GhostObj = Field3dRendererCommand_GenericRobotObj & {
-  type: "ghost";
-  color: string;
-};
-
-export type Field3dRendererCommand_GamePieceObj = {
+export type Field3dRobot = { type: "robot"; model: string; pose: Pose3d; components: Pose3d[] };
+export type Field3dPieces = {
   type: "gamePiece";
   variant: string;
-  poses: AnnotatedPose3d[];
-  /** Log time (s) these poses are from; lets balls tell free flight from rolling. */
-  time?: number | null;
-  /** True when slot i of the list is always the same piece (a "...ById" log key). Used by cinematic replay. */
-  stableIds?: boolean;
+  poses: Pose3d[];
+  /** When these poses are from (s): lets balls tell free flight from rolling. */
+  time: number;
 };
+export type Field3dTrail = { type: "trajectory"; color: string; poses: Pose3d[] };
+export type Field3dObject = Field3dRobot | Field3dPieces | Field3dTrail;
 
-export type Field3dRendererCommand_TrajectoryObj = {
-  type: "trajectory";
-  color: string;
-  size: string;
-  poses: AnnotatedPose3d[];
-};
+/** The 3D field in a page: makes the engine for the graphics quality chosen, and again when that changes. */
+export default class Field3dRenderer {
+  private canvas: HTMLCanvasElement;
+  private container: HTMLElement;
+  private alert: HTMLElement;
+  private spinner: HTMLElement;
+  private engine: Field3dRendererImpl | null = null;
+  private look: FieldLook | null = null;
+  private mode: GraphicsMode | null = null;
+  private hud: HiveHud;
 
-export type Field3dRendererCommand_HeatmapObj = {
-  type: "heatmap";
-  poses: AnnotatedPose3d[];
-};
+  constructor(root: HTMLElement) {
+    this.canvas = root.getElementsByClassName("field-3d-canvas")[0] as HTMLCanvasElement;
+    this.container = root.getElementsByClassName("field-3d-canvas-container")[0] as HTMLElement;
+    this.alert = root.getElementsByClassName("field-3d-alert")[0] as HTMLElement;
+    this.spinner = root.getElementsByClassName("field-3d-loading")[0] as HTMLElement;
+    this.hud = new HiveHud(this.container);
+  }
 
-export type Field3dRendererCommand_AprilTagVariant = {
-  family: "36h11" | "16h5";
-  inches: number;
-};
+  /** Where the camera is. */
+  saveState(): unknown {
+    return this.engine?.saveState() ?? null;
+  }
 
-export type Field3dRendererCommand_AprilTagObj = {
-  type: "aprilTag";
-  poses: AnnotatedPose3d[];
-  variant: Field3dRendererCommand_AprilTagVariant;
-};
+  restoreState(state: unknown) {
+    this.engine?.restoreState(state);
+  }
 
-export type Field3dRendererCommand_AprilTagBuiltInObj = Omit<Field3dRendererCommand_AprilTagObj, "type"> & {
-  type: "aprilTagBuiltIn";
-};
+  setCamera(index: number) {
+    this.engine?.setCamera(index);
+  }
 
-export type Field3dRendererCommand_AxesObj = {
-  type: "axes";
-  poses: AnnotatedPose3d[];
-};
+  setFov(fov: number) {
+    this.engine?.setFov(fov);
+  }
 
-export type Field3dRendererCommand_ConeObj = {
-  type: "cone";
-  color: string;
-  position: "center" | "back" | "front";
-  poses: AnnotatedPose3d[];
-};
+  /** Changing the quality needs a new WebGL canvas. */
+  private useMode(mode: GraphicsMode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    const camera = this.saveState();
+    this.engine?.stop();
+    const canvas = document.createElement("canvas");
+    canvas.className = this.canvas.className;
+    this.canvas.replaceWith(canvas);
+    this.canvas = canvas;
+    const engine = new Field3dRendererImpl(mode, canvas, this.container, this.alert, this.spinner);
+    this.engine = engine;
+    this.look = new FieldLook(mode, {
+      scene: engine.scene,
+      renderer: engine.renderer,
+      camera: engine.camera,
+      zUp: engine.wpilibCoordinateGroup,
+      fieldId: () => engine.lastFieldId
+    });
+    if (camera !== null) engine.restoreState(camera);
+  }
+
+  render(command: Field3dCommand) {
+    if (window.preferences === null) return;
+    this.useMode(window.preferences.graphics);
+    this.look?.update();
+    this.engine?.render(command);
+    this.hud.update(command);
+  }
+}

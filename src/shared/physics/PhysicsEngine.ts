@@ -9,7 +9,7 @@
  *
  * Model summary (all SI units, field frame: +X/+Y on the floor, +Z up, origin at field center):
  *  - Gravity
- *  - Quadratic air drag on the velocity relative to the air (wind/gusts supported)
+ *  - Quadratic air drag on the velocity relative to the air
  *  - Magnus lift from spin, using a saturating lift-coefficient curve in the spin parameter S = r|w|/|v|
  *  - Exponential spin decay from air torque
  *  - Impulse-based contacts with the floor tiles and perimeter walls: coefficient of restitution,
@@ -20,7 +20,8 @@
 
 import { Rotation3d } from "../geometry";
 import { FieldSolid, solidContact } from "./FieldSolids";
-import { Random, Vector3, add, addScaled, cross, distanceToBox, dot, length, normalize, scale, sub } from "./vector";
+import { GAME_PIECES, IN } from "./RobotConstants";
+import { Vector3, add, addScaled, cross, dot, length, normalize, scale, sub } from "./vector";
 
 export type { Vector3 } from "./vector";
 
@@ -76,10 +77,6 @@ export interface EnvironmentProperties {
   airDensity: number;
   /** Steady air velocity, m/s (HVAC drafts etc). */
   wind: Vector3;
-  /** Random gust std dev (m/s per axis), re-sampled every gustInterval seconds. */
-  gustStdDev: number;
-  /** s */
-  gustInterval: number;
 }
 
 export interface FieldGeometry {
@@ -93,20 +90,6 @@ export interface FieldGeometry {
   solids?: FieldSolid[];
 }
 
-/**
- * Scoring target. By default an axis-aligned volume: a shot "hits" when the piece's center enters it.
- * With `mouth`, it is a tilted opening instead (a BIOBUZZ HIVE CELL): a hit is the piece's center
- * crossing the mouth face inward inside its outline, and min/max only bound it.
- */
-export interface TargetZone {
-  name: string;
-  min: Vector3;
-  max: Vector3;
-  /** Only count entries while the piece is moving downward (e.g. dropping into a basket). */
-  requireDescending: boolean;
-  mouth?: TargetMouth;
-}
-
 /** A flat rectangular opening: center, outward unit normal, and its two in-face axes + half sizes. */
 export interface TargetMouth {
   center: Vector3;
@@ -115,14 +98,6 @@ export interface TargetMouth {
   v: Vector3;
   halfU: number;
   halfV: number;
-}
-
-/** Distance from p to a mouth rectangle (0 on it). */
-export function distanceToMouth(p: Vector3, mouth: TargetMouth): number {
-  const d = sub(p, mouth.center);
-  const pu = Math.max(0, Math.abs(dot(d, mouth.u)) - mouth.halfU);
-  const pv = Math.max(0, Math.abs(dot(d, mouth.v)) - mouth.halfV);
-  return Math.hypot(pu, pv, dot(d, mouth.normal));
 }
 
 /**
@@ -143,52 +118,29 @@ export function mouthCrossing(
   return { u: dot(d, mouth.u), v: dot(d, mouth.v), point };
 }
 
-export interface SimulationOptions {
-  /** Max simulated time, s. */
-  duration: number;
-  /** Internal integration step, s. */
-  timeStep: number;
-  /** Interval between recorded samples, s. */
-  sampleInterval: number;
-  /** Stop as soon as the target zone is entered. */
-  stopOnTargetHit: boolean;
-  /** Stop once the piece is at rest on the floor. */
-  stopWhenAtRest: boolean;
-  /** Stop at the first floor contact (fast mode for Monte Carlo when bounces can't score). */
-  stopAfterLanding: boolean;
-  /** If set, record where the piece first crosses this height while descending (impact plane). */
-  crossingHeight: number | null;
-}
-
 // ---------------------------------------------------------------------------------------------
 // Defaults
 // ---------------------------------------------------------------------------------------------
 
-const INCH = 0.0254;
-
 /** Standard FTC field: 12 ft x 12 ft inside the perimeter, origin at center. */
 export const FTC_FIELD: FieldGeometry = {
-  halfX: 72 * INCH,
-  halfY: 72 * INCH,
+  halfX: 72 * IN,
+  halfY: 72 * IN,
   // Verify against the current game manual / your field; perimeter height is configurable.
-  wallHeight: 12 * INCH
+  wallHeight: 12 * IN
 };
 
-/**
- * Starting values for a ~5 in hollow plastic ball. These are PLACEHOLDERS: weigh and measure the real
- * game piece, and tune Cd / magnusScale / restitution against filmed shots before trusting results.
- */
-export const DEFAULT_GAME_PIECE: GamePieceProperties = {
-  name: "5 in ball (placeholder - measure yours)",
-  mass: 0.075,
-  radius: 2.5 * INCH,
-  dragCoefficient: 0.5,
-  magnusScale: 1.0,
+/** A POLLEN in flight. Its measured numbers are in RobotConstants.ts (GAME_PIECES); the rest is a thin plastic shell's. */
+export const POLLEN_BALL: GamePieceProperties = {
+  mass: GAME_PIECES.pollen.massGrams / 1000,
+  radius: (GAME_PIECES.pollen.diameterIn / 2) * IN,
+  dragCoefficient: GAME_PIECES.pollen.dragCoefficient,
+  magnusScale: GAME_PIECES.pollen.magnusScale,
   maxLiftCoefficient: 0.4,
   inertiaFactor: 2 / 3,
   spinDecayTimeConstant: 1.5,
-  floorRestitution: 0.6,
-  wallRestitution: 0.5,
+  floorRestitution: GAME_PIECES.pollen.restitution,
+  wallRestitution: Math.max(0, GAME_PIECES.pollen.restitution - 0.1),
   frictionCoefficient: 0.4,
   rollingResistance: 0.03
 };
@@ -196,23 +148,11 @@ export const DEFAULT_GAME_PIECE: GamePieceProperties = {
 export const DEFAULT_ENVIRONMENT: EnvironmentProperties = {
   gravity: 9.80665,
   airDensity: 1.2,
-  wind: [0, 0, 0],
-  gustStdDev: 0,
-  gustInterval: 0.1
-};
-
-export const DEFAULT_SIMULATION_OPTIONS: SimulationOptions = {
-  duration: 4,
-  timeStep: 0.001,
-  sampleInterval: 0.01,
-  stopOnTargetHit: false,
-  stopWhenAtRest: true,
-  stopAfterLanding: false,
-  crossingHeight: null
+  wind: [0, 0, 0]
 };
 
 // ---------------------------------------------------------------------------------------------
-// State + results
+// State
 // ---------------------------------------------------------------------------------------------
 
 export interface BallState {
@@ -225,17 +165,6 @@ export interface BallState {
   time: number;
 }
 
-export interface BallSample {
-  time: number;
-  position: Vector3;
-  velocity: Vector3;
-  angularVelocity: Vector3;
-  orientation: Rotation3d;
-  /** Magnitudes of the aerodynamic forces at this sample, N. */
-  dragForce: number;
-  magnusForce: number;
-}
-
 export type ContactSurface = "floor" | "wall+x" | "wall-x" | "wall+y" | "wall-y" | "element";
 
 export interface ContactEvent {
@@ -246,27 +175,6 @@ export interface ContactEvent {
   impactSpeed: number;
   /** True if friction could not stop slip (piece skidded). */
   slipping: boolean;
-}
-
-export interface TrajectoryResult {
-  samples: BallSample[];
-  contacts: ContactEvent[];
-  target: {
-    hit: boolean;
-    time: number | null;
-    entryPosition: Vector3 | null;
-    entryVelocity: Vector3 | null;
-    /** Closest distance from the piece center to the zone (0 = entered). */
-    closestDistance: number;
-    closestTime: number;
-  } | null;
-  /** First floor contact, or null if it never landed. */
-  landing: { time: number; position: Vector3 } | null;
-  apex: { time: number; position: Vector3 };
-  /** First descending crossing of options.crossingHeight (interpolated), or null. */
-  crossing: Vector3 | null;
-  leftField: boolean;
-  finalState: BallState;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -290,20 +198,9 @@ export function liftCoefficient(spinParameter: number, magnusScale: number, maxC
   return Math.min(maxCl, magnusScale * cl);
 }
 
-/** Per-bounce randomness (tile seams, dust, scuffs, seam orientation). Off unless set. */
-export interface ContactNoise {
-  rng: Random;
-  restitutionStdDev: number;
-  frictionStdDev: number;
-  bounceAngleStdDevDeg: number;
-}
-
 export class PhysicsEngine {
-  /** When set, every real impact draws its own restitution, friction and sideways deflection. */
-  public contactNoise: ContactNoise | null = null;
-
   constructor(
-    public piece: GamePieceProperties = DEFAULT_GAME_PIECE,
+    public piece: GamePieceProperties = POLLEN_BALL,
     public environment: EnvironmentProperties = DEFAULT_ENVIRONMENT,
     public field: FieldGeometry = FTC_FIELD
   ) {}
@@ -437,11 +334,7 @@ export class PhysicsEngine {
       const impactSpeed = -vn;
       const isImpact = impactSpeed > restThreshold;
       const speedFactor = Math.min(1.15, Math.max(0.5, 1 - softening * (impactSpeed - DROP_TEST_SPEED)));
-      // Each impact is a little different (where on the ball and tile it lands)
-      const noise = isImpact ? this.contactNoise : null;
-      const eNoise = noise === null ? 0 : noise.rng.gaussian(0, noise.restitutionStdDev);
-      const muHit = noise === null ? mu : Math.max(0.02, mu * (1 + noise.rng.gaussian(0, noise.frictionStdDev)));
-      const e = isImpact ? Math.min(0.98, Math.max(0, plane.restitution * speedFactor + eNoise)) : 0;
+      const e = isImpact ? Math.min(0.98, Math.max(0, plane.restitution * speedFactor)) : 0;
       let normalImpulse = vn < 0 ? -(1 + e) * m * vn : 0;
       // Resting on the floor: gravity's support impulse still provides friction
       if (plane.surface === "floor") normalImpulse = Math.max(normalImpulse, m * g * dt);
@@ -456,24 +349,16 @@ export class PhysicsEngine {
       // returns a share of the tangential velocity (spin rebound); at rest it must not, or it jitters.
       const stickGain = isImpact ? 1 + betaT : 1;
       let tangentImpulse = scale(vSlip, (-stickGain * m) / (1 + 1 / k));
-      const stickLimit = muHit * staticRatio * normalImpulse;
+      const stickLimit = mu * staticRatio * normalImpulse;
       const slipping = length(tangentImpulse) > stickLimit;
       if (slipping && slipSpeed > 1e-9) {
         // Skidding: kinetic friction (a little below the static limit)
-        tangentImpulse = scale(vSlip, (-muHit * normalImpulse) / slipSpeed);
+        tangentImpulse = scale(vSlip, (-mu * normalImpulse) / slipSpeed);
       }
 
       state.velocity = add(state.velocity, scale(n, vn < 0 ? -(1 + e) * vn : 0));
       state.velocity = addScaled(state.velocity, tangentImpulse, 1 / m);
       state.angularVelocity = addScaled(state.angularVelocity, cross(rc, tangentImpulse), 1 / I);
-
-      // Sideways kick: a seam or scuff turns the ball a few degrees off its path
-      if (noise !== null && noise.bounceAngleStdDevDeg > 0) {
-        const angle = noise.rng.gaussian(0, noise.bounceAngleStdDevDeg) * (Math.PI / 180);
-        const vt = addScaled(state.velocity, n, -dot(state.velocity, n));
-        const turned = add(scale(vt, Math.cos(angle) - 1), scale(cross(n, vt), Math.sin(angle)));
-        state.velocity = add(state.velocity, turned);
-      }
 
       // Pivot (spin-about-the-normal) friction: a ball spinning flat on the floor / against a wall slows.
       const spinAlongNormal = dot(state.angularVelocity, n);
@@ -514,172 +399,6 @@ export class PhysicsEngine {
     return state;
   }
 
-  /** Simulates a launched game piece until it rests, leaves the field, hits the target, or times out. */
-  simulate(
-    initial: BallState,
-    options: Partial<SimulationOptions> = {},
-    target: TargetZone | null = null,
-    gustSampler: (() => Vector3) | null = null
-  ): TrajectoryResult {
-    const opts = { ...DEFAULT_SIMULATION_OPTIONS, ...options };
-    const dt = opts.timeStep;
-    const r = this.piece.radius;
-
-    let state: BallState = {
-      position: [...initial.position] as Vector3,
-      velocity: [...initial.velocity] as Vector3,
-      angularVelocity: [...initial.angularVelocity] as Vector3,
-      orientation: [...initial.orientation] as Rotation3d,
-      time: initial.time
-    };
-
-    const samples: BallSample[] = [];
-    const contacts: ContactEvent[] = [];
-    let landing: TrajectoryResult["landing"] = null;
-    let apex = { time: state.time, position: [...state.position] as Vector3 };
-    let leftField = false;
-    let crossing: Vector3 | null = null;
-
-    let targetHit = false;
-    let targetTime: number | null = null;
-    let entryPosition: Vector3 | null = null;
-    let entryVelocity: Vector3 | null = null;
-    let closestDistance = Infinity;
-    let closestTime = state.time;
-
-    let gust: Vector3 = [0, 0, 0];
-    let nextGustTime = state.time;
-    let nextSampleTime = state.time;
-
-    const record = () => {
-      const air = add(this.environment.wind, gust);
-      const f = this.aeroForces(state.velocity, state.angularVelocity, air);
-      samples.push({
-        time: state.time,
-        position: [...state.position] as Vector3,
-        velocity: [...state.velocity] as Vector3,
-        angularVelocity: [...state.angularVelocity] as Vector3,
-        orientation: [...state.orientation] as Rotation3d,
-        dragForce: length(f.drag),
-        magnusForce: length(f.magnus)
-      });
-    };
-
-    const endTime = state.time + opts.duration;
-    while (state.time < endTime - 1e-12) {
-      // Gusts are held constant between re-samples so RK4 sees a smooth field within a step
-      if (gustSampler !== null && state.time >= nextGustTime) {
-        gust = gustSampler();
-        nextGustTime += this.environment.gustInterval;
-      }
-      if (state.time >= nextSampleTime - 1e-12) {
-        record();
-        nextSampleTime += opts.sampleInterval;
-      }
-
-      const air = add(this.environment.wind, gust);
-      const contactCountBefore = contacts.length;
-      const previousPosition = state.position;
-      state = this.integrateFlight(state, dt, air);
-      state = this.resolveContacts(state, dt, contacts);
-
-      const h = opts.crossingHeight;
-      if (
-        h !== null &&
-        crossing === null &&
-        previousPosition[2] >= h &&
-        state.position[2] < h &&
-        state.velocity[2] < 0
-      ) {
-        const frac = (previousPosition[2] - h) / (previousPosition[2] - state.position[2]);
-        crossing = [
-          previousPosition[0] + (state.position[0] - previousPosition[0]) * frac,
-          previousPosition[1] + (state.position[1] - previousPosition[1]) * frac,
-          h
-        ];
-      }
-
-      if (landing === null) {
-        for (let i = contactCountBefore; i < contacts.length; i++) {
-          if (contacts[i].surface === "floor") {
-            landing = { time: contacts[i].time, position: contacts[i].position };
-            break;
-          }
-        }
-      }
-
-      if (state.position[2] > apex.position[2]) {
-        apex = { time: state.time, position: [...state.position] as Vector3 };
-      }
-
-      if (target !== null) {
-        let entered: boolean;
-        let d: number;
-        if (target.mouth !== undefined) {
-          // Tilted opening: in only through the mouth face, inward, inside its outline
-          const c = mouthCrossing(previousPosition, state.position, target.mouth);
-          entered = c !== null && Math.abs(c.u) <= target.mouth.halfU && Math.abs(c.v) <= target.mouth.halfV;
-          d = entered ? 0 : distanceToMouth(state.position, target.mouth);
-        } else {
-          d = distanceToBox(state.position, target.min, target.max);
-          entered = d === 0 && (!target.requireDescending || state.velocity[2] < 0);
-        }
-        if (d < closestDistance) {
-          closestDistance = d;
-          closestTime = state.time;
-        }
-        if (!targetHit && entered) {
-          targetHit = true;
-          targetTime = state.time;
-          entryPosition = [...state.position] as Vector3;
-          entryVelocity = [...state.velocity] as Vector3;
-          if (opts.stopOnTargetHit) break;
-        }
-      }
-
-      // Left the field over the wall
-      if (
-        Math.abs(state.position[0]) > this.field.halfX + 2 * r ||
-        Math.abs(state.position[1]) > this.field.halfY + 2 * r
-      ) {
-        leftField = true;
-        if (state.position[2] <= r) break;
-      }
-
-      if (opts.stopAfterLanding && landing !== null) break;
-      if (opts.stopWhenAtRest && this.isAtRest(state)) break;
-    }
-    record();
-
-    return {
-      samples,
-      contacts,
-      target:
-        target === null
-          ? null
-          : {
-              hit: targetHit,
-              time: targetTime,
-              entryPosition,
-              entryVelocity,
-              closestDistance: targetHit ? 0 : closestDistance,
-              closestTime: targetHit ? targetTime! : closestTime
-            },
-      landing,
-      apex,
-      crossing,
-      leftField,
-      finalState: state
-    };
-  }
-
-  private isAtRest(state: BallState): boolean {
-    return (
-      state.position[2] <= this.piece.radius + 1e-3 &&
-      length(state.velocity) < 0.02 &&
-      length(state.angularVelocity) * this.piece.radius < 0.02
-    );
-  }
 }
 
 /** Integrates a quaternion with the average angular velocity over the step (exact for constant w). */
