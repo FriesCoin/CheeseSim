@@ -34,6 +34,9 @@ you open CheeseScope. While an OpMode runs, new code waits until it ends.
 INIT, a 3 second countdown and its 30 seconds. Then you have 8 seconds to pick up the controller, and your TeleOp runs for
 two minutes. **■ STOP** ends it early.
 
+**To practice driving,** set **Start at** to **TeleOp** or **The last minute**. The match begins there after a 3 second countdown, on a field that looks
+played on: balls all over the tiles, FLOWERs half empty, the HIVEs partly loaded. It is different every time.
+
 **One OpMode:** press **INIT**, **▶ START** and **■ STOP** yourself, like on the real Driver Station.
 
 **An event:** pick **Event** to play a small competition against eleven teams made of cheese. You get five qualification matches, each with

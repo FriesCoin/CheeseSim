@@ -40,6 +40,8 @@ export type RunNow = {
   setup: RobotSetup;
   /** The match being played, if any. */
   match: { step: MatchStep; left: number | null };
+  /** That match is only practice, from TELEOP on: no ghost, no best score, no report by itself. */
+  practice: boolean;
   /** An OpMode was started and hasn't ended. */
   running: boolean;
   score: LiveScore | null;
@@ -180,7 +182,7 @@ export default class RunExtras {
       this.closeReplay();
       this.closeReport();
     }
-    if (inMatch && this.matchStarted === null) {
+    if (inMatch && !now.practice && this.matchStarted === null) {
       this.matchStarted = now.clock;
       this.writer = new GhostWriter();
       this.loadGhost(now.me);

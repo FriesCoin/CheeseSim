@@ -37,3 +37,6 @@ lights are on main. Now FLOWER scoring (`TeleopWorld.flowers` becomes a stack of
 
 B, 11:42: FLOWERs count now, bots use them. Next: **Play an event** (`robotsim/TeamEvent.ts`, `src/hub/eventPanel.ts`): a third choice beside Full match and
 One OpMode. Five qualification matches with changing partners and opponents, ranking points, alliance selection, semifinal and final.
+
+B, 11:55: the event is on main. Next: **start a match at TELEOP or at the last minute**, on a field that already looks played on (`MatchRunner.play(from)`,
+`TeleopWorld.playedOn`), for driver practice.

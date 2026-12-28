@@ -33,7 +33,7 @@ export type ToSim =
   /** Other robots on the field, and what the match is at for them (`left` = seconds until that ends). */
   | { t: "others"; me: Alliance; plan: BotPlan }
   | { t: "phase"; phase: BotPhase; left: number }
-  | { t: "newMatch" }
+  | { t: "newMatch"; played?: { share: number; seed: number } }
   /** The human player puts a NECTAR in the LOADING ZONE. `spot` 0 to 4: where in it. */
   | { t: "nectar"; alliance: Alliance; spot: number }
   | { t: "place"; start: StartPose }
