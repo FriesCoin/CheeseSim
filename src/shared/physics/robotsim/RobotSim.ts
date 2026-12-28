@@ -44,7 +44,6 @@ import {
 } from "../TeleopWorld";
 import { Random } from "../vector";
 import Bots, { BOT_MASS, BotPhase, BotPlan, OtherRobot, squareCorners, touch } from "./Bots";
-import type { Fault } from "./Faults";
 import { MotorSpec, ROTOR_INERTIA, ServoSpec } from "./MotorCatalog";
 import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, servoSpec } from "./RobotSetup";
 
@@ -237,11 +236,6 @@ export class RobotSim {
   private amps = 0;
   private usedAmpHours = 0;
   private brownout = false;
-  /** Broken things (see Faults.ts): motors and servos without power, the counts loose encoders stopped at, sensors' last words. */
-  private dead = new Set<string>();
-  private stuckCounts = new Map<string, number>();
-  private silent = new Map<string, number[] | null>();
-  private flatBattery = false;
   /** Raw encoder counts, [hub][port], and the last 50 ms of them for the hub's speed reading. */
   private history: number[][][] = [];
   private hubSpeed: number[][];
@@ -427,22 +421,6 @@ export class RobotSim {
     this.usedAmpHours = share * this.setup.battery.ampHours;
   }
 
-  /** What is broken now, in place of what was. */
-  setFaults(faults: Fault[]) {
-    const has = (kind: Fault["kind"], device = "") => faults.some((f) => f.kind === kind && f.device === device);
-    const counts = this.counts();
-    this.stuckCounts = new Map(
-      this.motors
-        .filter((m) => m.hub >= 0 && has("encoder", m.device.name))
-        .map((m) => [m.device.name, this.stuckCounts.get(m.device.name) ?? counts[m.hub][m.port]])
-    );
-    this.dead = new Set(faults.filter((f) => f.kind === "motor" || f.kind === "servo").map((f) => f.device));
-    this.silent = new Map(
-      faults.filter((f) => f.kind === "sensor").map((f) => [f.device, this.silent.get(f.device) ?? null])
-    );
-    this.flatBattery = has("battery");
-  }
-
   /** Puts other robots on the field, or takes them off. `me` is your alliance. */
   setOthers(me: Alliance, plan: BotPlan) {
     this.alliance = me;
@@ -571,15 +549,15 @@ export class RobotSim {
         if (o[0] === 0) m.duty = o[3] / 32767;
         m.open = o[2] === 0 || (o[0] === 0 && o[3] === 0 && o[1] === 0);
       }
-      if (this.brownout || this.dead.has(m.device.name)) m.open = true;
+      if (this.brownout) m.open = true;
       m.amps = m.open ? 0 : (m.duty * volts - m.ke * m.k * m.joint.w) / m.ohms;
       if (!m.open) amps += m.duty * m.amps;
     }
     for (const s of this.servos) amps += (s.amps * this.setup.servoVolts) / 12 / 0.85;
     this.amps += (amps - this.amps) * 0.2;
-    const used = this.usedAmpHours / Math.max(0.1, this.setup.battery.ampHours) + (this.flatBattery ? 0.9 : 0);
+    const used = this.usedAmpHours / Math.max(0.1, this.setup.battery.ampHours);
     const rest = this.setup.battery.volts - 1.3 * used - 20 * Math.max(0, used - 0.85);
-    this.volts = Math.max(0, Math.min(14.5, rest - this.amps * this.setup.battery.ohms * (this.flatBattery ? 2 : 1)));
+    this.volts = Math.max(0, Math.min(14.5, rest - this.amps * this.setup.battery.ohms));
     this.usedAmpHours += (Math.max(0, this.amps) * STEP) / 3600;
     if (this.volts < EMULATOR.brownoutVolts) this.brownout = true;
     else if (this.volts > EMULATOR.recoverVolts) this.brownout = false;
@@ -749,7 +727,7 @@ export class RobotSim {
           continue;
         }
         const on = a.hub >= 0 ? this.outputs[a.hub]?.s[a.port] ?? -1 : -1;
-        a.pulse = this.dead.has(a.device.name) ? -1 : a.jog ?? on;
+        a.pulse = a.jog ?? on;
         a.amps = 0;
         if (a.pulse < 0) {
           friction += Math.abs(a.k) * a.spec.stallNm * 0.1;
@@ -1282,12 +1260,6 @@ export class RobotSim {
       }
       out[port.hub][port.port] = wire.flip ? -value : value;
     }
-    if (this.stuckCounts.size > 0) {
-      for (const m of this.motors) {
-        const stuck = this.stuckCounts.get(m.device.name);
-        if (stuck !== undefined && m.hub >= 0) out[m.hub][m.port] = stuck;
-      }
-    }
     return out;
   }
 
@@ -1321,29 +1293,8 @@ export class RobotSim {
       if (ma > this.output(m.hub, m.port)[6]) frame.oc[m.hub] |= 1 << m.port;
     }
     frame.hc = frame.hc.map((v) => Math.round(v + EMULATOR.hubAmps * 1000));
-    for (const sensor of this.setup.sensors) {
-      if (!this.silent.has(sensor.device)) {
-        this.read(sensor, frame);
-        continue;
-      }
-      // Unplugged: an analog port reads 0 V and a digital one stays high; an I2C chip's last reading is all there is
-      const last = this.silent.get(sensor.device) ?? null;
-      if (last === null) {
-        this.read(sensor, frame);
-        this.silent.set(sensor.device, frame.dev[sensor.device] ?? []);
-      } else if (last.length > 0) frame.dev[sensor.device] = last;
-      this.unplug(sensor, frame);
-    }
+    for (const sensor of this.setup.sensors) this.read(sensor, frame);
     return frame;
-  }
-
-  private unplug(sensor: Sensor, frame: SensorFrame) {
-    const device = this.setup.devices.find((d) => d.name === sensor.device);
-    const hub = this.setup.hubs.findIndex((h) => h.address === device?.hub);
-    if (device === undefined || hub < 0) return;
-    const cls = deviceClass(device.tag);
-    if (cls === "analog") frame.a[hub][device.port] = 0;
-    else if (cls === "digital") frame.d[hub] |= 1 << device.port;
   }
 
   private read(sensor: Sensor, frame: SensorFrame) {

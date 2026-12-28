@@ -18,7 +18,6 @@ import {
 import { BIOBUZZ, cellMouth } from "../../src/shared/physics/GamePresets";
 import { FRAME, IN } from "../../src/shared/physics/RobotConstants";
 import { TeleopWorld } from "../../src/shared/physics/TeleopWorld";
-import { Fault, possibleFaults, surpriseFault } from "../../src/shared/physics/robotsim/Faults";
 import HumanPlayer from "../../src/shared/physics/robotsim/HumanPlayer";
 import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
 import Referee from "../../src/shared/physics/robotsim/Referee";
@@ -468,73 +467,6 @@ console.log("\nNECTAR");
   );
   const spots = sim.world.hive("blue").pieces.map((p) => p.layer + " " + p.row + " " + p.col);
   check("no two of them share a spot", new Set(spots).size === spots.length, spots.join(" | "));
-}
-
-// ---------------------------------------------------------------- Breaking things
-console.log("\nBroken parts");
-{
-  const setup = teamRobot();
-  const wheels = setup.mechanisms.filter((m) => m.kind === "wheel").flatMap((m) => m.drives);
-  /** Half a second forward from the middle of an open stretch. */
-  const drive = (faults: Fault[], later: Fault[] = faults) => {
-    const sim = new RobotSim(setup, { x: 1.2, y: -1.4, headingDeg: 90 }, 4);
-    sim.advance(0.1);
-    sim.setFaults(faults);
-    for (const w of wheels) sim.jog(w.device, w.flip ? -0.7 : 0.7);
-    sim.advance(0.5);
-    sim.setFaults(later);
-    sim.advance(0.5);
-    return sim;
-  };
-  const good = drive([]);
-  const limping = drive([{ kind: "motor", device: "FL" }]);
-  const turned = (sim: RobotSim) => Math.abs((sim.heading * 180) / Math.PI - 90);
-  check(
-    "a dead drive motor draws nothing and pulls the robot off course",
-    turned(good) < 1 && turned(limping) > 5 && limping.view().motors.FL[1] === 0,
-    `${turned(good).toFixed(1)} deg off with four motors, ${turned(limping).toFixed(1)} with three`
-  );
-  const wire = drive([{ kind: "encoder", device: "FR" }]);
-  const port = setup.devices.find((d) => d.name === "FR")!.port;
-  const [stuck, moving] = [wire.sensors().e[0][port], good.sensors().e[0][port]];
-  check(
-    "a loose encoder's count stands still while the wheel turns",
-    stuck === 0 && Math.abs(moving) > 100,
-    `${moving}`
-  );
-  const pods = drive([{ kind: "sensor", device: "octoquad" }]);
-  const before = JSON.stringify(pods.sensors().dev.octoquad);
-  pods.advance(0.3);
-  check(
-    "a silent sensor keeps repeating its last reading",
-    before !== undefined && JSON.stringify(pods.sensors().dev.octoquad) === before
-  );
-  const analog = setup.devices.find((d) => d.name === "turretAbsoluteEncoder")!;
-  const plugged = good.sensors().a[0][analog.port];
-  good.setFaults([{ kind: "sensor", device: analog.name }]);
-  good.sensors();
-  check("an unplugged analog sensor reads 0 V", plugged > 0 && good.sensors().a[0][analog.port] === 0, `${plugged} mV`);
-  const flat = drive([{ kind: "battery", device: "" }]);
-  check(
-    "an empty battery is weak, and a charged one is back to normal",
-    flat.view().volts < 11 && drive([{ kind: "battery", device: "" }], []).view().volts > 11.5,
-    flat.view().volts.toFixed(1) + " V"
-  );
-  const servo = new RobotSim(setup, BIOBUZZ.starts.blue, 1);
-  const gate = setup.mechanisms.find((m) => m.kind === "gate")!;
-  servo.setFaults([{ kind: "servo", device: gate.drives[0].device }]);
-  const rest = servo.mechanismPosition(gate.id);
-  servo.jog(gate.drives[0].device, 1536);
-  servo.advance(1);
-  check("a burnt out servo doesn't move", Math.abs(servo.mechanismPosition(gate.id) - rest) < 1);
-  const kinds = new Set(
-    Array.from({ length: 200 }, (_, i) => surpriseFault(setup, () => ((i * 7919) % 200) / 200).kind)
-  );
-  check(
-    "a surprise can be anything on the list",
-    kinds.size === 5 && possibleFaults(setup).length > 20,
-    [...kinds].join(", ")
-  );
 }
 
 // ---------------------------------------------------------------- An autonomous, many times

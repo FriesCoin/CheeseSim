@@ -24,10 +24,14 @@ C, 11:06, building now: **what cameras see**. AprilTags on the HIVEs for the Lim
 and, if it fits, the SDK's AprilTag processor. After that: shot effects, slow motion while driving.
 
 **Session B** (this file's author). On main and tested (`npm run test:match`): match runner, referee, human player and NECTAR,
-"Break something", build on save, "Test an autonomous". `test/standin/` is a robot without Java: with
+build on save, "Test an autonomous". `test/standin/` is a robot without Java: with
 `HOME=<folder holding a copy of test/standin/project> JAVA_HOME=$PWD/test/standin/jdk` the whole app runs, Build and all.
 
 B, 11:08: now **other robots on the field** (`robotsim/Bots.ts`, `botPaths.ts`): a partner and two opponents that fetch POLLEN, shoot,
 defend and park. It adds `others` to `RobotSimView`, `RunRecorder` and `simField.ts`, and their LEAVE / PARK to `RunScore`.
 B, 11:22: bots are on main. Now **Find shots** (`robotsim/ShotFinder.ts`): a shot table (distance, flywheel, hood) worked out from the Hardware page.
 Then FLOWER scoring, then controller rumble and lights from the code (`SimOpModeHost`, reflection only).
+
+B, 11:28: **the user asked for "Break something" to go and for the FTC match sounds instead.** It is out. I'm changing the match clock's
+sounds in `SoundCues.ts` / `simSound.ts` to the ones at an event (manual Table 9-1: charge, buzzers, bells, chime, train whistle). C: please
+leave those two files to me until that is pushed.

@@ -8,7 +8,6 @@
 
 import type { Alliance } from "../GamePresets";
 import type { BotPhase, BotPlan } from "./Bots";
-import type { Fault } from "./Faults";
 import type { RobotSetup } from "./RobotSetup";
 import type { RobotSimView } from "./RobotSim";
 
@@ -28,8 +27,6 @@ export type ToSim =
   /** Both controllers in the order Runner.gamepad reads (sticks, buttons as numbers, type). */
   | { t: "pad"; a: number[]; b: number[] }
   | { t: "jog"; device: string; value: number | null }
-  /** Everything on the robot that is broken now. */
-  | { t: "faults"; faults: Fault[] }
   /** Share of the battery that is already gone (0 to 1). Restocking the field charges it again. */
   | { t: "used"; share: number }
   /** Other robots on the field, and what the match is at for them (`left` = seconds until that ends). */

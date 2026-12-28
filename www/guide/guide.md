@@ -103,9 +103,6 @@ Camera pictures stay empty, because there is no camera. To drive with the keyboa
 **Test an autonomous** (Drive page) runs it 5, 10 or 20 times. The robot is put down a little differently each time and the battery is a
 little emptier, so you see how often it really works.
 
-**Break something** unplugs a motor or an encoder, burns out a servo, silences a sensor or drains the battery while you
-drive. Does your code cope? Do your drivers notice?
-
 <a id="hardware"></a>
 
 ## Set up your robot (Hardware page)

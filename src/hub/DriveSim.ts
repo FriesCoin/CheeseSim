@@ -39,7 +39,6 @@ import FieldView, { Hud } from "./FieldView";
 import RunExtras from "./RunExtras";
 import { openCadPartPicker } from "./cadPartPicker";
 import { buildLine, crashLine, shortError } from "./codeErrors";
-import FaultPanel from "./faultPanel";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
 import { showNotes } from "./refereeNotes";
 import RepeatPanel from "./repeatPanel";
@@ -134,7 +133,6 @@ export default class DriveSim {
   private config = loadSaved();
   private el: Record<string, HTMLElement> = {};
   private hardware: RobotHardwarePanel;
-  private faults: FaultPanel;
   private gamepads = new Gamepads();
   private page: "drive" | "hardware" | "log" = "drive";
 
@@ -221,11 +219,6 @@ export default class DriveSim {
       editParts: () => this.editParts()
     });
     this.hardware.build();
-    this.faults = new FaultPanel(
-      this.el.faults,
-      () => this.config.setup,
-      (faults) => this.post({ t: "faults", faults })
-    );
     new ShotPanel(this.el.shots, () => this.config.setup);
     this.repeatPanel = new RepeatPanel(this.el.repeat, this.repeat, (count) => {
       this.repeat.begin(count, this.startPose());
@@ -399,7 +392,6 @@ export default class DriveSim {
       this.saveTimer = null;
       this.save();
       this.sendSetup();
-      this.faults.refresh();
       this.refreshSide();
     }, 300);
   }
@@ -476,7 +468,6 @@ export default class DriveSim {
     this.view = v;
     this.updateScore(v);
     this.match.update(this.clock);
-    this.faults.update(this.clock);
     if (this.repeat.isOn()) {
       const still = Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2;
       const resting = still && !swung && v.shots.every((shot) => shot.result !== "air");
@@ -1043,7 +1034,6 @@ export default class DriveSim {
     const seconds = this.runStart === null ? 0 : this.clock - this.runStart;
     if (this.config.playing === "single" && this.opState?.state === "running" && seconds > TELEOP_SECONDS)
       warnings.push("A match's TeleOp would be over (2:00).");
-    warnings.push(...this.faults.known().map((name) => "Broken: " + name));
     const call = this.referee.latest(this.clock);
     if (call !== null) warnings.push("Referee, " + call.rule + ": " + call.text);
     return {

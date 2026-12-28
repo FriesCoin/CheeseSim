@@ -16,7 +16,6 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import readline from "readline";
-import type { Fault } from "../../shared/physics/robotsim/Faults";
 import type { FromSim, ToSim } from "../../shared/physics/robotsim/messages";
 import { RobotSetup, mergeSetup, writeRobotConfig } from "../../shared/physics/robotsim/RobotSetup";
 import { HubOutput, RobotSim, RobotSimView } from "../../shared/physics/robotsim/RobotSim";
@@ -113,7 +112,6 @@ export class RobotSimHost {
   private sim: RobotSim | null = null;
   private setup: RobotSetup = mergeSetup(null);
   private start = { x: 0, y: 0, headingDeg: 0 };
-  private faults: Fault[] = [];
   private others: Extract<ToSim, { t: "others" }> | null = null;
   private project: ReturnType<typeof readProject> | null = null;
   private classpath: string[] = [];
@@ -184,10 +182,6 @@ export class RobotSimHost {
         break;
       case "used":
         this.sim?.setBatteryUsed(m.share);
-        break;
-      case "faults":
-        this.faults = m.faults;
-        this.sim?.setFaults(m.faults);
         break;
       case "nectar":
         this.sim?.world.enterNectar(m.alliance, m.spot);
@@ -532,7 +526,6 @@ export class RobotSimHost {
     this.start = start;
     this.sim = new RobotSim(setup, start, Date.now() & 0x7fffffff);
     this.sim.setOutputs(this.outputs);
-    this.sim.setFaults(this.faults);
     if (this.others !== null) this.sim.setOthers(this.others.me, this.others.plan);
   }
 

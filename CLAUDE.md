@@ -51,7 +51,7 @@ page, 3D field, sound                        files, dialogs, menus              
   with its calls doing nothing (exit code 5, `NO_DASHBOARD`).
 - **`src/shared/physics/robotsim/`**: `RobotSetup` (the Hardware page's data, configuration XML, `setupProblems`), `RobotSim` (the physics),
   `MotorCatalog`, `TeamRobot` (the default robot), `messages.ts`, then what watches a run: `RunScore`, `MatchRunner`, `Referee`, `HumanPlayer`,
-  `RunStats`, `RunRecorder`, `SoundCues`, `Faults`, `RepeatTest`.
+  `RunStats`, `RunRecorder`, `SoundCues`, `RepeatTest`.
 - **`src/shared/physics/`**: `PhysicsEngine` (a ball in flight), `TeleopWorld` + `PiecePhysics` (HIVEs, FLOWERs, loose balls), `GamePresets` (the season's
   field), `FieldScore` (points), `FieldSolids`.
 - **`src/hub/`**: `hub.ts` starts the page, `DriveSim.ts` is its logic (panel, Driver Station, project), `FieldView.ts` the 3D field with the readouts,
