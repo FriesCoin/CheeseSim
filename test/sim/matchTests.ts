@@ -1,0 +1,341 @@
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/** Checks a match in the Drive Sim: the score, the match clock, the referee and what happens on the field (`npm run test:match`). */
+
+import {
+  AllianceBalls,
+  NO_POINTS,
+  ballPoints,
+  inLoadingZone,
+  totalPoints,
+  touchingWall,
+  worldBalls
+} from "../../src/shared/physics/FieldScore";
+import { BIOBUZZ } from "../../src/shared/physics/GamePresets";
+import { FRAME, IN } from "../../src/shared/physics/RobotConstants";
+import { TeleopWorld } from "../../src/shared/physics/TeleopWorld";
+import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
+import Referee from "../../src/shared/physics/robotsim/Referee";
+import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
+import RunScore, { FieldMoment } from "../../src/shared/physics/robotsim/RunScore";
+import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
+import { fieldNow } from "../../src/shared/physics/robotsim/fieldNow";
+
+let passes = 0;
+let failures = 0;
+function check(name: string, ok: boolean, detail = "") {
+  if (ok) passes++;
+  else failures++;
+  console.log((ok ? "PASS " : "FAIL ") + name + (detail === "" ? "" : "  " + detail));
+}
+const TEAM_FRAME = { length: FRAME.lengthIn * IN, width: FRAME.widthIn * IN, ahead: FRAME.aheadIn * IN };
+
+// ---------------------------------------------------------------- Scoreboard: points made, points pending
+console.log("\nScoreboard");
+{
+  // The start of a match: 3 NECTAR in each raised CELL (2 each) and 4 POLLEN in each GARDEN (1 each)
+  const world = new TeleopWorld();
+  const start = worldBalls(world);
+  check(
+    "a fresh field: 3 more to tip and +10 pending on both sides",
+    (["red", "blue"] as const).every((a) => start[a].toTip === 3 && totalPoints(ballPoints(start[a])) === 10),
+    JSON.stringify(start)
+  );
+  world.addToCell("red", world.upCell("red"));
+  world.update(1); // it glides in
+  const one = worldBalls(world);
+  check("a POLLEN in the red CELL: 2 more to tip, for red only", one.red.toTip === 2 && one.blue.toTip === 3);
+
+  // Two more tip it. What was in the CELL rolls out, so the raised one is empty and needs all 8
+  world.addToCell("red", world.upCell("red"));
+  world.addToCell("red", world.upCell("red"));
+  let swung = false;
+  for (let i = 0; i < 600; i++) {
+    world.update(1 / 60);
+    swung = swung || worldBalls(world).red.swinging;
+  }
+  const after = worldBalls(world);
+  check(
+    "a tipped HIVE: one TIP, seen swinging, then at rest with 8 more to tip",
+    world.hive("red").tips === 1 && swung && !after.red.swinging && after.red.cell === 0 && after.red.toTip === 8,
+    JSON.stringify(after.red)
+  );
+}
+{
+  // LEAVE and PARK for the team robot on its start spot, out on the field and in its LOADING ZONE
+  const at = (alliance: "red" | "blue") => {
+    const { x, y, headingDeg } = BIOBUZZ.starts[alliance];
+    return { x, y, heading: (headingDeg * Math.PI) / 180 };
+  };
+  const blueZone = { x: 60 * IN, y: -36 * IN, heading: 0 };
+  check(
+    "on its start spot a robot has neither left nor parked; in its LOADING ZONE it is parked",
+    touchingWall(at("red"), TEAM_FRAME) &&
+      touchingWall(at("blue"), TEAM_FRAME) &&
+      !inLoadingZone(at("blue"), TEAM_FRAME, "blue") &&
+      !touchingWall({ x: 0, y: -30 * IN, heading: 0 }, TEAM_FRAME) &&
+      inLoadingZone(blueZone, TEAM_FRAME, "blue") &&
+      !inLoadingZone(blueZone, TEAM_FRAME, "red")
+  );
+}
+{
+  // Drive Sim: the match the OpModes play
+  const balls = (change: Partial<AllianceBalls> = {}): Record<"red" | "blue", AllianceBalls> => ({
+    red: { cell: 3, garden: 4, toTip: 3, swinging: false, ...change },
+    blue: { cell: 3, garden: 4, toTip: 3, swinging: false }
+  });
+  const run = new RunScore();
+  let now: FieldMoment = {
+    time: 0,
+    me: "red",
+    tips: { red: 0, blue: 0 },
+    balls: balls(),
+    offWall: false,
+    parked: false,
+    still: true
+  };
+  const see = (change: Partial<FieldMoment>) => run.update((now = { ...now, ...change }));
+  const show = (nextAuto: boolean | null = null) => {
+    const { period, clock, red } = run.toLiveScore(nextAuto)!;
+    return `${period} ${clock} ${totalPoints(red.made)}+${totalPoints(red.pending)}`;
+  };
+  const expect = (what: string, wanted: string, nextAuto: boolean | null = null) =>
+    check(what, show(nextAuto) === wanted, show(nextAuto));
+
+  check("no scoreboard before the field is seen", run.toLiveScore(null) === null);
+  see({});
+  expect("before START the clock shows the chosen OpMode's time", "PRE-MATCH 30 0+10", true);
+  run.init(true);
+  run.start(true);
+  see({ time: 9 });
+  expect("9 s into an autonomous: 0:21 left, 0 points, +10 pending", "AUTONOMOUS 21 0+10");
+  see({ time: 12, offWall: true, still: false });
+  expect("off the wall: LEAVE is pending", "AUTONOMOUS 18 0+13");
+  see({ time: 20, tips: { red: 1, blue: 0 }, balls: balls({ cell: 0, toTip: 8 }), parked: true });
+  expect("a TIP is made at once, PARK is pending", "AUTONOMOUS 10 20+12");
+  run.stop();
+  see({ time: 21 });
+  expect("the clock holds when the OpMode ends; the robot is still rolling", "AUTONOMOUS 10 20+12");
+  see({ time: 22, still: true });
+  expect("once it stands still LEAVE and PARK are made", "AUTONOMOUS 10 28+4");
+  run.init(false);
+  expect("INIT on a TeleOp keeps the autonomous' points", "TRANSITION 120 28+4");
+  run.start(false);
+  see({ time: 82 });
+  expect("PARK shows only near the end of TELEOP", "TELEOP 60 28+4");
+  see({ time: 132 });
+  expect("PARK pending in the last 20 s", "TELEOP 10 28+9");
+  see({ time: 143, balls: balls({ cell: 8, toTip: 0, swinging: true }) });
+  expect("time is up but the HIVE is on its way over: not final yet", "TELEOP 0 28+25");
+  see({ time: 144, tips: { red: 2, blue: 0 }, balls: balls({ cell: 1, toTip: 7 }) });
+  expect("the late TIP counts, then the score is final", "FINAL 0 59+0");
+  see({ time: 150, tips: { red: 3, blue: 0 }, parked: false });
+  expect("a final score doesn't change", "FINAL 0 59+0");
+  run.newMatch();
+  see({ time: 151, tips: { red: 0, blue: 0 }, balls: balls() });
+  expect("New match while the TeleOp still runs: points and clock start over", "TELEOP 119 0+10");
+  run.stop();
+  run.init(false);
+  run.start(false);
+  see({ time: 155, tips: { red: 1, blue: 0 } });
+  run.stop();
+  run.init(false);
+  expect("a TeleOp after a TeleOp is a new match", "PRE-MATCH 120 0+10", false);
+  check("the other alliance gets none of your LEAVE and PARK", totalPoints(run.toLiveScore(null)!.blue.made) === 0);
+  check("points add up", totalPoints({ ...NO_POINTS, hive: 40, foul: 5 }) === 45);
+}
+
+// ---------------------------------------------------------------- Full match: two OpModes on the match clock
+console.log("\nFull match (Drive Sim)");
+{
+  /** Plays a match in 15 ms steps, as the tab does. `code` is what the robot code does at a time (s) of its own accord. */
+  const play = (code: (time: number, runner: MatchRunner) => void = () => {}, seconds = 170) => {
+    const score = new RunScore();
+    const orders: string[] = [];
+    let time = 100; // the tab has been open for a while
+    const order = (text: string) => orders.push((time - 100).toFixed(1) + " " + text);
+    const runner = new MatchRunner({
+      init: (auto) => (score.init(auto), order("INIT " + (auto ? "auto" : "teleop"))),
+      start: (auto) => (score.start(auto), order("START " + (auto ? "auto" : "teleop"))),
+      stop: () => (score.stop(), order("STOP"))
+    });
+    const clocks: Record<string, string> = {};
+    const see = () => {
+      score.update({
+        time,
+        me: "blue",
+        tips: { red: 0, blue: time > 110 ? 1 : 0 },
+        balls: {
+          red: { cell: 3, garden: 4, toTip: 3, swinging: false },
+          blue: { cell: 0, garden: 4, toTip: 8, swinging: false }
+        },
+        offWall: time > 110,
+        parked: false,
+        still: true
+      });
+      runner.update(time);
+      const { period, clock, blue } = score.toLiveScore(null, runner.secondsLeft())!;
+      const text = Math.ceil(clock - 1e-9) + " s, " + totalPoints(blue.made) + "+" + totalPoints(blue.pending);
+      clocks[period] = (clocks[period] ?? text) + (clocks[period]?.endsWith(text) ? "" : " > " + text);
+    };
+    see();
+    runner.play();
+    for (let i = 1; i * 0.015 < seconds; i++) {
+      time = 100 + i * 0.015;
+      if (i === 40) runner.onOpMode("init", true);
+      code(time - 100, runner);
+      see();
+    }
+    const ends = Object.fromEntries(
+      Object.entries(clocks).map(([period, text]) => [period, text.split(" > ")[0] + " > " + text.split(" > ").at(-1)])
+    );
+    return { orders: orders.join(", "), clocks: ends, step: runner.getStep() };
+  };
+
+  const whole = play();
+  check(
+    "INIT, 3 s, AUTO 30 s, transition 8 s, TELEOP 2:00, each OpMode started and stopped once",
+    whole.orders === "0.0 INIT auto, 3.6 START auto, 33.6 STOP, 33.6 INIT teleop, 41.6 START teleop, 161.6 STOP" &&
+      whole.step === "over",
+    whole.orders
+  );
+  check(
+    "the scoreboard counts down to each period and keeps the autonomous' points",
+    whole.clocks["PRE-MATCH"].endsWith("1 s, 0+4") &&
+      whole.clocks.AUTONOMOUS === "30 s, 0+4 > 1 s, 20+7" &&
+      whole.clocks.TRANSITION === "8 s, 23+4 > 1 s, 23+4" &&
+      whole.clocks.TELEOP.startsWith("120 s, 23+4") &&
+      whole.clocks.FINAL.endsWith("0 s, 27+0"),
+    JSON.stringify(whole.clocks)
+  );
+
+  const early = play((time, runner) => {
+    if (Math.abs(time - 20) < 0.01) runner.onOpMode("stopped", true); // finished, or crashed
+    if (Math.abs(time - 60) < 0.01) runner.onOpMode("stopped", false);
+  });
+  check("an OpMode that ends early doesn't stop the clock", early.orders === whole.orders, early.orders);
+
+  const broken = play((time, runner) => {
+    if (Math.abs(time - 2) < 0.01) runner.onOpMode("stopped", true);
+  });
+  check(
+    "an autonomous that crashes in INIT: no match",
+    broken.orders === "0.0 INIT auto" && broken.step === "off",
+    broken.orders
+  );
+
+  const cancelled = play((time, runner) => {
+    if (Math.abs(time - 35) < 0.01) runner.cancel();
+  });
+  check(
+    "STOP in the transition: the TeleOp never starts",
+    cancelled.orders === "0.0 INIT auto, 3.6 START auto, 33.6 STOP, 33.6 INIT teleop" && cancelled.step === "off",
+    cancelled.orders
+  );
+}
+
+// ---------------------------------------------------------------- Referee
+console.log("\nReferee");
+{
+  type Period = Parameters<Referee["update"]>[1];
+  const setup = teamRobot();
+  const wheels = setup.mechanisms.filter((m) => m.kind === "wheel").flatMap((m) => m.drives);
+  /** The team robot on a spot, watched by a referee. */
+  const game = (start: { x: number; y: number; headingDeg: number }, me: "red" | "blue" = "blue") => {
+    const sim = new RobotSim(setup, start, 3);
+    const referee = new Referee(setup);
+    const drive = (power: number) => wheels.forEach((w) => sim.jog(w.device, w.flip ? -power : power));
+    const go = (period: Period, seconds: number, change: Partial<RobotSimView> = {}, touched = false) => {
+      for (let t = 0; t < seconds; t += 0.015) {
+        sim.advance(0.015);
+        const v = { ...sim.view(), ...change };
+        referee.update(sim.time, period, fieldNow(v, setup, me), v, touched);
+      }
+      return referee.getNotes();
+    };
+    const said = () =>
+      referee
+        .getNotes()
+        .map((n) => n.rule + " " + n.level + " x" + n.count)
+        .join(", ");
+    return { sim, referee, drive, go, said };
+  };
+
+  const clean = game(BIOBUZZ.starts.blue);
+  clean.go("PRE-MATCH", 0.5);
+  clean.go("AUTONOMOUS", 1);
+  check("a legal start on either side gets no notes", clean.said() === "", clean.said());
+
+  const wrong = game({ x: 0.1, y: 0.9, headingDeg: 0 });
+  wrong.go("PRE-MATCH", 0.2);
+  wrong.go("AUTONOMOUS", 0.1);
+  check(
+    "a start away from the wall and over the middle line is noted",
+    wrong.referee.getNotes().some((n) => n.id === "start-wall") &&
+      wrong.referee.getNotes().some((n) => n.id === "start-side"),
+    wrong.said()
+  );
+
+  // Straight across the field, clear of the HIVE frame
+  const across = game({ ...BIOBUZZ.starts.blue, y: 0.95 });
+  across.go("PRE-MATCH", 0.1);
+  across.go("AUTONOMOUS", 0.1);
+  across.drive(1);
+  across.go("AUTONOMOUS", 2.5);
+  check("crossing the middle in AUTO is noted (G402)", across.said().startsWith("G402 warning x1"), across.said());
+  across.drive(0);
+  across.go("AUTONOMOUS", 1);
+  across.referee.newMatch();
+  check("New match clears the notes", across.said() === "");
+
+  // The TeleOp's INIT moves a servo
+  const servo = setup.mechanisms.find((m) => m.kind === "gate" && m.drives.length > 0)!;
+  const early = game(BIOBUZZ.starts.blue);
+  early.go("AUTONOMOUS", 0.5);
+  early.go("TRANSITION", 1);
+  const quiet = early.said();
+  early.sim.jog(servo.drives[0].device, 900);
+  early.go("TRANSITION", 0.5);
+  early.sim.jog(servo.drives[0].device, 1900);
+  early.go("TRANSITION", 1);
+  const g403 = early.referee.getNotes().find((n) => n.rule === "G403");
+  check(
+    "a servo that moves between AUTO and TELEOP is noted by name (G403)",
+    !quiet.includes("G403") && g403 !== undefined && g403.text.includes(servo.name),
+    g403?.text
+  );
+
+  const five = game(BIOBUZZ.starts.blue);
+  five.go("TELEOP", 0.1);
+  const held = [0, 1, 2, 3, 4].map((): [number, number, number] => [0, 0, 0.2]);
+  five.go("TELEOP", 1, { held });
+  const first = five.said();
+  five.go("TELEOP", 3, { held });
+  check(
+    "a fifth POLLEN is a warning, and more than that if it stays (G407)",
+    first === "G407 warning x1" && five.said() === "G407 foul x1",
+    first + " -> " + five.said()
+  );
+
+  // Head-on into the frame's bar
+  const ram = game({ x: 1.4, y: 0, headingDeg: 180 });
+  ram.go("TELEOP", 0.1);
+  ram.drive(1);
+  ram.go("TELEOP", 1.5);
+  check("ramming the HIVE frame is noted (G417)", ram.said().startsWith("G417 warning"), ram.said());
+
+  const hands = game(BIOBUZZ.starts.blue);
+  hands.go("AUTONOMOUS", 2, {}, true);
+  check("a stick moved in AUTO is noted once (G401)", hands.said() === "G401 warning x1", hands.said());
+  check(
+    "the newest note can be shown for a few seconds",
+    hands.referee.latest(hands.sim.time)?.rule === "G401" && hands.referee.latest(hands.sim.time + 60) === null
+  );
+}
+
+console.log("\n" + passes + " passed, " + failures + " failed");
+if (failures > 0) process.exit(1);

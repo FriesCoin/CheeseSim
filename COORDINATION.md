@@ -22,7 +22,7 @@ camera views, 3D frame rate (`Field3dRendererImpl.render` still compares command
 
 - `robotsim/MatchRunner.ts` (done): pick an autonomous and a TeleOp, "Play match" runs both on the match clock. Please keep
   its "Full match / One OpMode" switch in the new window's Driver Station.
-- `robotsim/Referee.ts`: rule notes (G304, G402, G403, G404, G407, G417) from what the robot does.
+- `robotsim/Referee.ts` (done, `npm run test:match`): rule notes (G304, G402, G403, G404, G407, G417) from what the robot does.
 - NECTAR and FLOWER scoring: the human player brings NECTAR in after each TIP and in the last minute; FLOWER points.
 - Other robots on the field (partner and opponents) to drive around.
 - `robotsim/Faults.ts`: "break something" (dead motor, unplugged encoder, drained battery) to test the code against.
