@@ -5,12 +5,13 @@
 // at the root directory of this project.
 
 /**
- * The Drive Sim's sounds, all made on the spot with Web Audio: no sound files. SoundCues.ts says what to play.
+ * The Drive Sim's sounds, made on the spot with Web Audio. SoundCues.ts says what to play, matchSounds.ts has the match clock's.
  *
  * The page may only make sound after a click or key press, so nothing is created before `wake`.
  */
 
 import type { Cue, Drone, SoundFrame } from "../shared/physics/robotsim/SoundCues";
+import MatchSounds from "./matchSounds";
 
 /** How fast a drone follows the robot (s): short enough to feel direct, long enough not to click. */
 const GLIDE = 0.04;
@@ -23,6 +24,8 @@ export default class SimSound {
   private noise: AudioBuffer | null = null;
   private voices: Record<"drive" | "flywheel" | "intake", Voice> | null = null;
   private skid: GainNode | null = null;
+  private match: MatchSounds | null = null;
+  private recordings: Record<string, Uint8Array> = {};
   private volume = 0.6;
   private muted = false;
 
@@ -46,6 +49,12 @@ export default class SimSound {
   setVolume(volume: number) {
     this.volume = Math.max(0, Math.min(1, volume));
     this.applyVolume();
+  }
+
+  /** The team's own recordings of the match sounds, by file name. */
+  setRecordings(files: Record<string, Uint8Array>) {
+    this.recordings = files;
+    void this.match?.useRecordings(files);
   }
 
   setMuted(muted: boolean) {
@@ -74,6 +83,9 @@ export default class SimSound {
     this.noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
     const samples = this.noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+
+    this.match = new MatchSounds(context, this.master, this.noise);
+    void this.match.useRecordings(this.recordings);
 
     const voice = (type: OscillatorType, detune: number, cutoff: number, loud: number): Voice => {
       const osc = context.createOscillator();
@@ -167,22 +179,8 @@ export default class SimSound {
       case "theirTip":
         this.thump(0, 80, 32, 0.4, 0.5);
         break;
-      case "countdown":
-        this.tone(0, 660, 0.12, 0.2, "triangle");
-        break;
-      case "start":
-        [440, 554, 659, 880].forEach((f) => this.tone(0, f, 0.55, 0.11, "sawtooth"));
-        break;
-      case "transition":
-        this.tone(0, 659, 0.2, 0.2, "triangle");
-        this.tone(0.2, 494, 0.4, 0.2, "triangle");
-        break;
-      case "endgame":
-        [0, 0.18, 0.36].forEach((at) => this.tone(at, 988, 0.12, 0.2, "triangle"));
-        break;
-      case "end":
-        [147, 185, 220].forEach((f) => this.tone(0, f, 1.1, 0.16, "sawtooth"));
-        break;
+      default:
+        this.match?.play(cue, this.muted ? 0 : this.volume);
     }
   }
 
@@ -235,5 +233,6 @@ export default class SimSound {
     this.master = null;
     this.voices = null;
     this.skid = null;
+    this.match = null;
   }
 }

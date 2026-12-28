@@ -134,6 +134,10 @@ export default class RunExtras {
     });
   }
 
+  useSounds(files: Record<string, Uint8Array>) {
+    this.sound.setRecordings(files);
+  }
+
   private tool<T extends HTMLElement = HTMLButtonElement>(name: string): T {
     return this.tools.querySelector<T>('[data-tool="' + name + '"]')!;
   }

@@ -36,6 +36,8 @@ export type ToWindow = {
   assets: CheeseScopeAssets;
   preferences: Preferences;
   fullscreen: boolean;
+  /** The team's own recordings of the match sounds, by file name. */
+  "match-sounds": Record<string, Uint8Array>;
   sim: FromSim;
   "sim-setup": RobotSetup;
   /** A robot CAD was added: use it. */

@@ -262,7 +262,7 @@ check(
 
   const clock = new SoundCues("blue");
   const during: string[] = [];
-  const say = (step: "countdown" | "auto" | "transition" | "teleop" | "over", length: number) => {
+  const say = (step: "off" | "countdown" | "auto" | "transition" | "teleop" | "over", length: number) => {
     for (let left = length; left >= -0.001; left -= 0.05)
       for (const cue of clock.update(views[0], roles, { step, left: length === 0 ? null : Math.max(0, left) }).cues)
         during.push(cue);
@@ -272,12 +272,17 @@ check(
   say("transition", 8);
   say("teleop", 120);
   say("over", 0);
+  say("off", 0);
+  const whole = during.splice(0).join(" ");
+  say("countdown", 3);
+  say("auto", 5);
+  say("off", 0);
   check(
-    "a match is called out in order",
-    during.join(" ") ===
-      "countdown countdown countdown start transition countdown countdown countdown start endgame end",
-    during.join(" ")
+    "a match is called out as at an event",
+    whole === "three two one charge autoEnd pickUp three two one teleop lastMinute whistle matchEnd",
+    whole
   );
+  check("a stopped match gets the foghorn", during.join(" ") === "three two one charge stopped", during.join(" "));
 }
 check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1);
 
