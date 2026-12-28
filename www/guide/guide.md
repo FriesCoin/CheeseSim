@@ -36,6 +36,11 @@ two minutes. **■ STOP** ends it early.
 
 **One OpMode:** press **INIT**, **▶ START** and **■ STOP** yourself, like on the real Driver Station.
 
+**The sounds** are the ones at an event: 3, 2, 1 and a cavalry charge, three buzzers when AUTO ends, "pick up your controllers", three
+bells for TELEOP, a chime at one minute, a train whistle at 20 seconds and the long buzzer. The app makes its own versions, because FIRST's
+recordings can't be shared with it. If your team has the originals, choose gear → **Match Sounds Folder** and put them there: the
+README in it has the names. The slider in the top bar sets how loud it is.
+
 Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page.
 
 **The scoreboard** shows points that are made (the big number) and points that aren't sure yet (**+ pending**): balls in a CELL or

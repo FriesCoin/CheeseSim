@@ -50,6 +50,9 @@ window.host.receive((message) => {
       if (message.data.t === "dash") dashboards.set(message.data.list);
       else sim.receive(message.data);
       break;
+    case "match-sounds":
+      sim.useSounds(message.data);
+      break;
     case "sim-setup":
       sim.openSetup(message.data);
       break;

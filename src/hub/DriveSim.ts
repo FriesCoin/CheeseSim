@@ -261,6 +261,11 @@ export default class DriveSim {
     this.useSetup(mergeSetup(saved));
   }
 
+  /** The team's own recordings of the match sounds. */
+  useSounds(files: Record<string, Uint8Array>) {
+    this.extras.useSounds(files);
+  }
+
   /** A robot CAD was added. */
   useCad(name: string) {
     this.config.robotModel = name;

@@ -15,20 +15,23 @@ import type { MatchStep } from "./MatchRunner";
 import type { RobotSetup } from "./RobotSetup";
 import type { RobotSimView } from "./RobotSim";
 
-export type Cue =
-  | "shot"
-  | "scored"
-  | "gifted"
-  | "missed"
-  | "pickup"
-  | "bump"
-  | "tip"
-  | "theirTip"
-  | "countdown"
-  | "start"
-  | "transition"
-  | "endgame"
-  | "end";
+export type Cue = "shot" | "scored" | "gifted" | "missed" | "pickup" | "bump" | "tip" | "theirTip" | MatchCue;
+
+/** The match clock's sounds, as at an event (manual section 9.11, Table 9-1). matchSounds.ts plays them. */
+export const MATCH_CUES = [
+  "three",
+  "two",
+  "one",
+  "charge",
+  "autoEnd",
+  "pickUp",
+  "teleop",
+  "lastMinute",
+  "whistle",
+  "matchEnd",
+  "stopped"
+] as const;
+export type MatchCue = (typeof MATCH_CUES)[number];
 
 /** The sounds that go on: pitch in Hz, loudness 0 to 1. */
 export type Drone = { pitch: number; level: number };
@@ -48,8 +51,10 @@ export function motorRoles(setup: RobotSetup): Map<string, Role> {
 
 /** A hit has to be this hard to be heard (m/s lost in one view). */
 const BUMP_MPS = 0.25;
-/** ENDGAME is called out when this much of TELEOP is left (s). */
-const ENDGAME = 20;
+/** Marks on the match clock, by how much is left (s): the drivers' call in the transition, and two in TELEOP. */
+const PICK_UP = 6.2;
+const LAST_MINUTE = 60;
+const WHISTLE = 20;
 
 export default class SoundCues {
   private last: RobotSimView | null = null;
@@ -101,16 +106,24 @@ export default class SoundCues {
     this.step = step;
     this.left = left;
     if (step !== before) {
-      if (step === "auto" || step === "teleop") cues.push("start");
-      else if (step === "transition") cues.push("transition");
-      else if (step === "over") cues.push("end");
+      if (step === "countdown") cues.push("three");
+      else if (step === "auto") cues.push("charge");
+      else if (step === "transition") cues.push("autoEnd");
+      else if (step === "teleop") cues.push("teleop");
+      else if (step === "over") cues.push("matchEnd");
+      else if (step === "off" && ["countdown", "auto", "transition", "teleop"].includes(before)) cues.push("stopped");
     }
     if (left !== null && beforeLeft !== null && step === before) {
       const passed = (mark: number) => beforeLeft > mark && left <= mark;
-      if ((step === "countdown" || step === "transition") && (passed(3) || passed(2) || passed(1)))
-        cues.push("countdown");
-      if (step === "teleop" && passed(ENDGAME)) cues.push("endgame");
-    } else if (step === "countdown" && step !== before) cues.push("countdown");
+      if (step === "transition" && passed(PICK_UP)) cues.push("pickUp");
+      if (step === "countdown" || step === "transition") {
+        if (passed(3) && step === "transition") cues.push("three");
+        if (passed(2)) cues.push("two");
+        if (passed(1)) cues.push("one");
+      }
+      if (step === "teleop" && passed(LAST_MINUTE)) cues.push("lastMinute");
+      if (step === "teleop" && passed(WHISTLE)) cues.push("whistle");
+    }
     return cues;
   }
 

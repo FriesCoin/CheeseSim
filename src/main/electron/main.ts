@@ -24,6 +24,7 @@ import type Preferences from "../../shared/Preferences";
 import type { Envelope, ToMain } from "../../shared/WindowMessages";
 import { APP_ROOT, RESOURCES, WINDOW_FILENAME, WINDOW_ICON } from "./ElectronConstants";
 import { getUserAssetsPath, loadAssets } from "./assetLoader";
+import { readMatchSounds, showMatchSounds } from "./matchSounds";
 import { importRobotCad } from "./robotCad";
 import { handleSimMessage, stopSim } from "./robotSim";
 import { changePreferences, getPreferences } from "./settings";
@@ -145,6 +146,7 @@ ipcMain.on("ready", (event) => {
   if (main === null || event.sender !== main.webContents) return;
   send(main, "preferences", getPreferences());
   send(main, "assets", loadAssets());
+  send(main, "match-sounds", readMatchSounds());
   send(main, "fullscreen", main.isFullScreen());
 });
 
@@ -244,6 +246,15 @@ const cadItems = (): MenuItemConstructorOptions[] => [
     }
   }
 ];
+const soundsItem = (): MenuItemConstructorOptions => ({
+  label: "Match Sounds Folder",
+  click: () => {
+    showMatchSounds();
+    main?.once("focus", () => {
+      if (main !== null) send(main, "match-sounds", readMatchSounds());
+    });
+  }
+});
 const guideItem = (): MenuItemConstructorOptions => ({
   label: "How to Use CheeseScope",
   accelerator: "F1",
@@ -258,6 +269,7 @@ function settingsMenu(): MenuItemConstructorOptions[] {
     graphicsItem(),
     { type: "separator" },
     ...cadItems(),
+    soundsItem(),
     { type: "separator" },
     guideItem(),
     aboutItem()
@@ -284,7 +296,7 @@ function buildMenu() {
           }
         ]
       : []),
-    { label: "File", submenu: [...cadItems(), { type: "separator" }, { role: MAC ? "close" : "quit" }] },
+    { label: "File", submenu: [...cadItems(), soundsItem(), { type: "separator" }, { role: MAC ? "close" : "quit" }] },
     { role: "editMenu" },
     {
       label: "View",
