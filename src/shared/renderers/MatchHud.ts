@@ -82,7 +82,7 @@ export function getPills(score: LiveScore): Pill[] {
     pills.push({
       text: "+" + pending + " pending",
       tone: "plain",
-      title: "What your alliance would add if it ended now: balls in your CELL and GARDEN, LEAVE and PARK."
+      title: "What your alliance would add if it ended now: balls in your CELL, GARDEN and FLOWERs, LEAVE and PARK."
     });
   }
   if (score.period === "TELEOP" && score.clock <= ENDGAME_PILL_SECONDS)
