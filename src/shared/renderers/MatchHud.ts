@@ -106,7 +106,7 @@ function sideHtml(score: LiveScore, alliance: Alliance): string {
     `<div class="side ${alliance}${state}">` +
     (score.me === alliance ? `<span class="you">YOU</span>` : "") +
     `<span class="big${points > 99 ? " long" : ""}">${points}</span>` +
-    `<span class="note">${noteOf(score, side)}</span></div>`
+    `<span class="to-tip">${noteOf(score, side)}</span></div>`
   );
 }
 

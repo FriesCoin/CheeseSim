@@ -270,6 +270,19 @@ console.log("\nReferee");
   clean.go("AUTONOMOUS", 1);
   check("a legal start on either side gets no notes", clean.said() === "", clean.said());
 
+  const quick = game(BIOBUZZ.starts.blue);
+  quick.go("PRE-MATCH", 0.5);
+  quick.drive(1);
+  quick.sim.advance(0.05);
+  quick.go("AUTONOMOUS", 0.2);
+  check("code that moves right after START didn't move in INIT", quick.said() === "", quick.said());
+  const twitch = game(BIOBUZZ.starts.blue);
+  twitch.go("PRE-MATCH", 0.2);
+  twitch.drive(0.3);
+  twitch.go("PRE-MATCH", 0.5);
+  twitch.go("AUTONOMOUS", 0.1);
+  check("wheels turning before START are noted (G304)", twitch.said().includes("G304"), twitch.said());
+
   const wrong = game({ x: 0.1, y: 0.9, headingDeg: 0 });
   wrong.go("PRE-MATCH", 0.2);
   wrong.go("AUTONOMOUS", 0.1);
