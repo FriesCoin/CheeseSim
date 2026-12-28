@@ -58,7 +58,13 @@ export function simFieldState(layout: LayoutTab | null, prefix: string, model: s
         });
       }
     } else if (names.includes(name) && (tipping || !name.startsWith("Hive"))) {
-      sources.push({ ...source, logKey: prefix + "/Field/" + name });
+      // On screen the HIVE models come out on each other's alliance, so each pose draws the other colour's model
+      const swapped = name === "HiveRed" ? "BioBuzz HIVE Blue" : name === "HiveBlue" ? "BioBuzz HIVE Red" : undefined;
+      sources.push({
+        ...source,
+        logKey: prefix + "/Field/" + name,
+        ...(swapped !== undefined ? { options: { ...source.options, model: swapped } } : {})
+      });
     }
   }
   const year = (id: string) => Number(/(20\d{2})/.exec(id)?.[1] ?? -1);
