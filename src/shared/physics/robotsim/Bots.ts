@@ -502,11 +502,14 @@ export default class Bots {
     if (to === null) return;
     const ignore = job.kind === "block" ? others.filter((o) => o.x !== driver.x || o.y !== driver.y) : others;
     // Somebody standing on the spot can't be driven around
-    bot.way = wayTo(
-      [bot.x, bot.y],
-      to,
-      ignore.filter((o) => Math.hypot(o.x - to![0], o.y - to![1]) > o.r && Math.hypot(o.x - bot.x, o.y - bot.y) > o.r)
+    const [x, y] = to;
+    const blocking = ignore.filter(
+      (o) => Math.hypot(o.x - x, o.y - y) > o.r && Math.hypot(o.x - bot.x, o.y - bot.y) > o.r
     );
+    // In AUTO the other half belongs to the other alliance (G402)
+    const side = bot.alliance === "red" ? -1 : 1;
+    const allowed = this.phase === "auto" ? (at: number) => at * side > 0.06 : undefined;
+    bot.way = wayTo([bot.x, bot.y], to, blocking, allowed);
   }
 
   // -------------------------------------------------------------------------------------------- Doing it

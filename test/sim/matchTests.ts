@@ -643,5 +643,146 @@ console.log("\nRepeat test");
   );
 }
 
+// ---------------------------------------------------------------- Other robots
+console.log("\nOther robots");
+{
+  const setup = teamRobot();
+  type Side = "red" | "blue";
+  /** Every POLLEN there is: on the tiles, in FLOWERs, HIVEs and robots, and in the air. */
+  const pollen = (sim: RobotSim) => {
+    const { world } = sim;
+    const inside = (sim as any).flights.length + sim.path.length;
+    const carried = sim.view().others.reduce((sum, o) => sum + o.holding, 0);
+    const hives = world.hives.flatMap((h) => h.pieces).filter((p) => p.kind === "pollen").length;
+    const free = world.free.filter((p) => p.nectar === undefined).length;
+    return inside + carried + hives + free + world.flowers.reduce((a, b) => a + b, 0);
+  };
+  const outside = (o: { pose: [number, number, number] }) =>
+    Math.max(Math.abs(o.pose[0]), Math.abs(o.pose[1])) > 72 * IN - 7.5 * IN;
+  const play = (skill: "easy" | "medium" | "hard", seed: number) => {
+    const sim = new RobotSim(setup, BIOBUZZ.starts.blue, seed);
+    sim.setOthers("blue", { count: "all", skill });
+    const start = pollen(sim);
+    const seen = { crossed: false, out: false, moved: 0, least: start, most: start };
+    const go = (phase: "auto" | "idle" | "teleop", seconds: number) => {
+      sim.setPhase(phase, seconds);
+      const before = sim.view().others.map((o) => o.pose);
+      for (let t = 0; t < seconds; t += 0.1) {
+        sim.advance(0.1);
+        const { others } = sim.view();
+        seen.out ||= others.some(outside);
+        // Across the middle in AUTO: the drawing frame's y is the field's x
+        if (phase === "auto") seen.crossed ||= others.some((o) => o.pose[1] * (o.alliance === "red" ? 1 : -1) > 0.05);
+        const n = pollen(sim);
+        seen.least = Math.min(seen.least, n);
+        seen.most = Math.max(seen.most, n);
+      }
+      const after = sim.view().others.map((o) => o.pose);
+      return Math.max(...after.map((p, k) => Math.hypot(p[0] - before[k][0], p[1] - before[k][1])));
+    };
+    go("auto", 30);
+    const auto = sim.world.hives.map((h) => h.tips);
+    seen.moved = go("idle", 8);
+    go("teleop", 120);
+    go("idle", 3);
+    const parked = sim
+      .view()
+      .others.map((o) =>
+        inLoadingZone(
+          { x: o.pose[1], y: -o.pose[0], heading: o.pose[2] - Math.PI / 2 },
+          { length: 16 * IN, width: 16 * IN, ahead: 0 },
+          o.alliance as Side
+        )
+      );
+    return { sim, start, seen, auto, tips: sim.world.hive("red").tips, parked };
+  };
+  const games = [[play("easy", 1)], [play("medium", 1), play("medium", 2)], [play("hard", 1)]];
+  const all = games.flat();
+  const tips = games.map((same) => same.reduce((sum, g) => sum + g.tips, 0) / same.length);
+  check(
+    "two of them tip their HIVE a few times at the easy level, and more at each level above",
+    tips[0] >= 1 && tips[0] <= 4 && tips[1] >= 4 && tips[1] <= 8 && tips[2] > tips[1] && tips[2] <= 13,
+    tips.join(", ")
+  );
+  check(
+    "they stay on the field and on their own side in AUTO",
+    all.every((g) => !g.seen.out && !g.seen.crossed),
+    all.map((g) => [g.seen.out, g.seen.crossed].join("/")).join(" ")
+  );
+  check(
+    "they stand still between AUTO and TELEOP",
+    all.every((g) => g.seen.moved < 0.25),
+    all.map((g) => g.seen.moved.toFixed(2)).join(" ")
+  );
+  check(
+    "no POLLEN appears out of nowhere, and next to none is lost",
+    all.every((g) => g.start === 40 && g.seen.most === 40 && g.seen.least >= 34),
+    all.map((g) => g.seen.least).join(" ") + " of 40 left"
+  );
+  const home = all.flatMap((g) => g.parked);
+  check(
+    "most of them make it home at the end",
+    home.filter(Boolean).length >= home.length * 0.75,
+    `${home.filter(Boolean).length} of ${home.length}`
+  );
+  check(
+    "your own shots, hits and misses are only yours",
+    all.every((g) => g.sim.view().fired === 0 && g.sim.view().scored === 0)
+  );
+
+  // Driving into one that stands still: it gives way, and slows you down
+  const wheels = setup.mechanisms.filter((m) => m.kind === "wheel").flatMap((m) => m.drives);
+  const ram = (count: "none" | "opponents") => {
+    const sim = new RobotSim(setup, { x: -0.6, y: 1.3, headingDeg: 0 }, 5);
+    sim.setOthers("blue", { count, skill: "easy" });
+    const bot = (sim as any).bots?.list[0];
+    if (bot !== undefined) Object.assign(bot, { x: 0.3, y: 1.3, heading: 0 });
+    for (const w of wheels) sim.jog(w.device, w.flip ? -0.6 : 0.6);
+    let touched = false;
+    for (let i = 0; i < 24; i++) {
+      sim.advance(0.05);
+      touched ||= sim.view().against !== null;
+    }
+    return { x: sim.x, bot: bot?.x as number, touched };
+  };
+  const alone = ram("none");
+  const pushing = ram("opponents");
+  check(
+    "a robot in the way is pushed along, and holds you up",
+    pushing.touched &&
+      !alone.touched &&
+      pushing.bot > 0.4 &&
+      pushing.x < alone.x - 0.1 &&
+      pushing.bot - pushing.x > 0.35,
+    `you got to ${pushing.x.toFixed(2)} m, ${alone.x.toFixed(2)} m without it; it was pushed to ${pushing.bot.toFixed(
+      2
+    )} m`
+  );
+
+  // The referee counts a pin
+  const referee = new Referee(setup);
+  const sim = new RobotSim(setup, { x: 0, y: 1, headingDeg: 0 }, 1);
+  const v = sim.view();
+  const pinned = {
+    ...v,
+    against: "Feta Late",
+    others: [{ name: "Feta Late", alliance: "red" as const, pose: [0, 0.5, 0] as [number, number, number], holding: 0 }]
+  };
+  const hold = (from: number, to: number, view: RobotSimView) => {
+    for (let t = from; t < to; t += 0.02) referee.update(t, "TELEOP", fieldNow(view, setup, "blue"), view, false);
+    return referee.getNotes().find((n) => n.rule === "G421")?.count ?? 0;
+  };
+  const counts = [hold(0, 2.5, pinned), hold(2.5, 4, pinned), hold(4, 6.7, pinned)];
+  referee.newMatch();
+  hold(0, 2, pinned);
+  hold(2, 6, v);
+  counts.push(hold(6, 8, pinned));
+  check(
+    "holding an opponent for over 3 s is a PIN, and again every 3 s; letting go ends it",
+    counts.join() === "0,1,2,0",
+    counts.join()
+  );
+}
+
 console.log("\n" + passes + " passed, " + failures + " failed");
 if (failures > 0) process.exit(1);

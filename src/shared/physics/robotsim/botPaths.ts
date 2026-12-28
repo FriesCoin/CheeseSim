@@ -11,6 +11,9 @@ import { IN } from "../RobotConstants";
 
 export type Spot = [x: number, y: number];
 type Circle = { x: number; y: number; r: number };
+/** Where a robot may go at all. */
+export type Allowed = (x: number, y: number) => boolean;
+const ANYWHERE: Allowed = () => true;
 
 const CELL = 4 * IN;
 const HALF = 72 * IN;
@@ -34,17 +37,17 @@ function clearance(x: number, y: number): number {
 const FREE: boolean[] = [];
 for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) FREE.push(clearance(middle(i), middle(j)) >= ROOM);
 
-function open(x: number, y: number, others: Circle[]): boolean {
-  return clearance(x, y) >= ROOM - 0.01 && others.every((o) => Math.hypot(x - o.x, y - o.y) > o.r);
+function open(x: number, y: number, others: Circle[], allowed: Allowed): boolean {
+  return allowed(x, y) && clearance(x, y) >= ROOM - 0.01 && others.every((o) => Math.hypot(x - o.x, y - o.y) > o.r);
 }
 
 /** Nothing in the way of driving straight there. */
-export function straight(from: Spot, to: Spot, others: Circle[] = []): boolean {
+export function straight(from: Spot, to: Spot, others: Circle[] = [], allowed = ANYWHERE): boolean {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
   const steps = Math.ceil(length / 0.05);
   for (let k = 1; k < steps; k++) {
     const f = k / steps;
-    if (!open(from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f, others)) return false;
+    if (!open(from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f, others, allowed)) return false;
   }
   return true;
 }
@@ -53,10 +56,12 @@ export function straight(from: Spot, to: Spot, others: Circle[] = []): boolean {
  * Corners to drive through, ending at `to`. Both ends may be close to a wall: only the way between them keeps its distance.
  * If there is no way (another robot blocks it), it goes straight and lets the bumpers sort it out.
  */
-export function wayTo(from: Spot, to: Spot, others: Circle[] = []): Spot[] {
-  if (straight(from, to, others)) return [to];
+export function wayTo(from: Spot, to: Spot, others: Circle[] = [], allowed = ANYWHERE): Spot[] {
+  if (straight(from, to, others, allowed)) return [to];
   const free = (i: number, j: number) =>
-    FREE[j * SIZE + i] && others.every((o) => Math.hypot(middle(i) - o.x, middle(j) - o.y) > o.r);
+    FREE[j * SIZE + i] &&
+    allowed(middle(i), middle(j)) &&
+    others.every((o) => Math.hypot(middle(i) - o.x, middle(j) - o.y) > o.r);
   /** The nearest open cell. */
   const enter = ([x, y]: Spot): number => {
     let best = -1;
@@ -112,11 +117,11 @@ export function wayTo(from: Spot, to: Spot, others: Circle[] = []): Spot[] {
   let at = from;
   for (let k = 0; k < cells.length; ) {
     let far = k;
-    while (far + 1 < cells.length && straight(at, cells[far + 1], others)) far++;
+    while (far + 1 < cells.length && straight(at, cells[far + 1], others, allowed)) far++;
     way.push(cells[far]);
     at = cells[far];
     k = far + 1;
   }
-  if (way.length > 1 && straight(way[way.length - 2], to, others)) way.pop();
+  if (way.length > 1 && straight(way[way.length - 2], to, others, allowed)) way.pop();
   return [...way, to];
 }

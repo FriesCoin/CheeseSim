@@ -40,6 +40,9 @@ const MOMENTARY = 3;
 const COASTING = 0.6;
 /** Hitting the HIVE frame faster than this is ramming it (m/s). */
 const RAMMING = 0.9;
+/** A PIN: longer than this (s) without the other robot getting this far away (m, 2 ft). */
+const PIN_ENDS = 3;
+const PIN_AWAY = 0.61;
 /** What counts as moving: a mechanism's travel (deg or in), and a turning wheel (RPM). */
 const MOVED = 2;
 const TURNING = 15;
@@ -54,6 +57,7 @@ export default class Referee {
   /** Where the mechanisms were when the robot had to be still. */
   private still: RobotSimView["mech"] | null = null;
   private speedBefore = 0;
+  private pin: { name: string; x: number; y: number; held: number; last: number } | null = null;
   /** The robot a moment ago (at least 0.1 s): what it did before START, not what its code does right after. */
   private before: { time: number; v: RobotSimView }[] = [];
 
@@ -79,6 +83,7 @@ export default class Referee {
     this.held = null;
     this.times = 0;
     this.still = null;
+    this.pin = null;
   }
 
   /**
@@ -98,6 +103,7 @@ export default class Referee {
     if (period === "AUTONOMOUS" || period === "TELEOP") {
       this.checkHeld(time, field.me, v);
       this.checkFrame(time, field, v);
+      this.checkContact(time, period, field, v);
       if (this.last !== null && v.lost > this.last.lost)
         this.add(
           time,
@@ -111,6 +117,37 @@ export default class Referee {
       this.before = [{ time, v }, ...this.before.slice(0, 1)];
     this.speedBefore = Math.hypot(v.speed[0], v.speed[1]);
     this.last = v;
+  }
+
+  /** G402 and G421: what your robot does to an opponent. */
+  private checkContact(time: number, period: LiveScore["period"], { me }: FieldNow, v: RobotSimView) {
+    const them = v.others.find((o) => o.name === v.against && o.alliance !== me);
+    // Drawing frame: x across the field is the pose's second number
+    if (them !== undefined && period === "AUTONOMOUS" && them.pose[1] * (me === "red" ? 1 : -1) > 0) {
+      if (!this.notes.has("touched"))
+        this.add(time, "touched", "G402", "foul", "The robot touched " + them.name + " on its own side in AUTO.");
+      return;
+    }
+    if (period !== "TELEOP") return;
+    if (them === undefined) {
+      if (this.pin !== null && time - this.pin.last > PIN_ENDS) this.pin = null;
+      return;
+    }
+    const [x, y] = them.pose;
+    // A pin is over once either robot has got 2 ft away from where it began
+    if (this.pin === null || this.pin.name !== them.name || Math.hypot(x - this.pin.x, y - this.pin.y) > PIN_AWAY)
+      this.pin = { name: them.name, x, y, held: 0, last: time };
+    this.pin.held += Math.min(0.1, time - this.pin.last);
+    this.pin.last = time;
+    if (this.pin.held < PIN_ENDS) return;
+    this.pin.held = 0;
+    this.add(
+      time,
+      "pin",
+      "G421",
+      "foul",
+      "The robot kept " + them.name + " pinned for more than 3 s. That is a MAJOR FOUL, and another one every 3 s."
+    );
   }
 
   private add(time: number, id: string, rule: string, level: RuleNote["level"], text: string) {
