@@ -18,7 +18,15 @@ allprojects { p ->
         p.android.bootClasspath.each { say('BOOT', it) }
         extra.each { say('EXTRA', it) }
         files.each { say('JAR', it) }
-        say('ASSETS', new File(p.projectDir, 'src/main/assets'))
+        // The libraries' own files too: a dashboard's web page is among them
+        def assets = [new File(p.projectDir, 'src/main/assets')] as LinkedHashSet
+        try {
+          assets.addAll(cfg.incoming.artifactView { v -> v.lenient(true); v.attributes { it.attribute(at, 'android-assets') } }.files.files)
+        } catch (Exception e) {
+          // Another Android plugin version: the line below finds them
+        }
+        files.each { if (it.parentFile?.name == 'jars') assets << new File(it.parentFile.parentFile, 'assets') }
+        assets.findAll { it.directory }.each { say('ASSETS', it) }
         println 'SSCP DONE'
       }
     }

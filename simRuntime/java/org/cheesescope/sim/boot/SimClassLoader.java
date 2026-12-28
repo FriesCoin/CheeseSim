@@ -29,6 +29,8 @@ public final class SimClassLoader extends URLClassLoader {
             "com/acmerobotics/dashboard/FtcDashboard$LogcatMonitorRunnable", "com/bylazar/limelightproxy/Plugin"));
     private static final Set<String> SWITCHES =
             new HashSet<>(Arrays.asList("start", "stop", "run", "onRegister", "onEnablePanels", "onDisablePanels"));
+    /** An abstract class of Android's that something has to be an instance of. */
+    private static final String PACKAGES = "android/content/pm/PackageManager";
     private static final String WEB_SERVER = "fi/iki/elonen/NanoHTTPD";
     private final Set<String> bootUrls = new HashSet<>();
     private final Map<String, Set<String>> shims = new HashMap<>();
@@ -161,7 +163,13 @@ public final class SimClassLoader extends URLClassLoader {
         Set<String> shim = androidStub || SDK_SHIMS.contains(owner) ? shimMethods(owner) : Collections.emptySet();
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
             @Override
-            public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+            public void visit(int version, int access, String name, String sig, String parent, String[] interfaces) {
+                super.visit(version, name.equals(PACKAGES) ? access & ~Opcodes.ACC_ABSTRACT : access, name, sig, parent, interfaces);
+            }
+
+            @Override
+            public MethodVisitor visitMethod(int flags, String name, String desc, String sig, String[] ex) {
+                int access = owner.equals(PACKAGES) ? flags & ~Opcodes.ACC_ABSTRACT : flags;
                 boolean hasCode = (access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0;
                 boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
                 if (off && hasCode && SWITCHES.contains(name)) {
@@ -187,7 +195,7 @@ public final class SimClassLoader extends URLClassLoader {
                     }
                 }
                 if (androidStub) {
-                    if ((access & Opcodes.ACC_NATIVE) != 0) {
+                    if ((access & Opcodes.ACC_NATIVE) != 0 || access != flags) {
                         emptyBody(super.visitMethod(access & ~Opcodes.ACC_NATIVE, name, desc, sig, ex), desc);
                         return null;
                     }

@@ -7,6 +7,7 @@
 package org.cheesescope.sim.shims;
 
 import android.content.*;
+import android.content.pm.PackageManager;
 import android.content.res.*;
 import java.io.File;
 import org.cheesescope.sim.boot.Boot;
@@ -17,6 +18,7 @@ public final class android_content_ContextWrapper {
     public static Context getApplicationContext(ContextWrapper c) { return c; }
     public static Context getBaseContext(ContextWrapper c) { return c; }
     public static String getPackageName(ContextWrapper c) { return "com.qualcomm.ftcrobotcontroller"; }
+    public static PackageManager getPackageManager(ContextWrapper c) { return Fakes.make(PackageManager.class); }
     public static AssetManager getAssets(ContextWrapper c) { return Fakes.make(AssetManager.class); }
     public static Resources getResources(ContextWrapper c) { return Fakes.make(Resources.class); }
     public static ClassLoader getClassLoader(ContextWrapper c) { return Boot.loader; }
