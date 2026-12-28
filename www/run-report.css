@@ -1,0 +1,351 @@
+/*
+  Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+
+  Use of this source code is governed by a BSD
+  license that can be found in the LICENSE file
+  at the root directory of this project.
+*/
+
+/* The Drive Sim's match report (RunReport.ts) and replay controls (ReplayBar.ts). Colors: tokens.css. */
+
+.run-report {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  margin: auto;
+  width: min(780px, calc(100% - 32px));
+  height: fit-content;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 22px 26px 20px;
+  color: var(--cs-text);
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-r-big);
+  box-shadow: var(--cs-float);
+  font: 14px/1.45 var(--cs-font-body);
+  animation: report-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes report-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.run-report header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.run-report h2 {
+  margin: 0;
+  font: 400 38px/1.05 var(--cs-font-display);
+}
+
+.run-report header p {
+  margin: 4px 0 0;
+  color: var(--cs-text-dim);
+}
+
+.run-report header .best p {
+  color: var(--cs-go-ink);
+  font-weight: 600;
+}
+
+.run-report h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.run-report .trend {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.run-report .trend .column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 26px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-dim);
+}
+
+.run-report .trend i {
+  width: 18px;
+  background: var(--cs-surface-3);
+  border-radius: 4px 4px 0 0;
+}
+
+.run-report .trend .now {
+  font-weight: 700;
+  color: var(--cs-text);
+}
+
+.run-report .trend .now i {
+  background: var(--cs-pick);
+}
+
+.run-report .body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: 26px;
+  margin: 18px 0;
+}
+
+.run-report ul {
+  margin: 0 0 16px;
+  padding: 0 0 0 18px;
+}
+
+.run-report li + li {
+  margin-top: 6px;
+}
+
+.run-report dl {
+  margin: 0;
+}
+
+.run-report dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-top: 1px solid var(--cs-border);
+}
+
+.run-report dt {
+  color: var(--cs-text-dim);
+}
+
+.run-report dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+.run-report dd small {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--cs-text-dim);
+}
+
+.run-report figure {
+  margin: 0;
+}
+
+.run-report .shot-map {
+  display: block;
+  width: 100%;
+}
+
+.shot-map .floor {
+  fill: var(--cs-surface);
+}
+
+.shot-map .seam {
+  fill: none;
+  stroke: var(--cs-border);
+  stroke-width: 0.008;
+}
+
+.shot-map .wall {
+  fill: none;
+  stroke-width: 0.05;
+}
+
+.shot-map .wall.red {
+  stroke: var(--cs-red);
+}
+
+.shot-map .wall.blue {
+  stroke: var(--cs-blue);
+}
+
+.shot-map .solid {
+  fill: var(--cs-surface-3);
+}
+
+.shot-map .track {
+  fill: none;
+  stroke: var(--cs-text-dim);
+  stroke-width: 0.014;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+
+.shot-map .shot circle:first-child {
+  fill: var(--cs-go);
+  stroke: var(--cs-surface);
+  stroke-width: 0.014;
+}
+
+.shot-map .shot path {
+  fill: none;
+  stroke: var(--cs-bad);
+  stroke-width: 0.024;
+  stroke-linecap: round;
+}
+
+.shot-map .shot .hit-area {
+  fill: transparent;
+  stroke: none;
+}
+
+.run-report figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--cs-text-dim);
+}
+
+.run-report figcaption span::before {
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.run-report figcaption .made::before {
+  content: "●";
+  color: var(--cs-go);
+}
+
+.run-report figcaption .missed::before {
+  content: "✕";
+  font-weight: 700;
+  color: var(--cs-bad);
+}
+
+.run-report figcaption .track::before {
+  content: "";
+  width: 14px;
+  height: 2px;
+  vertical-align: middle;
+  background: var(--cs-text-dim);
+}
+
+.run-report footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.run-report footer button:last-child {
+  margin-left: auto;
+}
+
+@media (max-width: 720px) {
+  .run-report .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .run-report figure {
+    max-width: 300px;
+  }
+}
+
+/* ---------------------------------------------------------------- Replay */
+
+.replay-bar {
+  position: absolute;
+  z-index: 5;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  color: var(--cs-text);
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-r-card);
+  box-shadow: var(--cs-float);
+  font: 13px var(--cs-font-body);
+}
+
+.replay-bar[hidden] {
+  display: none;
+}
+
+.replay-bar .play {
+  min-width: 68px;
+}
+
+.replay-bar button {
+  white-space: nowrap;
+}
+
+.replay-bar output {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-bar .rail {
+  position: relative;
+  flex: 1;
+  min-width: 80px;
+  height: 32px;
+}
+
+.replay-bar .rail input {
+  position: absolute;
+  inset: 8px 0 auto;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--cs-pick);
+}
+
+/* The thumb is 16px wide and stops at the ends, so the marks keep the same margins */
+.replay-bar .marks {
+  position: absolute;
+  inset: 0 8px;
+}
+
+.replay-bar .marks i {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 7px;
+  margin-left: -1px;
+  background: var(--cs-text-dim);
+  border-radius: 1px;
+}
+
+.replay-bar .marks .made {
+  background: var(--cs-go);
+}
+
+.replay-bar .marks .missed {
+  top: 3px;
+  height: 4px;
+  background: var(--cs-bad);
+}
+
+.replay-bar .marks .tip {
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--cs-pollen);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-report {
+    animation: none;
+  }
+}
