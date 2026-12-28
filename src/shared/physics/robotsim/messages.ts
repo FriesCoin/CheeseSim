@@ -7,6 +7,7 @@
 /** Messages between the page and the process that runs the robot (src/main/robotSim). */
 
 import type { Alliance } from "../GamePresets";
+import type { BotPhase, BotPlan } from "./Bots";
 import type { Fault } from "./Faults";
 import type { RobotSetup } from "./RobotSetup";
 import type { RobotSimView } from "./RobotSim";
@@ -31,6 +32,9 @@ export type ToSim =
   | { t: "faults"; faults: Fault[] }
   /** Share of the battery that is already gone (0 to 1). Restocking the field charges it again. */
   | { t: "used"; share: number }
+  /** Other robots on the field, and what the match is at for them (`left` = seconds until that ends). */
+  | { t: "others"; me: Alliance; plan: BotPlan }
+  | { t: "phase"; phase: BotPhase; left: number }
   | { t: "newMatch" }
   /** The human player puts a NECTAR in the LOADING ZONE. `spot` 0 to 4: where in it. */
   | { t: "nectar"; alliance: Alliance; spot: number }

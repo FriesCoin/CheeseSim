@@ -41,6 +41,8 @@ export type FieldMoment = {
   offWall: boolean;
   parked: boolean;
   still: boolean;
+  /** The other robots on the field: their LEAVE and PARK count for their alliance too. */
+  others?: { name: string; alliance: Alliance; offWall: boolean; parked: boolean }[];
 };
 
 export default class RunScore {
@@ -54,7 +56,7 @@ export default class RunScore {
   /** The TIP counters when this match began. */
   private tipsBefore: Record<Alliance, number> = { red: 0, blue: 0 };
   /** The autonomous' LEAVE and PARK points, once judged. */
-  private autoPoints: number | null = null;
+  private autoPoints: Record<Alliance, number> | null = null;
   private final: Record<Alliance, ScoreSide> | null = null;
 
   /** INIT was pressed. */
@@ -133,15 +135,23 @@ export default class RunScore {
   }
 
   private judgeAuto() {
-    this.autoPoints = this.leavePoints() + this.parkPoints();
+    const both = (alliance: Alliance) => this.leavePoints(alliance) + this.parkPoints(alliance);
+    this.autoPoints = { red: both("red"), blue: both("blue") };
   }
 
-  private leavePoints(): number {
-    return this.now?.offWall ? POINTS.leave : 0;
+  /** An alliance's robots, yours first. */
+  private robots(alliance: Alliance) {
+    if (this.now === null) return [];
+    const { me, offWall, parked, others = [] } = this.now;
+    return [{ name: TEAM.number, alliance: me, offWall, parked }, ...others].filter((r) => r.alliance === alliance);
   }
 
-  private parkPoints(): number {
-    return this.now?.parked ? POINTS.park : 0;
+  private leavePoints(alliance: Alliance): number {
+    return this.robots(alliance).filter((r) => r.offWall).length * POINTS.leave;
+  }
+
+  private parkPoints(alliance: Alliance): number {
+    return this.robots(alliance).filter((r) => r.parked).length * POINTS.park;
   }
 
   /** TELEOP is over: everything on the field counts. */
@@ -166,21 +176,20 @@ export default class RunScore {
 
   private side(alliance: Alliance): ScoreSide {
     if (this.final !== null) return this.final[alliance];
-    const { me, balls, tips } = this.now!;
-    const mine = alliance === me;
+    const { balls, tips } = this.now!;
     let pendingPark = 0;
-    if (mine && this.period === "AUTONOMOUS" && this.autoPoints === null) {
-      pendingPark = this.leavePoints() + this.parkPoints();
-    } else if (mine && this.period === "TELEOP" && this.secondsLeft() <= ENDGAME_SECONDS) {
-      pendingPark = this.parkPoints();
+    if (this.period === "AUTONOMOUS" && this.autoPoints === null) {
+      pendingPark = this.leavePoints(alliance) + this.parkPoints(alliance);
+    } else if (this.period === "TELEOP" && this.secondsLeft() <= ENDGAME_SECONDS) {
+      pendingPark = this.parkPoints(alliance);
     }
     const made = tips[alliance] - this.tipsBefore[alliance];
     return {
-      made: { ...NO_POINTS, leavePark: mine ? this.autoPoints ?? 0 : 0, hive: made * POINTS.tip },
+      made: { ...NO_POINTS, leavePark: this.autoPoints?.[alliance] ?? 0, hive: made * POINTS.tip },
       pending: { ...ballPoints(balls[alliance]), leavePark: pendingPark },
       tips: made,
       toTip: balls[alliance].toTip,
-      names: mine ? [TEAM.number] : []
+      names: this.robots(alliance).map((r) => r.name)
     };
   }
 }

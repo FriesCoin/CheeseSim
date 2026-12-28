@@ -21,6 +21,7 @@ import MoonArena from "./field3d/MoonArena";
 import ObjectManager from "./field3d/ObjectManager";
 import Sharpness from "./field3d/Sharpness";
 import disposeObject from "./field3d/disposeObject";
+import BotManager from "./field3d/objectManagers/BotManager";
 import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
 import GhostManager from "./field3d/objectManagers/GhostManager";
 import HiveManager from "./field3d/objectManagers/HiveManager";
@@ -421,6 +422,9 @@ export default class Field3dRendererImpl {
         break;
       case "hive":
         manager = new HiveManager(...args);
+        break;
+      case "bot":
+        manager = new BotManager(...args);
         break;
     }
     manager.setResolution(this.resolutionVector);

@@ -127,6 +127,17 @@ export function drawField(
         })
       );
     }
+    for (const { name, alliance, pose, holding } of view.others)
+      objects.push({
+        type: "bot",
+        name,
+        alliance,
+        holding,
+        pose: {
+          translation: [pose[0], pose[1], 0],
+          rotation: [Math.cos(pose[2] / 2), 0, 0, Math.sin(pose[2] / 2)]
+        }
+      });
     objects.push({ type: "trajectory", color: LAST_SHOT_COLOR, poses: still(view.lastShot) });
   }
   return { field, objects, score };
