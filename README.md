@@ -4,6 +4,8 @@
 
 [Get it running](#get-it-running) · [User guide](www/guide/guide.md) · [Build and release](BUILDING.md) · [Privacy](PRIVACY.md)
 
+![The Drive Sim with a robot on the BIOBUZZ field and FTC Dashboard beside it](.github/cheesescope.webp)
+
 ## What it does
 
 - **Runs your real OpModes.** It builds your Android Studio project and runs it against the real FTC SDK, with an emulated Control Hub, motors, servos, encoders, odometry, IMU and more.
