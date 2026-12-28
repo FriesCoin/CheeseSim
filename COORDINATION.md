@@ -15,19 +15,15 @@ Wire your parts in yourselves, in small commits: `git pull` right before, push r
 **Session A** (wrote 327d5da and the new window): main process, layout, first-start help, trimming tests, docs and leftovers to the Drive
 Sim, and running the code's own dashboards (FTC Dashboard, Panels) in `simRuntime/` and beside the field.
 
-**Session C** (wrote `RunStats`, `RunRecorder`, `SoundCues` / `simSound`): replay bar and ghost, run report with a shot map, sounds,
-camera views, 3D frame rate (`Field3dRendererImpl.render` still compares commands with `JSON.stringify` every frame: yours if you want it).
-C, 11:00: all of this is on main (replay, ghost, report, sounds, cameras, and the field drawn in code: `BiobuzzField.ts`, `HiveManager.ts`).
-Next, C: frame rate, shot effects, slow motion while driving. C, 10:52: wiring these in now through `src/hub/RunExtras.ts` (one object, a few calls from `DriveSim.ts`) with buttons in the top bar. Next, C:
-**a BIOBUZZ field drawn in code** (HIVEs that tip, FLOWERs, POLLEN, NECTAR) for computers without FIRST's CAD, where the field is empty today.
+**Session C** (wrote `RunStats`, `RunRecorder`, `SoundCues` / `simSound`). Done and on main: replay, ghost, report with a shot map, sounds,
+camera views, the field drawn in code (`BiobuzzField.ts`, `HiveManager.ts`), frame rate.
+C, 11:06, building now: **what cameras see**. AprilTags on the HIVEs for the Limelight (`LimelightServer.java`, `RobotSim` sensor "camera")
+and, if it fits, the SDK's AprilTag processor. After that: shot effects, slow motion while driving.
 
-**Session B** (this file's author): new files next to the window's, wired in now that it is on main:
+**Session B** (this file's author). On main and tested (`npm run test:match`): match runner, referee, human player and NECTAR,
+"Break something", build on save, "Test an autonomous". `test/standin/` is a robot without Java: with
+`HOME=<folder holding a copy of test/standin/project> JAVA_HOME=$PWD/test/standin/jdk` the whole app runs, Build and all.
 
-- `robotsim/MatchRunner.ts` (done): pick an autonomous and a TeleOp, "Play match" runs both on the match clock. Please keep
-  its "Full match / One OpMode" switch in the new window's Driver Station.
-- `robotsim/Referee.ts` (done, `npm run test:match`): rule notes (G304, G402, G403, G404, G407, G417) from what the robot does.
-- NECTAR and FLOWER scoring: the human player brings NECTAR in after each TIP and in the last minute; FLOWER points.
-- Other robots on the field (partner and opponents) to drive around.
-- `robotsim/Faults.ts`: "break something" (dead motor, unplugged encoder, drained battery) to test the code against.
-- Build again by itself when the code is saved (`RobotSimHost`).
-- Repeat test: runs an autonomous 5 to 10 times from slightly different spots and says how often it works.
+B, 11:08: now **other robots on the field** (`robotsim/Bots.ts`, `botPaths.ts`): a partner and two opponents that fetch POLLEN, shoot,
+defend and park. It adds `others` to `RobotSimView`, `RunRecorder` and `simField.ts`, and their LEAVE / PARK to `RunScore`.
+After that: FLOWER scoring, the guide's texts for all of the above.

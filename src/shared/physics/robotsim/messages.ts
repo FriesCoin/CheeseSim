@@ -29,6 +29,8 @@ export type ToSim =
   | { t: "jog"; device: string; value: number | null }
   /** Everything on the robot that is broken now. */
   | { t: "faults"; faults: Fault[] }
+  /** Share of the battery that is already gone (0 to 1). Restocking the field charges it again. */
+  | { t: "used"; share: number }
   | { t: "newMatch" }
   /** The human player puts a NECTAR in the LOADING ZONE. `spot` 0 to 4: where in it. */
   | { t: "nectar"; alliance: Alliance; spot: number }
@@ -39,6 +41,8 @@ export type FromSim =
   | { t: "project"; folder: string; name: string; configs: { name: string; path: string }[] }
   | { t: "config"; name: string; xml: string }
   | { t: "status"; s: "off" | "building" | "starting" | "ready" | "error"; text: string; detail?: string }
+  /** A file of the project's code was saved. */
+  | { t: "saved" }
   | { t: "ready"; ops: OpModeInfo[]; devices: string[] }
   | { t: "state"; s: "init" | "running" | "stopped"; name: string; err?: string; stack?: string }
   | { t: "tel"; lines: string[] }

@@ -9,8 +9,14 @@ import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Config3dRobot } from "../../../CheeseScopeAssets";
 import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
+import { SHADOW_ONLY } from "../ObjectManager";
 import optimizeGeometries from "../OptimizeGeometries";
+import thinOut from "../thinOut";
 import { prepareTransfer } from "./prepareTransfer";
+
+/** The smallest detail worth drawing (m). Cinematic draws the CAD as it is. */
+const DETAIL = { standard: 0.002, "low-power": 0.005 };
+const SHADOW_DETAIL = 0.008;
 
 self.onmessage = (event) => {
   // WORKER SETUP
@@ -57,6 +63,21 @@ self.onmessage = (event) => {
       if (optimized.transparent.length > 0) sceneMeshes.push(optimized.transparent[0]);
       // Tag plates (e.g. the sim's HIVE models) stay separate so RobotManager can give them real AprilTags
       optimized.aprilTags.forEach((mesh) => sceneMeshes.push(mesh));
+      if (mode !== "cinematic") {
+        for (const mesh of [optimized.normal[0], optimized.transparent[0]]) {
+          if (mesh !== undefined) mesh.geometry = thinOut(mesh.geometry, DETAIL[mode]);
+        }
+      }
+      if (mode === "standard" && optimized.normal.length > 0) {
+        // Its shadow is drawn from an even lighter copy, which only the light can see
+        const shadow = new THREE.Mesh(
+          thinOut(optimized.normal[0].geometry, SHADOW_DETAIL),
+          new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })
+        );
+        shadow.geometry.deleteAttribute("color");
+        shadow.name = SHADOW_ONLY;
+        sceneMeshes.push(shadow);
+      }
       meshes.push(sceneMeshes.map((mesh) => mesh.toJSON()));
     }
 

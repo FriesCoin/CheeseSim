@@ -414,6 +414,11 @@ export class RobotSim {
     for (const a of [...this.motors, ...this.servos]) if (a.device.name === device) a.jog = value;
   }
 
+  /** @param share How much of the battery is already gone (0 to 1). */
+  setBatteryUsed(share: number) {
+    this.usedAmpHours = share * this.setup.battery.ampHours;
+  }
+
   /** What is broken now, in place of what was. */
   setFaults(faults: Fault[]) {
     const has = (kind: Fault["kind"], device = "") => faults.some((f) => f.kind === kind && f.device === device);

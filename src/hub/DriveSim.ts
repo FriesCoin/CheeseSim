@@ -20,6 +20,7 @@ import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
 import HumanPlayer from "../shared/physics/robotsim/HumanPlayer";
 import MatchRunner from "../shared/physics/robotsim/MatchRunner";
 import Referee from "../shared/physics/robotsim/Referee";
+import RepeatTest from "../shared/physics/robotsim/RepeatTest";
 import {
   Mechanism,
   RobotSetup,
@@ -39,6 +40,7 @@ import { openCadPartPicker } from "./cadPartPicker";
 import FaultPanel from "./faultPanel";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
 import { showNotes } from "./refereeNotes";
+import RepeatPanel from "./repeatPanel";
 import RobotHardwarePanel from "./robotHardware";
 import { fieldNotice, robotChoices, robotModel } from "./simField";
 
@@ -58,6 +60,8 @@ type Config = {
   startAt: StartChoice;
   start: StartPose;
   project: string;
+  /** Build again when the project's code is saved. */
+  autoBuild: boolean;
   /** The Driver Station plays a full match, or one OpMode at a time. */
   playing: "match" | "single";
   /** The OpModes picked, by class name: for one at a time, and the match's autonomous and TeleOp. */
@@ -76,6 +80,7 @@ function newConfig(): Config {
     startAt: "blue",
     start: { x: -1.2, y: -1.2, headingDeg: 0 },
     project: "",
+    autoBuild: true,
     playing: "match",
     opMode: "",
     matchAuto: "",
@@ -94,6 +99,7 @@ function mergeConfig(saved: any): Config {
     startAt: saved.startAt === "red" || saved.startAt === "custom" ? saved.startAt : "blue",
     start: { ...base.start, ...saved.start },
     project: typeof saved.project === "string" ? saved.project : "",
+    autoBuild: saved.autoBuild !== false,
     playing: saved.playing === "single" ? "single" : "match",
     opMode: typeof saved.opMode === "string" ? saved.opMode : "",
     matchAuto: typeof saved.matchAuto === "string" ? saved.matchAuto : "",
@@ -153,6 +159,20 @@ export default class DriveSim {
     }
   });
 
+  /** The code was saved while an OpMode ran: build when it ends. */
+  private buildDue = false;
+  private repeat = new RepeatTest({
+    place: (start, used) => {
+      this.resetField();
+      this.post({ t: "used", share: used });
+      this.post({ t: "place", start });
+    },
+    init: () => this.initOpMode(this.config.matchAuto),
+    start: () => this.post({ t: "start" }),
+    stop: () => this.sendStop()
+  });
+  private repeatPanel: RepeatPanel;
+
   private pads: Pad[] = [];
   private lastPad = "";
   private lastPadMs = 0;
@@ -192,6 +212,10 @@ export default class DriveSim {
       () => this.config.setup,
       (faults) => this.post({ t: "faults", faults })
     );
+    this.repeatPanel = new RepeatPanel(this.el.repeat, this.repeat, (count) => {
+      this.repeat.begin(count, this.startPose());
+      this.refreshSide();
+    });
     this.sendSetup();
     this.post({ t: "run", on: true });
     if (this.config.project !== "") this.post({ t: "project", folder: this.config.project });
@@ -257,6 +281,7 @@ export default class DriveSim {
         // In a full match the clock runs on whatever the OpMode does; otherwise it starts and stops with it
         if (this.match.isOn()) this.match.onOpMode(m.s, this.isAuto(m.name));
         else if (this.opState?.state !== m.s) this.followOpMode(m.s, m.name);
+        this.repeat.onOpMode(m.s, m.err ?? null);
         if (this.opState?.state !== "running" && m.s === "running") this.runStart = this.clock;
         if (m.s === "init") {
           this.el.telemetry.textContent = "";
@@ -269,6 +294,11 @@ export default class DriveSim {
           this.opState = { name: m.name || this.opState?.name || "", state: m.s, error: m.err };
         }
         if (m.err) this.addLog(m.err + (m.stack ? "\n" + m.stack : ""), true);
+        this.buildIfDue();
+        break;
+      case "saved":
+        this.buildDue = this.config.autoBuild;
+        this.buildIfDue();
         break;
       case "tel":
         this.el.telemetry.textContent = m.lines.join("\n");
@@ -369,8 +399,9 @@ export default class DriveSim {
     if (op !== undefined) this.post({ t: "init", cls: op.cls, name: op.name });
   }
 
-  /** Ends the match being played, if any. Its clock and points stay as they are. */
+  /** Ends the match being played, if any (its clock and points stay as they are), or the repeat test. */
   private endMatch() {
+    this.repeat.cancel();
     if (!this.match.isOn()) return;
     this.match.cancel();
     this.runScore.stop();
@@ -399,11 +430,18 @@ export default class DriveSim {
       this.referee = new Referee(this.config.setup);
       this.human.newMatch();
     }
+    const swung = this.view?.hives.some((h, i) => Math.abs(h.quaternion[2] - v.hives[i].quaternion[2]) > 1e-5) ?? false;
     this.lastViewT = v.t;
     this.view = v;
     this.updateScore(v);
     this.match.update(this.clock);
     this.faults.update(this.clock);
+    if (this.repeat.isOn()) {
+      const still = Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2;
+      const resting = still && !swung && v.shots.every((shot) => shot.result !== "air");
+      this.repeat.update(this.clock, this.runScore.toLiveScore(null), v, resting);
+      if (!this.repeat.isOn()) this.refreshSide();
+    }
     this.extras.onView(v, {
       clock: this.clock,
       me: this.alliance(),
@@ -460,6 +498,14 @@ export default class DriveSim {
     const click = (name: string, action: () => void) => this.el[name].addEventListener("click", action);
     click("pick", () => this.post({ t: "pickProject" }));
     click("build", () => this.build());
+    const autoBuild = this.el.autoBuild as HTMLInputElement;
+    autoBuild.checked = this.config.autoBuild;
+    autoBuild.addEventListener("change", () => {
+      this.config.autoBuild = autoBuild.checked;
+      this.buildDue = false;
+      this.save();
+      this.refreshSide();
+    });
     this.side.querySelectorAll<HTMLElement>("[data-playing]").forEach((b) =>
       b.addEventListener("click", () => {
         this.config.playing = b.dataset.playing as Config["playing"];
@@ -537,7 +583,19 @@ export default class DriveSim {
     );
   }
 
+  /** The code was saved: build it, unless an OpMode is running. */
+  private buildIfDue() {
+    if (!this.buildDue || this.busy() || this.status.s === "building") return;
+    this.build();
+  }
+
+  /** An OpMode, a match or a repeat test is going on. */
+  private busy(): boolean {
+    return this.opActive() || this.match.isOn() || this.repeat.isOn();
+  }
+
   private build() {
+    this.buildDue = false;
     this.stopOpMode();
     this.loadedHardware = this.hardwareKey();
     this.sendSetup();
@@ -655,13 +713,20 @@ export default class DriveSim {
     select.value = value;
   }
 
-  /** What to do before INIT or Play match can be pressed (null = nothing). */
-  private blocked(): string | null {
+  /** What to do before any OpMode can run (null = nothing). */
+  private notReady(): string | null {
     if (this.projectName === "") return "Choose your robot project first.";
     if (this.status.s === "building" || this.status.s === "starting") return "Loading your code…";
     if (this.ops.length === 0) return "Press Build to load your code.";
     if (this.loadedHardware !== this.hardwareKey())
       return "The ports changed. Press Build so your code sees the new configuration.";
+    return null;
+  }
+
+  /** What to do before INIT or Play match can be pressed (null = nothing). */
+  private blocked(): string | null {
+    const first = this.notReady();
+    if (first !== null) return first;
     if (this.config.playing === "single") return this.config.opMode === "" ? "Choose an OpMode." : null;
     for (const [auto, picked, kind] of [
       [true, this.config.matchAuto, "an autonomous"],
@@ -711,7 +776,8 @@ export default class DriveSim {
     this.side.querySelectorAll<HTMLElement>("[data-body]").forEach((b) => (b.hidden = b.dataset.body !== this.page));
     side.project.textContent = this.projectName === "" ? "No project chosen" : this.projectName;
     side.project.title = this.config.project;
-    side.status.textContent = this.status.text;
+    side.status.textContent =
+      this.buildDue && this.busy() ? "Your code changed. It builds when this OpMode ends." : this.status.text;
     side.status.className = "status " + COLORS_OF[this.status.s];
     const detail = this.opState?.error ?? this.status.detail ?? "";
     side.detail.textContent = detail;
@@ -741,8 +807,8 @@ export default class DriveSim {
     const single = this.config.playing === "single";
     side.matchOps.hidden = side.play.hidden = single;
     side.ops.hidden = side.init.hidden = side.start.hidden = !single;
-    const match = this.match.isOn();
-    const active = this.opActive() || match;
+    const match = this.match.isOn() || this.repeat.isOn();
+    const active = this.busy();
     this.side.querySelectorAll<HTMLButtonElement>("[data-playing]").forEach((b) => (b.disabled = active));
     this.side.querySelectorAll<HTMLButtonElement>("[data-start]").forEach((b) => (b.disabled = match));
     const why = this.blocked();
@@ -809,6 +875,8 @@ export default class DriveSim {
       if (this.logDirty && this.page === "log") this.showLog();
       if (this.match.isOn()) this.showWhy("");
       showNotes(this.el.referee, this.referee.getNotes());
+      const unready = this.notReady() ?? (this.config.matchAuto === "" ? "Choose an autonomous under Full match." : "");
+      this.repeatPanel.refresh(this.busy() && !this.repeat.isOn() ? "Stop the OpMode first." : unready);
       this.extras.refresh();
     }
     const next = this.config.playing === "single" ? this.ops.find((o) => o.cls === this.config.opMode) : undefined;

@@ -22,6 +22,7 @@ import { Fault, possibleFaults, surpriseFault } from "../../src/shared/physics/r
 import HumanPlayer from "../../src/shared/physics/robotsim/HumanPlayer";
 import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
 import Referee from "../../src/shared/physics/robotsim/Referee";
+import RepeatTest, { RepeatRun, summarize } from "../../src/shared/physics/robotsim/RepeatTest";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
 import RunScore, { FieldMoment } from "../../src/shared/physics/robotsim/RunScore";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
@@ -531,6 +532,114 @@ console.log("\nBroken parts");
     "a surprise can be anything on the list",
     kinds.size === 5 && possibleFaults(setup).length > 20,
     [...kinds].join(", ")
+  );
+}
+
+// ---------------------------------------------------------------- An autonomous, many times
+console.log("\nRepeat test");
+{
+  const said: string[] = [];
+  const spots: { x: number; y: number; headingDeg: number; used: number }[] = [];
+  let time = 0;
+  let rolls = 0;
+  const test = new RepeatTest(
+    {
+      place: (start, used) => spots.push({ ...start, used }),
+      init: () => said.push("init"),
+      start: () => said.push("start " + time.toFixed(1)),
+      stop: () => said.push("stop " + time.toFixed(1))
+    },
+    () => ((rolls++ * 37) % 100) / 100
+  );
+  const side = (made: number, tips: number) => ({
+    made: { ...NO_POINTS, hive: made },
+    pending: NO_POINTS,
+    tips,
+    toTip: 3,
+    names: []
+  });
+  /** `end` = seconds into a run at which the code finishes (null = it never does). */
+  const watch = (seconds: number, end: number | null, points: number, error: string | null = null) => {
+    let began = -1;
+    let handled = said.length;
+    for (const until = time + seconds; time < until && test.isOn(); time += 0.015) {
+      for (; handled < said.length; handled++) {
+        if (said[handled] === "init") test.onOpMode("init");
+        else if (said[handled].startsWith("start")) began = time;
+        else test.onOpMode("stopped");
+      }
+      if (began >= 0 && end !== null && time - began >= end) {
+        began = -1;
+        test.onOpMode("stopped", error);
+      }
+      const score = {
+        me: "blue" as const,
+        period: "AUTONOMOUS" as const,
+        clock: 0,
+        red: side(0, 0),
+        blue: side(points, 1)
+      };
+      test.update(time, score, { scored: 3, fired: 4 }, true);
+    }
+  };
+  test.begin(3, BIOBUZZ.starts.blue);
+  said.length = 0;
+  test.onOpMode("init");
+  watch(200, 8, 28);
+  const runs = test.getRuns();
+  check(
+    "an autonomous that finishes early isn't waited for",
+    runs.length === 3 &&
+      !test.isOn() &&
+      runs.every((r) => r.points === 28 && Math.abs(r.ended! - 8) < 0.1) &&
+      time < 45,
+    `${time.toFixed(0)} s for 3 runs`
+  );
+  const { x, y, headingDeg } = BIOBUZZ.starts.blue;
+  check(
+    "the first run is on the exact spot, the others are a little off, and still at the wall",
+    spots[0].x === x &&
+      spots[0].y === y &&
+      spots.slice(1).every((s) => Math.abs(s.x - x) < 0.012 && Math.abs(s.y - y) < 0.03 && s.y !== y && s.used > 0) &&
+      spots.slice(1).every((s) => Math.abs(s.headingDeg - headingDeg) <= 1.5),
+    JSON.stringify(spots[1])
+  );
+  test.begin(1, BIOBUZZ.starts.blue);
+  said.length = 0;
+  test.onOpMode("init");
+  const before = time;
+  watch(60, null, 3);
+  check(
+    "one that never ends is stopped after 30 s",
+    said.length === 2 && Number(said[1].split(" ")[1]) - Number(said[0].split(" ")[1]) >= 30 && time - before < 34,
+    said.join(", ")
+  );
+  test.begin(5, BIOBUZZ.starts.blue);
+  said.length = 0;
+  test.onOpMode("init");
+  watch(4, null, 0);
+  test.cancel();
+  check("STOP ends the test and keeps what it had", !test.isOn() && test.getRuns().length === 0);
+
+  const make = (points: number, tips = 1, leavePark = 8, error: string | null = null): RepeatRun => ({
+    points,
+    tips,
+    leavePark,
+    scored: 4,
+    fired: 4,
+    ended: 8,
+    error
+  });
+  const words = (list: RepeatRun[]) => summarize(list)?.words ?? "";
+  check(
+    "it says in words how steady an autonomous is",
+    words([make(28), make(28), make(28)]).startsWith("The same 28 points every time") &&
+      words([make(28), make(8, 0), make(8, 0), make(28)]).includes("HIVE TIPs") &&
+      words([make(28), make(28), make(3, 0, 3, "NullPointerException")]).startsWith(
+        "1 of 3 runs ended with an error"
+      ) &&
+      summarize([]) === null,
+    words([make(28), make(8, 0), make(8, 0), make(28)])
   );
 }
 

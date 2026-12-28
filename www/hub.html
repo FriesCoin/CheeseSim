@@ -89,6 +89,9 @@
               Build
             </button>
           </div>
+          <label class="form-row checkbox" title="So the sim always runs what you last wrote"
+            ><input type="checkbox" data-el="autoBuild" /><span>Build again when I save my code</span></label
+          >
           <div data-el="status" class="status"></div>
           <pre data-el="detail" class="code-box" hidden></pre>
 
@@ -171,8 +174,19 @@
           </div>
 
           <details class="keys">
+            <summary>Test an autonomous</summary>
+            <div class="note">
+              Runs the autonomous picked above many times, with the robot put down a little differently and the battery
+              a little emptier each time, and says how often it works.
+            </div>
+            <div data-el="repeat"></div>
+          </details>
+
+          <details class="keys">
             <summary>Break something</summary>
-            <div class="note">See how your code and your drivers cope when a cable comes loose or a servo burns out.</div>
+            <div class="note">
+              See how your code and your drivers cope when a cable comes loose or a servo burns out.
+            </div>
             <div data-el="faults"></div>
           </details>
 

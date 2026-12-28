@@ -15,7 +15,7 @@ import {
 } from "../../../geometry";
 import type { Field3dRobot } from "../../Field3dRenderer";
 import { applyAprilTagPlate, isAprilTagPlate } from "../FtcFieldDetail";
-import ObjectManager from "../ObjectManager";
+import ObjectManager, { SHADOW_ONLY } from "../ObjectManager";
 import ResizableInstancedMesh from "../ResizableInstancedMesh";
 
 /** Draws a robot model (or a HIVE bar) and its moving parts. */
@@ -88,7 +88,12 @@ export default class RobotManager extends ObjectManager<Field3dRobot> {
             const meshes = scene.map((json) => loader.parse(json) as THREE.Mesh);
             // Real AprilTags on any tag plates (shared material, so every instance gets them)
             meshes.filter(isAprilTagPlate).forEach((mesh) => applyAprilTagPlate(mesh, this.mode));
-            return new ResizableInstancedMesh(this.root, meshes, new Array(meshes.length).fill(true));
+            const stand = meshes.some((mesh) => mesh.name === SHADOW_ONLY);
+            return new ResizableInstancedMesh(
+              this.root,
+              meshes,
+              meshes.map((mesh) => !stand || mesh.name === SHADOW_ONLY)
+            );
           });
           this.requestRender();
           this.loadingEnd();

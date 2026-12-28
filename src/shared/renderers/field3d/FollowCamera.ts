@@ -43,8 +43,8 @@ export default class FollowCamera {
     const eye = new THREE.Vector3();
     const at = new THREE.Vector3();
     if (index === BEHIND_ROBOT) {
-      eye.copy(place).addScaledVector(ahead, -1.45).setY(1.05);
-      at.copy(place).addScaledVector(ahead, 0.75).setY(0.35);
+      eye.copy(place).addScaledVector(ahead, -1.55).setY(1.15);
+      at.copy(place).addScaledVector(ahead, 0.35).setY(0.2);
     } else if (index === FROM_ABOVE) {
       // The whole field fits; it leans a little toward the robot
       at.copy(place).multiplyScalar(0.12).setY(0);
