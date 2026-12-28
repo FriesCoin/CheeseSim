@@ -35,16 +35,17 @@ import { Client, FileEntry, Stats } from "ssh2";
 import { Readable, Writable } from "stream";
 import { pathToFileURL } from "url";
 import ButtonRect from "../../shared/ButtonRect";
+import { CheeseScopeAssets } from "../../shared/CheeseScopeAssets";
 import { ensureThemeContrast } from "../../shared/Colors";
 import ExportOptions from "../../shared/ExportOptions";
 import { Field2dCameraMode } from "../../shared/Field2dCameraMode";
 import LineGraphFilter from "../../shared/LineGraphFilter";
 import NamedMessage from "../../shared/NamedMessage";
 import Preferences, { DEFAULT_PREFS, getLiveModeName, LiveMode, mergePreferences } from "../../shared/Preferences";
-import { CheeseScopeAssets } from "../../shared/CheeseScopeAssets";
 import { SourceListConfig, SourceListItemState, SourceListTypeMemory } from "../../shared/SourceListConfig";
 import TabType, { getDefaultTabTitle, getNewTabTypes, getTabAccelerator, getTabIcon } from "../../shared/TabType";
 import { BUILD_DATE, COPYRIGHT, DISTRIBUTION, Distribution } from "../../shared/buildConstants";
+import { PREFERENCES_WIDTH, PROMPT_WIDTH, promptHeight } from "../../shared/dialogSizes";
 import { Units } from "../../shared/units";
 import { createUUID, formatDate } from "../../shared/util";
 import DEFAULT_DS_LAYOUT from "../lite/dsLayout";
@@ -77,6 +78,7 @@ import {
 } from "./ElectronConstants";
 import StateTracker, { ApplicationState, SatelliteWindowState, WindowState } from "./StateTracker";
 import { VideoProcessor } from "./VideoProcessor";
+import { handleAsk, stopAsk } from "./ask";
 import { getAssetDownloadStatus, startAssetDownloadLoop } from "./assetDownloader";
 import { createAssetFolders, getUserAssetsPath, loadAssets } from "./assetLoader";
 import {
@@ -89,14 +91,13 @@ import {
   saveBetaWelcomeComplete,
   shouldPromptBetaSurvey
 } from "./betaUtil";
+import { renameOldFields } from "./carryOver";
 import { CinematicMain } from "./cinematicMain";
 import { CinematicServer } from "./cinematicServer";
 import { countInstallOnce } from "./installCount";
-import { copyBundledOwlet } from "./owletStorage";
 import { checkHootIsPro, convertHoot, CTRE_LICENSE_URL } from "./owletInterface";
+import { copyBundledOwlet } from "./owletStorage";
 import { importRobotCad, promptRobotCad } from "./robotCad";
-import { handleAsk, stopAsk } from "./ask";
-import { renameOldFields } from "./carryOver";
 import { handleRobotSim, stopRobotSim } from "./robotSim";
 import { listRuns } from "./runsFolder";
 import {
@@ -1642,9 +1643,12 @@ setInterval(() => {
   });
 }, RLOG_HEARTBEAT_DELAY_MS);
 
+/** Behind a window until its page has loaded: --cs-window in www/tokens.css. */
+const WINDOW_COLORS = { dark: "#1a1228", light: "#e7dcf5" };
+
 /**
- * CheeseScope is black and gold: "Match System" (the old default, still in saved prefs) shows the
- * dark theme too. Only an explicit "Always Light" gives the light theme.
+ * CheeseScope is dark by default: "Match System" (the old default, still in saved prefs) shows the dark theme too. Only an
+ * explicit "Light" gives the light theme.
  */
 function appThemeSource(theme: Preferences["theme"]): "light" | "dark" {
   return theme === "light" ? "light" : "dark";
@@ -3007,7 +3011,7 @@ function openGuide(section?: string) {
     minHeight: 300,
     title: "How to Use CheeseScope",
     icon: WINDOW_ICON,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0b0a06" : "#f3eed3",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? WINDOW_COLORS.dark : WINDOW_COLORS.light,
     show: false
   });
   guideWindow.setMenu(null);
@@ -3093,7 +3097,7 @@ function createHubWindow(state?: WindowState, layoutOverride?: any) {
     case "win32":
       // CheeseScope uses a solid themed background instead of acrylic: the half-transparent
       // sidebar over acrylic showed whatever was behind the window and turned the sidebar gray.
-      prefs.backgroundColor = nativeTheme.shouldUseDarkColors ? "#0b0a06" : "#f3eed3"; // Seattle Solvers paper
+      prefs.backgroundColor = nativeTheme.shouldUseDarkColors ? WINDOW_COLORS.dark : WINDOW_COLORS.light;
       prefs.titleBarStyle = "hidden";
       let overlayOptions: TitleBarOverlay = {
         color: "#00000000",
@@ -3317,8 +3321,8 @@ function createEditRangeWindow(
   callback: (range: [number, number]) => void
 ) {
   const editWindow = new BrowserWindow({
-    width: 300,
-    height: 108,
+    width: PROMPT_WIDTH,
+    height: promptHeight(2),
     useContentSize: true,
     resizable: false,
     icon: WINDOW_ICON,
@@ -3363,8 +3367,8 @@ function createUnitConversionWindow(
   callback: (unitConversion: Units.UnitConversionPreset | null) => void
 ) {
   const unitConversionWindow = new BrowserWindow({
-    width: 300,
-    height: 162,
+    width: PROMPT_WIDTH,
+    height: promptHeight(4),
     useContentSize: true,
     resizable: false,
     icon: WINDOW_ICON,
@@ -3408,8 +3412,8 @@ function createRenameTabWindow(
   callback: (newName: string) => void
 ) {
   const renameTabWindow = new BrowserWindow({
-    width: 300,
-    height: 81,
+    width: PROMPT_WIDTH,
+    height: promptHeight(1),
     useContentSize: true,
     resizable: false,
     icon: WINDOW_ICON,
@@ -3449,8 +3453,8 @@ function createRenameTabWindow(
  */
 function createEditFovWindow(parentWindow: Electron.BrowserWindow, fov: number, callback: (newFov: number) => void) {
   const editFovWindow = new BrowserWindow({
-    width: 300,
-    height: 81,
+    width: PROMPT_WIDTH,
+    height: promptHeight(1),
     useContentSize: true,
     resizable: false,
     icon: WINDOW_ICON,
@@ -3495,8 +3499,8 @@ function createExportWindow(
   currentLogPath: string | null
 ) {
   const exportWindow = new BrowserWindow({
-    width: 300,
-    height: 189,
+    width: PROMPT_WIDTH,
+    height: promptHeight(5),
     useContentSize: true,
     resizable: false,
     icon: WINDOW_ICON,
@@ -3764,10 +3768,8 @@ function openPreferences(parentWindow: Electron.BrowserWindow) {
     return;
   }
 
-  const width = 400;
-  const optionRows = 13;
-  const titleRows = 2;
-  const height = optionRows * 27 + titleRows * 34 + 54;
+  const width = PREFERENCES_WIDTH;
+  const height = promptHeight(11, 2);
   prefsWindow = new BrowserWindow({
     width: width,
     height: height,

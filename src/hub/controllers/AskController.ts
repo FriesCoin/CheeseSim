@@ -47,7 +47,7 @@ export default class AskController implements TabController {
   private CHAT = el("section", "ask-chat");
   private MESSAGES = el("div", "ask-messages");
   private INPUT = el("textarea");
-  private SEND = el("button", "ask-send", "Ask");
+  private SEND = el("button", "ask-send primary", "Ask");
   private MANUAL = el("button", "", "Add official manual…");
   private REMOVE = document.createElement("button");
   private FOOT = el("p", "ask-foot");
@@ -94,10 +94,11 @@ export default class AskController implements TabController {
       this.send({ t: "forget" });
       this.INPUT.focus();
     });
-    const file = el("button", "", "Show model file");
+    const file = el("button", "quiet", "Show model file");
     file.title = "Copy this file to a USB drive to set up Ask on another computer";
     file.addEventListener("click", () => this.send({ t: "showFile" }));
     const remove = this.REMOVE;
+    remove.className = "quiet";
     remove.textContent = "Remove model…";
     remove.addEventListener("click", () => this.send({ t: "remove" }));
     head.append(
@@ -247,7 +248,7 @@ export default class AskController implements TabController {
         );
       }
       if (state.error !== undefined) box.append(el("p", "ask-bad", state.error));
-      const pick = el("button", "ask-primary", "Choose the model file…");
+      const pick = el("button", "primary", "Choose the model file…");
       pick.addEventListener("click", () => this.send({ t: "pickFile" }));
       const row = el("div", "ask-row");
       row.append(pick);

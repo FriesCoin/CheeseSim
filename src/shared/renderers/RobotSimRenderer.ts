@@ -129,7 +129,7 @@ export default class RobotSimRenderer implements TabRenderer {
             '">' +
             esc(op.name) +
             " · " +
-            (op.state === "init" ? "INIT" : op.state === "running" ? "RUNNING " + clock(op.seconds) : "STOPPED") +
+            (op.state === "init" ? "Init" : op.state === "running" ? "Running " + clock(op.seconds) : "Stopped") +
             "</span>") +
         "</div>" +
         '<div class="row stats">' +

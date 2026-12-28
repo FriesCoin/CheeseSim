@@ -70,7 +70,7 @@ npm run downloads            # or: npm run downloads -- owner/repo   (GITHUB_TOK
 - **Auto Check tab** (`src/shared/physics/AutoShotCheck.ts`, `src/hub/autoShotExtract.ts`, `AutoCheckController`/`AutoCheckRenderer`): when a robot-sim log opens, it pulls each launch out of the log (`RealOutputs/Sim/Launch/count` + `Field/Pollen` tracks) and re-flies it in CheeseScope physics three ways: no spin, with Magnus spin, and Monte Carlo with every Shot Lab error source turned on. Results go to `/CheeseSim/AutoCheck/*` and the Telemetry .md report.
 - **Sim/telemetry tabs**: `src/hub/controllers/{ShotLab,DriveSim,Telemetry}Controller.ts` + `src/shared/renderers/{ShotLab,DriveSim,Telemetry}Renderer.ts`; shared settings panel in `src/hub/controllers/SimForm.ts`; Monte Carlo runs off the UI thread in `src/hub/shotLabWorker.ts`.
 - **`src/shared/physics/GamePresets.ts`**: season presets. `BIOBUZZ` (2026-27) holds HIVE CELLs, FLOWERS, zones, frame legs and pieces from Competition Manual TU10. Sim frame: center origin, +X toward the blue wall, +Y away from the audience. Logged positions are converted to FTC's traditional frame (`simToLogTranslation`) so they line up on the official `Field2d/Field3d_20262027FTCFieldV1` assets. Those come from FIRST's field CAD and are not committed: they live in `lite/static/bundledAssets/` (gitignored, with `Field3d_BioBuzzSim` and `Robot_BioBuzzHive*`), which `package.json` build.files ships in installers (build on a machine where it is filled) and which `assetLoader.ts` also reads (`DOWNLOADED_LITE_ASSETS`).
-- **`www/theme.css`**: the CheeseScope theme layer (color tokens for light/dark, loaded after the upstream CSS). Change the accent here to re-brand; canvas/WebGL renderers read the same tokens via `src/shared/themeColors.ts`.
+- **`www/tokens.css`**: every color, font and shape (light + dark), loaded by every window through `global.css`. Re-brand here; canvas/WebGL code reads the same values via `src/shared/themeColors.ts` (`themeColor`, `uiFont`). `controls.css` = buttons and fields everywhere, `theme.css` = our look on the AdvantageScope parts, `sim-tabs.css` = our own tabs and dialogs.
 - **`icons/`**: Application icons and branding assets for FTC Team 11997 Chopped Cheese in Space.
 
 ---
@@ -128,11 +128,16 @@ CheeseScope watches). Per-computer setup:
 
 ---
 
-## 🎨 Seattle Solvers branding & telemetry reports
+## 🎨 Look, 3D scene & telemetry reports
 
-- **Look:** `www/theme.css` uses seattlesolvers.com's design tokens (gold `#f2ce00` on `#0b0a06` / cream `#fcf9de`,
-  square corners) and its fonts, bundled in `www/fonts/` (Orbitron, Inter, Azeret Mono; SIL OFL). Logo:
-  `www/symbols/logo.svg`. The 2D sim canvases use the same palette (alliance red/blue kept).
+- **Look:** soft plum ground, big rounded buttons, sentence case. Each team color has one job: **purple** (`--cs-pick`) marks where you are
+  (selected tab, picked row, switched-on option), **green** (`--cs-go`) is what to press and what went right. Red and blue are only the
+  alliances, coral (`--cs-bad`) is stop / record / a miss. Fonts in `www/fonts/` (SIL OFL): Rubik for text, Bagel Fat One for names and
+  titles only, M PLUS 1 Code for code and logs only.
+  A `<button>` with words already looks right; add `primary` (one per view), `stop`, `quiet` or `active`, and `segmented` on a row of
+  choices. No all-caps labels, no colored side stripes on cards. Equal-width digits (`tabular-nums`) only on numbers: in Rubik they also
+  widen parentheses. The striped awning (`www/symbols/awning.svg`) hangs over the sidebar and dialogs; don't add it elsewhere.
+  Small dialogs: `www/prompts.css`, with their window sizes in `src/shared/dialogSizes.ts` (change both together).
 - **Telemetry reports:** Telemetry tab → ● Record (marks a window) → ⬇ Download .md. Built by `src/hub/telemetryReport.ts`,
   saved through the `export-telemetry-report` main-process message.
 - **Plain mode:** View → Plain Mode (`plainMode` pref) hides the CheeseScope tabs from New Tab, closes
@@ -172,8 +177,8 @@ CheeseScope watches). Per-computer setup:
   frame; the taken ball is the lowest in the column the wedge faces). It only draws; the log's data is untouched.
 - **Live score:** `src/hub/liveScore.ts` computes the AUTO score at the playhead for a robot-code sim log (HIVE TIP 20 from the
   `Sim/Hive/{red,blue}Tips` counters, LEAVE 3 / PARK 5 from the robot pose against the wall and the alliance LOADING ZONE; Table 10-2).
-  `Field3dController.getCommand` adds `liveScore` to the command and `Field3dRenderer.updateScoreHud` draws the FTC-style scoreboard
-  (`div.field-3d-score` in `renderers.css`). Works per run under a merge prefix, so Multi Field panes each show their own.
+  `Field3dController.getCommand` adds `liveScore` to the command and `src/shared/renderers/MatchHud.ts` draws the scoreboard (`www/match-hud.css`):
+  a bar at the bottom with red | clock | blue and how many more POLLEN tip each HIVE (`hiveLoad.ts`). Works per run under a merge prefix.
 - **Drive Competition = the auto sim's field:** `DriveSimController` owns a hidden normal `Field3dController` whose sources come from the
   3D Field tab of `www/layouts/biobuzz-sim.json` (`loadLayoutTab` / `applyFieldState`), with `RealOutputs/Field/*` remapped to
   `/CheeseSim/Drive/Field/*` (Pose keeps `/CheeseSim/Drive/Pose`). So the field (`TIPPING_FIELD_ID` when installed), robot CAD,
@@ -195,10 +200,10 @@ CheeseScope watches). Per-computer setup:
   2D intake (tests only).
 - **Auto Check tuning:** each shot also gets where it crosses the CELL mouth (with spin) and the exit speed that
   centers it (`centeringExitSpeed`), with its hit chance under match error ("Tune" column, "With tuned speeds" card).
-- **3D backdrop:** `src/shared/renderers/field3d/BeachArena.ts`: a beach at an orange sunset around every 3D field (and so the
-  Drive Competition): sunset sky dome (sun toward -Y in the arena frame, clouds, far islands), moving ocean with the sun's glitter path, a sand
-  island with a foam line and the palms' long shadows, and ~22 procedural palm trees. All procedural shaders/geometry (no image files),
-  same look in every theme; each shader does its own filmic curve and haze (`fog: false`). The scene fog is a light warm haze.
+- **3D backdrop:** `src/shared/renderers/field3d/MoonArena.ts`: every 3D field stands on a small moon made of cheese, with a chopped cheese
+  as a ringed planet behind it (toward +Y, behind the field from the default camera). Two shaders, no image files, nothing moves (offline
+  renders stay repeatable). The holes are worked out per pixel, not geometry. `look/FieldLook.ts` adds the key light with shadows, the foam
+  tiles and the strings of lights (`look/surround.ts`). No wooden deck and no flags or pennants: the user had them taken out.
 - **Multisim tab (`TabType.MultiField`) / Compare Runs:** up to 3 3D fields side by side in one tab (`MultiFieldController` /
   `MultiFieldRenderer`; each pane wraps a normal `Field3dController` / `Field3dRenderer`, built from the
   `controller3` / `renderer3` templates). File → Compare Runs (Ctrl+Alt+O) or the tab's button loads up to 3 logs
@@ -218,7 +223,7 @@ CheeseScope watches). Per-computer setup:
   pitch positive looks down). `TabType.CameraPov` (Alt+B) is in `CHEESESCOPE_TAB_TYPES`; templates `controller18` / `renderer18` in `hub.html`.
 - **Keep it simple for new members:** prefer buttons that do the whole job (Choose run…, Compare Runs) over
   drag-and-drop, plain-language status text, and views that show results on open (Shot Lab runs once on open).
-- **Theme:** black and gold by default. "Match System" (the old default) also shows dark; only Preferences → Light
+- **Theme:** dark by default. "Match System" (the old default) also shows dark; only Preferences → Light
   gives the light theme (`appThemeSource` in `main.ts`).
 - **Robot CAD:** when a sim log's robot is on a generic model (stock Drive Base/KitBot) or a missing one,
   `simLayout.ts` switches to an installed team CAD (BioBuzz CAD first). With none installed, it asks once per session
@@ -248,7 +253,7 @@ CheeseScope watches). Per-computer setup:
   - `src/shared/physics/robotsim/`: `RobotSetup.ts` (hardware description, config XML, `setupProblems`), `RobotSim.ts` (0.25 ms physics),
     `MotorCatalog.ts`, `TeamRobot.ts` (the team robot, defaults), `messages.ts` (hub <-> process). Estimates are in `RobotConstants.EMULATOR`.
   - UI: `RobotSimController.ts` / `RobotSimRenderer.ts`, `robotHardware.ts` (Hardware page), `cadPartPicker.ts`, `simField.ts` (auto sim's 3D sources),
-    `simLive.ts` (one driving tab owns the live clock). Logs to `/CheeseSim/RobotSim`. Runs only with a gamepad connected; unplugging stops the OpMode.
+    `simLive.ts` (one driving tab owns the live clock). Logs to `/CheeseSim/RobotSim`. Without a gamepad the keyboard is gamepad1 (`keyboardPad.ts`); unplugging a gamepad stops the OpMode.
   - Link = JSON lines on the JVM's stdin/stdout: in `s` (sensors), `pad`, `init`, `start`, `stop`; out `hello`, `ready`, `out` (motor/servo commands),
     `state`, `tel`, `log`, `fatal`. Closing stdin ends the JVM.
   - Conventions: inches/degrees/lb in the setup, SI in the engine. `flip` false = the shaft turning counter-clockwise (looking at it) moves the mechanism

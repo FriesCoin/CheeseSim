@@ -17,7 +17,7 @@ import { rotationSequenceToQuaternion } from "../shared/geometry";
 
 export type CadPart = { name: string; nodes: number[] };
 
-const COLORS = ["#f2ce00", "#3b82f6", "#e5484d", "#30a46c", "#c65cd6", "#f2994a", "#3cc8c8", "#9aa0a6"];
+const COLORS = ["#7ed56f", "#b592f7", "#4cc3ff", "#ff8379", "#ffd75e", "#ff8ad8", "#3cc8b4", "#a9a3b8"];
 
 /** @param done called with a part's number and middle (inches, robot frame) once the parts are saved */
 export function openCadPartPicker(
@@ -34,7 +34,7 @@ export function openCadPartPicker(
     '<div class="runpicker cadpicker" role="dialog" aria-label="Choose moving parts">' +
     '<div class="runpicker-header"><div class="runpicker-titles"><div class="runpicker-title">Choose moving parts</div>' +
     '<div class="runpicker-subtitle">Click a part on the right, then click its pieces on the robot. Drag to look around, scroll to zoom.</div></div>' +
-    '<button type="button" class="runpicker-close" title="Close">✕</button></div>' +
+    '<button type="button" class="runpicker-close quiet" title="Close">✕</button></div>' +
     '<div class="cadpicker-body"><div class="cadpicker-view"><div class="cadpicker-status">Loading the CAD…</div></div>' +
     '<div class="cadpicker-side"><div class="cadpicker-parts"></div><div class="robotsim-buttons"><button type="button" class="add">+ Another moving part</button></div>' +
     '<label class="group"><input type="checkbox" checked /> Click picks the whole sub-assembly</label><div class="hover"></div>' +
@@ -48,8 +48,8 @@ export function openCadPartPicker(
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   view.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#17150f");
-  scene.add(new THREE.HemisphereLight("#ffffff", "#665f4c", 2.5));
+  scene.background = new THREE.Color("#1a1228");
+  scene.add(new THREE.HemisphereLight("#ffffff", "#5b4c74", 2.5));
   const sun = new THREE.DirectionalLight("#ffffff", 2);
   sun.position.set(1, -1, 2);
   scene.add(sun);
@@ -109,6 +109,7 @@ export function openCadPartPicker(
       count.textContent = part.nodes.length + (part.nodes.length === 1 ? " piece" : " pieces");
       const remove = document.createElement("button");
       remove.type = "button";
+      remove.className = "quiet";
       remove.textContent = "✕";
       remove.title = "Remove this part";
       remove.addEventListener("click", (event) => {

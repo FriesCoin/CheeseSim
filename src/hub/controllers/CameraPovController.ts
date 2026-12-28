@@ -156,7 +156,6 @@ export default class CameraPovController implements TabController {
 
   private button(text: string, title: string, onClick: () => void) {
     const button = document.createElement("button");
-    button.className = "multifield-button";
     button.textContent = text;
     button.title = title;
     button.addEventListener("click", onClick);

@@ -18,7 +18,7 @@ const PROGRESS_DETAILS: HTMLElement = document.getElementsByClassName("progress-
 const EXIT_BUTTON: HTMLElement = document.getElementById("exit") as HTMLElement;
 const DOWNLOAD_BUTTON: HTMLElement = document.getElementById("download") as HTMLElement;
 
-const FILE_ITEM_HEIGHT_PX = 25;
+const FILE_ITEM_HEIGHT_PX = 30;
 const BOTTOM_FILLER_MARGIN_PX = 5;
 
 let messagePort: MessagePort | null = null;
@@ -346,7 +346,5 @@ window.addEventListener("keydown", (event) => {
     }
   }
 });
-window.addEventListener("load", () => {
-  (DOWNLOAD_BUTTON.children[0] as HTMLElement).hidden = IS_LITE;
-  (DOWNLOAD_BUTTON.children[1] as HTMLElement).hidden = !IS_LITE;
-});
+// Lite reads logs where they are, so there is nothing to download
+if (IS_LITE) DOWNLOAD_BUTTON.innerText = "Open";

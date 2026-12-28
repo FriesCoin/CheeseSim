@@ -97,7 +97,7 @@ function build() {
         " autos. Switch “Robot code” to pick from another branch (e.g. the same auto on two branches)."
     )
   );
-  const closeButton = el("button", "runpicker-close", "✕");
+  const closeButton = el("button", "runpicker-close quiet", "✕");
   closeButton.title = "Close";
   closeButton.addEventListener("click", close);
   header.append(titles, closeButton);
@@ -128,7 +128,7 @@ function build() {
 
   const footer = el("div", "runpicker-footer");
   const count = el("span", "runpicker-count", "None picked");
-  const cancel = el("button", "multifield-button autopicker-cancel", "Close");
+  const cancel = el("button", "autopicker-cancel", "Close");
   cancel.addEventListener("click", () => {
     if (running) {
       window.sendMainMessage("cancel-sim-autos");
@@ -137,7 +137,7 @@ function build() {
       close();
     }
   });
-  const run = el("button", "multifield-button runpicker-show autopicker-run", "Run");
+  const run = el("button", "autopicker-run primary", "Run");
   run.disabled = true;
   run.addEventListener("click", start);
   footer.append(count, cancel, run);

@@ -73,14 +73,14 @@ function build() {
     el("div", "runpicker-title", "Choose runs"),
     el("div", "runpicker-subtitle", "Tick up to " + MAX_RUNS + ". Each one gets its own field, all playing together.")
   );
-  const closeButton = el("button", "runpicker-close", "✕");
+  const closeButton = el("button", "runpicker-close quiet", "✕");
   closeButton.title = "Close";
   closeButton.addEventListener("click", close);
   header.append(titles, closeButton);
 
   const folderRow = el("div", "runpicker-folder");
   const folderText = el("span", "runpicker-folder-path", "Looking for your runs…");
-  const changeFolder = el("button", "multifield-button", "Change folder…");
+  const changeFolder = el("button", "", "Change folder…");
   changeFolder.addEventListener("click", () => window.sendMainMessage("browse-runs-folder"));
   folderRow.append(el("span", "runpicker-folder-label", "Folder"), folderText, changeFolder);
 
@@ -90,15 +90,15 @@ function build() {
 
   const footer = el("div", "runpicker-footer");
   const count = el("span", "runpicker-count", "None picked");
-  const browse = el("button", "runpicker-link", "Browse files instead…");
+  const browse = el("button", "quiet", "Browse files instead…");
   browse.title = "Use the system file window";
   browse.addEventListener("click", () => {
     if (request !== null) window.sendMainMessage("choose-run-for-field", request);
     close();
   });
-  const cancel = el("button", "multifield-button", "Cancel");
+  const cancel = el("button", "", "Cancel");
   cancel.addEventListener("click", close);
-  const show = el("button", "multifield-button runpicker-show", "Show");
+  const show = el("button", "runpicker-show primary", "Show");
   show.disabled = true;
   footer.append(count, browse, cancel, show);
 

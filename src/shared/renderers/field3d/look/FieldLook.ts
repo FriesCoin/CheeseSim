@@ -1,11 +1,11 @@
-// Copyright (c) 2021-2026 Littleton Robotics & FTC Team 23511 Seattle Solvers
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
 //
 // Use of this source code is governed by a BSD
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
 /**
- * The sim's look on top of the plain field: a low sun with real shadows, textured foam tiles, and the deck and lights
+ * The sim's look on top of the plain field: one key light with real shadows, textured foam tiles, and strings of lights
  * around the field. Attached by Field3dRenderer, so offline cinematic renders are not touched.
  *
  *  - standard: everything.
@@ -15,10 +15,11 @@
 
 import * as THREE from "three";
 import { makeTileCanvas } from "../FtcFieldDetail";
+import { LIGHT_DIR } from "../MoonArena";
 import Surround from "./surround";
 
-/** Toward the sun in the sky (BeachArena), but higher up so shadows stay near what casts them. */
-const SUN = new THREE.Vector3(0.28, -1, 0.95).normalize();
+/** From the same side as the moon's light, but higher up so shadows stay near what casts them. */
+const SUN = new THREE.Vector3(LIGHT_DIR.x, LIGHT_DIR.y, LIGHT_DIR.z * 1.7).normalize();
 const SHADOW_REACH = 3.4; // m from the field's center
 /** The tile grid, as in FtcFieldDetail (m). */
 const TILE_PITCH = 0.5969;
@@ -77,24 +78,32 @@ export default class FieldLook {
     const { scene, renderer, zUp } = stage;
     const cinematic = mode === "cinematic";
     this.surround = new Surround((options) => {
-      if (!cinematic) return new THREE.MeshPhongMaterial({ specular: 0x1c140c, shininess: 18, ...options });
+      if (!cinematic) return new THREE.MeshPhongMaterial({ specular: 0x1a1420, shininess: 18, ...options });
       return new THREE.MeshStandardMaterial({ roughness: 0.8, ...options } as THREE.MeshStandardMaterialParameters);
-    }, renderer.capabilities.getMaxAnisotropy());
+    });
     zUp.add(this.surround.group);
+    // The moon draws itself (MoonArena), so shadows that fall next to the field need something to land on
+    const shade = new THREE.Mesh(
+      new THREE.PlaneGeometry(SHADOW_REACH * 2, SHADOW_REACH * 2),
+      new THREE.ShadowMaterial({ color: 0x1d0f33, opacity: 0.42, depthWrite: false })
+    );
+    shade.position.z = -0.024;
+    shade.receiveShadow = true;
+    zUp.add(shade);
     if (cinematic) return;
 
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
-    // Warm sky fill instead of the flat white one, and the sun on top
+    // Lilac sky fill instead of the flat white one, and a warm key light on top
     scene.traverse((object) => {
       if (!(object instanceof THREE.HemisphereLight)) return;
-      object.color.set(0xffeedd);
-      object.groundColor.set(0x7a5a48);
+      object.color.set(0xe9deff);
+      object.groundColor.set(0x6b5278);
       object.position.set(0, 1, 0);
       object.intensity = 1.35;
     });
-    const sun = new THREE.DirectionalLight(0xffd9ae, 2.5);
+    const sun = new THREE.DirectionalLight(0xffe6c9, 2.4);
     sun.position.copy(SUN).multiplyScalar(8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -134,7 +143,7 @@ export default class FieldLook {
     if (this.frame++ % SHADOW_STEPS[this.step] === 0) renderer.shadowMap.needsUpdate = true;
   }
 
-  /** A real FTC field (the deck and foam tiles are its size), not an FRC one or the plain Evergreen / Axes fields. */
+  /** A real FTC field (the lights and foam tiles are its size), not an FRC one or the plain Evergreen / Axes fields. */
   private isSeasonField(): boolean {
     const id = this.stage.fieldId();
     return id.startsWith("FTC:") && !id.endsWith("Evergreen") && !id.endsWith("Axes");
@@ -148,12 +157,12 @@ export default class FieldLook {
       if (this.isSeasonField()) this.dressFloor(mesh, material);
       return;
     }
-    // Molded plastic and metal catch the sun
-    material.specular.set(0x4a4238);
+    // Molded plastic and metal catch the light
+    material.specular.set(0x46404a);
     material.shininess = 42;
     // Instanced meshes (robots, balls) already know if they cast: their flat overlays must not
     if (mesh instanceof THREE.InstancedMesh) return;
-    if (material.opacity < 0.5) return; // Clear plastic lets the sun through
+    if (material.opacity < 0.5) return; // Clear plastic lets the light through
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   }

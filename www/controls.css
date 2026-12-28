@@ -1,0 +1,321 @@
+/*
+  Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+
+  Use of this source code is governed by a BSD
+  license that can be found in the LICENSE file
+  at the root directory of this project.
+*/
+
+/*
+  Buttons, fields and other controls, the same in every window (colors: tokens.css). Rules here have the lowest
+  specificity on purpose, so any class can change them.
+
+  A button with words looks like a button by default. Add a class for the other kinds:
+  - "primary": the one thing to press here (green)
+  - "stop": ends something, or is recording (coral)
+  - "quiet": a link-like button (close, details)
+*/
+
+/* ---------------------------------------------------------------- Buttons */
+
+button {
+  --btn: var(--cs-surface-3);
+  --btn-hover: color-mix(in srgb, var(--btn) 88%, var(--cs-text));
+  --btn-lip: color-mix(in srgb, var(--btn) 76%, #0a0216);
+  --btn-text: var(--cs-text);
+  position: relative;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background-color: transparent;
+  border: none;
+  border-radius: var(--cs-r);
+}
+
+/* Icon buttons: a soft circle of light under the pointer */
+button:where(:not(:disabled):hover) {
+  background-color: color-mix(in srgb, var(--cs-pick) 22%, transparent);
+}
+
+button:where(:not(:disabled):active) {
+  background-color: color-mix(in srgb, var(--cs-pick) 36%, transparent);
+}
+
+/* Buttons with words: a soft lip along the bottom that presses in */
+button:where(:not(:has(> img, > object))) {
+  min-height: 32px;
+  padding: 5px 14px 6px;
+  font-family: var(--cs-font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--btn-text);
+  background-color: var(--btn);
+  box-shadow: inset 0 -3px 0 var(--btn-lip);
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease-out,
+    transform 0.09s ease-out,
+    box-shadow 0.09s ease-out;
+}
+
+button:where(:not(:has(> img, > object), :disabled):hover) {
+  background-color: var(--btn-hover);
+}
+
+button:where(:not(:has(> img, > object), :disabled):active) {
+  background-color: var(--btn);
+  box-shadow: inset 0 -1px 0 var(--btn-lip);
+  transform: translateY(2px);
+}
+
+button:where(:not(:has(> img, > object)):disabled) {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: default;
+}
+
+button.primary {
+  --btn: var(--cs-go);
+  --btn-hover: var(--cs-go-hover);
+  --btn-lip: var(--cs-go-lip);
+  --btn-text: var(--cs-go-text);
+}
+
+button.stop,
+button.recording {
+  --btn: var(--cs-bad);
+  --btn-hover: color-mix(in srgb, var(--cs-bad) 88%, #fff);
+  --btn-lip: var(--cs-bad-lip);
+  --btn-text: var(--cs-bad-text);
+}
+
+/* Switched on (Overlay, Compare) */
+button.active {
+  --btn: var(--cs-pick);
+  --btn-hover: var(--cs-pick-hover);
+  --btn-lip: var(--cs-pick-lip);
+  --btn-text: var(--cs-pick-text);
+}
+
+button.quiet {
+  --btn: transparent;
+  --btn-hover: color-mix(in srgb, var(--cs-pick) 18%, transparent);
+  --btn-text: var(--cs-text-dim);
+  min-height: 28px;
+  padding: 4px 9px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+button.quiet:not(:disabled):hover {
+  color: var(--cs-text);
+}
+
+button.quiet:not(:disabled):active {
+  box-shadow: none;
+}
+
+button[hidden] {
+  display: none;
+}
+
+/* A row of choices where one is on (Solo / Multiplayer) */
+.segmented {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: calc(var(--cs-r) + 3px);
+  background-color: var(--cs-input);
+}
+
+.segmented > button {
+  --btn: transparent;
+  --btn-hover: color-mix(in srgb, var(--cs-pick) 20%, transparent);
+  --btn-text: var(--cs-text-dim);
+  flex: 1;
+  min-height: 29px;
+  box-shadow: none;
+}
+
+.segmented > button.active {
+  --btn: var(--cs-pick);
+  --btn-hover: var(--cs-pick);
+  --btn-text: var(--cs-pick-text);
+}
+
+/* ---------------------------------------------------------------- Keyboard focus */
+
+:focus-visible:not(input) {
+  outline: 3px solid var(--cs-pick);
+  outline-offset: 2px;
+  z-index: 99;
+}
+
+/* ---------------------------------------------------------------- Fields */
+
+select,
+textarea,
+input:where([type="text"], [type="number"], [type="search"], :not([type])) {
+  padding: 4px 8px;
+  font-family: var(--cs-font-body);
+  font-size: 13px;
+  color: var(--cs-text);
+  background-color: var(--cs-input);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-r-small);
+  transition:
+    border-color 0.16s ease-out,
+    box-shadow 0.16s ease-out;
+}
+
+select:hover:where(:not(:disabled)),
+textarea:hover,
+input:hover:where([type="text"], [type="number"], [type="search"], :not([type])) {
+  border-color: var(--cs-border-strong);
+}
+
+select:focus,
+textarea:focus,
+input:focus:where([type="text"], [type="number"], [type="search"], :not([type])) {
+  outline: none;
+  border-color: var(--cs-pick);
+  box-shadow: 0 0 0 3px var(--cs-pick-soft);
+}
+
+select:where(:not([multiple], [size])) {
+  appearance: none;
+  padding-right: 25px;
+  text-overflow: ellipsis;
+  background-image: url("symbols/chevron.svg");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 11px;
+}
+
+select:disabled,
+input:disabled,
+textarea:disabled {
+  opacity: 0.5;
+}
+
+::placeholder {
+  color: var(--cs-text-dim);
+  opacity: 1;
+}
+
+/* Digits of equal width, so numbers line up and don't jump while they change. Only where there are numbers: this also
+   widens Rubik's parentheses. */
+input[type="number"],
+canvas {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The small up/down arrows only take room: arrow keys and typing still work */
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  vertical-align: -4px;
+  background-color: var(--cs-input);
+  border: 2px solid var(--cs-border-strong);
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease-out,
+    border-color 0.12s ease-out;
+}
+
+input[type="checkbox"]:checked {
+  background-color: var(--cs-pick);
+  border-color: var(--cs-pick);
+}
+
+input[type="checkbox"]:checked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--cs-pick-text);
+  -webkit-mask: url("symbols/tick.svg") center / 11px no-repeat;
+  mask: url("symbols/tick.svg") center / 11px no-repeat;
+}
+
+input[type="checkbox"]:focus-visible {
+  box-shadow: 0 0 0 3px var(--cs-pick-soft);
+}
+
+input[type="checkbox"]:disabled {
+  cursor: default;
+}
+
+input[type="radio"],
+input[type="range"],
+progress {
+  accent-color: var(--cs-pick);
+}
+
+/* ---------------------------------------------------------------- Links, scrollbars, selected text */
+
+a {
+  color: var(--cs-pick-ink);
+  text-underline-offset: 2px;
+}
+
+::selection {
+  color: var(--cs-pick-text);
+  background-color: var(--cs-pick);
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--cs-surface-3);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--cs-pick);
+}
+
+/* ---------------------------------------------------------------- The awning: over the sidebar, dialogs, the guide and the boot screen */
+
+.awning,
+.with-awning::before {
+  content: "";
+  display: block;
+  flex: none;
+  height: 20px;
+  background: url("symbols/awning.svg") 0 0 / 44px 20px round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

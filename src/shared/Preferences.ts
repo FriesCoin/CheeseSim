@@ -37,7 +37,7 @@ export default interface Preferences {
 }
 
 export const DEFAULT_PREFS: Preferences = {
-  theme: "dark", // CheeseScope is black and gold
+  theme: "dark",
 
   robotAddress: "192.168.43.1", // REV Control Hub default
   remotePath: "/U/logs",

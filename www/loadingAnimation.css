@@ -22,27 +22,27 @@ div.loading-bar {
 }
 
 .loading-bar:nth-child(1) {
-  background-color: #303dc9;
+  background-color: var(--cs-pick, #7b4fcf);
   animation-delay: 0;
 }
 
 .loading-bar:nth-child(2) {
-  background-color: #a8afd3;
+  background-color: var(--cs-go, #7ed56f);
   animation-delay: 0.09s;
 }
 
 .loading-bar:nth-child(3) {
-  background-color: #303dc9;
+  background-color: var(--cs-pick, #7b4fcf);
   animation-delay: 0.18s;
 }
 
 .loading-bar:nth-child(4) {
-  background-color: #a8afd3;
+  background-color: var(--cs-go, #7ed56f);
   animation-delay: 0.27s;
 }
 
 .loading-bar:nth-child(5) {
-  background-color: #303dc9;
+  background-color: var(--cs-pick, #7b4fcf);
   animation-delay: 0.36s;
 }
 

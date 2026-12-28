@@ -1,5 +1,6 @@
 /*
   Copyright (c) 2021-2026 Littleton Robotics
+  Changes Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
 
   Use of this source code is governed by a BSD
   license that can be found in the LICENSE file
@@ -7,24 +8,23 @@
 */
 
 body {
+  margin: 0;
+  padding: 24px 30px;
   overflow-x: hidden;
   overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.55;
   white-space: break-spaces;
   user-select: text;
-  padding: 10px;
-}
-
-@media (prefers-color-scheme: dark) {
-  body {
-    background-color: #222;
-  }
 }
 
 div {
-  margin-bottom: 25px;
+  margin-bottom: 30px;
 }
 
 div.module-text {
-  font-weight: bold;
-  font-size: 30px;
+  margin-bottom: 8px;
+  font-family: var(--cs-font-display);
+  font-size: 25px;
+  line-height: 1.2;
 }

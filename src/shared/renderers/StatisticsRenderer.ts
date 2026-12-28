@@ -6,6 +6,7 @@
 
 import { Chart, ChartDataset, LegendOptions, LinearScaleOptions, TooltipCallbacks, registerables } from "chart.js";
 import { ensureThemeContrast } from "../Colors";
+import { themeColor } from "../themeColors";
 import { cleanFloat } from "../util";
 import TabRenderer from "./TabRenderer";
 
@@ -92,15 +93,17 @@ export default class StatisticsRenderer implements TabRenderer {
     const isLight = !window.matchMedia("(prefers-color-scheme: dark)").matches;
     if (isLight !== this.lastIsLight) {
       this.lastIsLight = isLight;
-      (this.histogram.options.plugins!.legend as LegendOptions<"bar">).labels.color = isLight ? "#222" : "#eee";
+      const ink = themeColor("--cs-text", isLight ? "#222222" : "#eeeeee");
+      const grid = themeColor("--cs-border", isLight ? "#eeeeee" : "#333333");
+      (this.histogram.options.plugins!.legend as LegendOptions<"bar">).labels.color = ink;
       let xAxisOptions = this.histogram.options.scales!.x as LinearScaleOptions;
       let yAxisOptions = this.histogram.options.scales!.y as LinearScaleOptions;
-      xAxisOptions.ticks.color = isLight ? "#222" : "#eee";
-      yAxisOptions.ticks.color = isLight ? "#222" : "#eee";
-      xAxisOptions.border.color = isLight ? "#222" : "#eee";
-      yAxisOptions.border.color = isLight ? "#222" : "#eee";
-      xAxisOptions.grid.color = isLight ? "#eee" : "#333";
-      yAxisOptions.grid.color = isLight ? "#eee" : "#333";
+      xAxisOptions.ticks.color = ink;
+      yAxisOptions.ticks.color = ink;
+      xAxisOptions.border.color = ink;
+      yAxisOptions.border.color = ink;
+      xAxisOptions.grid.color = grid;
+      yAxisOptions.grid.color = grid;
       this.histogram.update();
     }
 

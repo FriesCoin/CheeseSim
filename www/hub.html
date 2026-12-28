@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="hub.css" />
     <link rel="stylesheet" href="renderers.css" />
     <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="sim-tabs.css" />
     <link rel="stylesheet" href="boot/boot.css" />
     <script type="module" src="../bundles/hub.js"></script>
     <title>CheeseScope</title>
@@ -249,13 +250,13 @@
           </div>
 
           <div class="title">
-            <div class="full">Theme / Light Mode</div>
+            <div class="full">Theme</div>
           </div>
           <div class="field input">
             <div>
               <select class="theme-select" title="Toggle Theme Mode">
-                <option value="dark">Black & Gold (Default)</option>
-                <option value="light">Light Mode</option>
+                <option value="dark">Dark (default)</option>
+                <option value="light">Light</option>
               </select>
             </div>
           </div>
@@ -800,7 +801,10 @@
             <button class="telemetry-record" title="Mark the start (and stop) of the part to put in the report">
               ● Record
             </button>
-            <button class="telemetry-download" title="Save a Markdown report of the recorded part, or the whole log">
+            <button
+              class="telemetry-download primary"
+              title="Save a Markdown report of the recorded part, or the whole log"
+            >
               ⬇ Download .md
             </button>
           </div>
@@ -849,13 +853,13 @@
             >
             <span class="telemetry-spacer"></span>
             <button
-              class="autocheck-reroll telemetry-record"
+              class="autocheck-reroll"
               title="Play the auto again with new random errors: misses show with red trails on the 3D field"
             >
               🎲 New random match
             </button>
             <button
-              class="autocheck-rerun telemetry-download"
+              class="autocheck-rerun primary"
               title="Run the check again (after changing Shot Lab error settings)"
             >
               ↻ Re-run

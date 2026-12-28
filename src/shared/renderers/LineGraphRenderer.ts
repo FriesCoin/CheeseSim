@@ -8,6 +8,7 @@ import ScrollSensor from "../../hub/ScrollSensor";
 import { ensureThemeContrast } from "../Colors";
 import LineGraphFilter from "../LineGraphFilter";
 import { SelectionMode } from "../Selection";
+import { themeColor, typeface, uiFont } from "../themeColors";
 import { Units } from "../units";
 import { calcAxisStepSize, clampValue, cleanFloat, scaleValue, shiftColor, ValueScaler } from "../util";
 import TabRenderer from "./TabRenderer";
@@ -161,6 +162,7 @@ export default class LineGraphRenderer implements TabRenderer {
       width,
       height,
       light,
+      typeface.loaded,
       devicePixelRatio,
       command.timeRange,
       command.selectionMode,
@@ -199,7 +201,8 @@ export default class LineGraphRenderer implements TabRenderer {
     this.CANVAS.height = height * devicePixelRatio;
     context.scale(devicePixelRatio, devicePixelRatio);
     context.clearRect(0, 0, width, height);
-    context.font = "12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont";
+    context.font = uiFont(12);
+    let ink = themeColor("--cs-text", light ? "#222222" : "#eeeeee");
 
     // Calculate vertical layout (based on discrete fields)
     let graphTop = this.hasController ? 8 : 20;
@@ -509,7 +512,7 @@ export default class LineGraphRenderer implements TabRenderer {
       let endX = scaleValue(command.grabZoomRange[1], command.timeRange, [graphLeft, graphLeft + graphWidth]);
 
       context.globalAlpha = 0.25;
-      context.fillStyle = "yellow";
+      context.fillStyle = themeColor("--cs-pick", "yellow");
       context.fillRect(startX, graphTop, endX - startX, graphHeight);
       context.globalAlpha = 1;
     }
@@ -529,8 +532,8 @@ export default class LineGraphRenderer implements TabRenderer {
     // Write formatted timestamp popups to graph view
     let writeCenteredTime = (text: string, x: number, alpha: number, drawRect: boolean) => {
       context.globalAlpha = alpha;
-      context.strokeStyle = light ? "#222" : "#eee";
-      context.fillStyle = light ? "#222" : "#eee";
+      context.strokeStyle = ink;
+      context.fillStyle = ink;
       let textSize = context.measureText(text);
       context.clearRect(
         x - textSize.actualBoundingBoxLeft - 5,
@@ -557,8 +560,8 @@ export default class LineGraphRenderer implements TabRenderer {
         context.globalAlpha = alpha;
         context.lineWidth = 1;
         context.setLineDash([5, 5]);
-        context.strokeStyle = light ? "#222" : "#eee";
-        context.fillStyle = light ? "#222" : "#eee";
+        context.strokeStyle = ink;
+        context.fillStyle = ink;
 
         let x = scaleValue(time, timeRange, [graphLeft, graphLeft + graphWidth]);
         context.beginPath();
@@ -613,7 +616,7 @@ export default class LineGraphRenderer implements TabRenderer {
           context.globalAlpha = 0.35;
           context.lineWidth = 1;
           context.setLineDash([]);
-          context.strokeStyle = light ? "#222" : "#eee";
+          context.strokeStyle = ink;
           context.beginPath();
           context.moveTo(selectedX, centerY);
           context.lineTo(hoveredX, centerY);
@@ -647,7 +650,7 @@ export default class LineGraphRenderer implements TabRenderer {
 
     // Clear overflow & draw graph outline
     context.lineWidth = 1;
-    context.strokeStyle = light ? "#222" : "#eee";
+    context.strokeStyle = ink;
     context.clearRect(0, 0, width, graphTop);
     context.clearRect(0, graphTop + graphHeight, width, height - graphTop - graphHeight);
     context.clearRect(0, graphTop, graphLeft, graphHeight);
@@ -656,8 +659,8 @@ export default class LineGraphRenderer implements TabRenderer {
 
     // Render Y axes
     context.lineWidth = 1;
-    context.strokeStyle = light ? "#222" : "#eee";
-    context.fillStyle = light ? "#222" : "#eee";
+    context.strokeStyle = ink;
+    context.fillStyle = ink;
     context.textBaseline = "middle";
 
     if (command.showLeftAxis) {

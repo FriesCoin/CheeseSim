@@ -4,6 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 import { getRobotStateRanges } from "../shared/log/RobotState";
+import { themeColor, uiFont } from "../shared/themeColors";
 import { calcAxisStepSize, clampValue, cleanFloat, scaleValue } from "../shared/util";
 import ScrollSensor from "./ScrollSensor";
 
@@ -121,8 +122,9 @@ export default class Timeline {
     this.CANVAS.height = height * devicePixelRatio;
     context.scale(devicePixelRatio, devicePixelRatio);
     context.clearRect(0, 0, width, height);
-    let helpFont = "200 14px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont";
-    let labelFont = "200 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont";
+    let helpFont = uiFont(13);
+    let labelFont = uiFont(12);
+    let ink = themeColor("--cs-text", light ? "#222222" : "#eeeeee");
 
     // Calculate step size
     let displayOffset = window.log.getTimestampDisplayOffset();
@@ -173,7 +175,7 @@ export default class Timeline {
       let endX = scaleValue(grabZoomRange[1], timeRange, [0, width]);
 
       context.globalAlpha = 0.6;
-      context.fillStyle = "yellow";
+      context.fillStyle = themeColor("--cs-pick", "yellow");
       context.fillRect(startX, 0, endX - startX, height);
       context.globalAlpha = 1;
     }
@@ -199,8 +201,8 @@ export default class Timeline {
     let markTime = (time: number, alpha: number) => {
       if (time >= timeRange[0] && time <= timeRange[1]) {
         context.globalAlpha = alpha;
-        context.lineWidth = 1;
-        context.strokeStyle = light ? "#222" : "#eee";
+        context.lineWidth = 1.5;
+        context.strokeStyle = ink;
 
         let x = scaleValue(time, timeRange, [0, width]);
         if (x > 1 && x < width - 1) {
@@ -259,8 +261,8 @@ export default class Timeline {
     }
 
     context.lineWidth = 0.5;
-    context.strokeStyle = light ? "#222" : "#eee";
-    context.fillStyle = light ? "#222" : "#eee";
+    context.strokeStyle = ink;
+    context.fillStyle = ink;
     context.textAlign = "center";
     context.textBaseline = "middle";
     let isStartAt0 = window.preferences?.timestamps !== "original";
@@ -305,7 +307,7 @@ export default class Timeline {
       }
 
       let minDistance = Math.min(markDistance, adjustedHelpDistance);
-      context.globalAlpha = clampValue(scaleValue(minDistance, [0, 20], [0.2, 0.5]), 0, 1);
+      context.globalAlpha = clampValue(scaleValue(minDistance, [0, 20], [0.2, 0.75]), 0, 1);
       context.fillText(text, textX, height / 2);
 
       context.beginPath();
@@ -321,7 +323,7 @@ export default class Timeline {
     // Draw help text in center
     if (helpTextOpacity > 0) {
       context.font = helpFont;
-      context.fillStyle = light ? "#222" : "#eee";
+      context.fillStyle = ink;
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.globalAlpha = helpTextOpacity;

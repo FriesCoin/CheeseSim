@@ -17,8 +17,8 @@ import TabController from "./TabController";
 /** At most this many fields in one Multi Field tab. */
 export const MAX_FIELDS = 3;
 
-/** Each run's color (pane label, compare panel column, ghost robot in the overlay). Run A is the team gold. */
-export const RUN_COLORS = ["#f2ce00", "#38c6ff", "#ff5cd6"];
+/** Each run's color (pane label, compare panel column, ghost robot in the overlay). Run A is the team green. */
+export const RUN_COLORS = ["#7ed56f", "#4cc3ff", "#ff8ad8"];
 
 export type MultiFieldPaneState = { title: string; field3d: unknown };
 export type MultiFieldState = { panes: MultiFieldPaneState[]; overlay?: boolean; showCompare?: boolean };
@@ -59,7 +59,7 @@ export default class MultiFieldController implements TabController {
     this.ADD_BUTTON.title = "Add another field (up to " + MAX_FIELDS + ")";
     this.ADD_BUTTON.addEventListener("click", () => this.addPane());
     const runAutos = document.createElement("button");
-    runAutos.className = "multifield-button multifield-primary";
+    runAutos.className = "multifield-button primary";
     runAutos.textContent = "▶ Run autos…";
     runAutos.title = "Pick up to 3 robot autos: the robot code sim runs them and they play here side by side";
     runAutos.addEventListener("click", () => openAutoPicker(this.UUID));
@@ -69,12 +69,12 @@ export default class MultiFieldController implements TabController {
     compare.title = "Tick up to 3 runs: this tab shows exactly those, one field each";
     compare.addEventListener("click", () => openRunPicker(this.UUID, 0));
     this.OVERLAY_BUTTON = document.createElement("button");
-    this.OVERLAY_BUTTON.className = "multifield-button multifield-toggle";
+    this.OVERLAY_BUTTON.className = "multifield-button";
     this.OVERLAY_BUTTON.textContent = "Overlay";
     this.OVERLAY_BUTTON.title = "Show every run's robot on one field (the other runs as colored ghosts)";
     this.OVERLAY_BUTTON.addEventListener("click", () => this.setOverlay(!this.overlay));
     this.COMPARE_BUTTON = document.createElement("button");
-    this.COMPARE_BUTTON.className = "multifield-button multifield-toggle";
+    this.COMPARE_BUTTON.className = "multifield-button";
     this.COMPARE_BUTTON.textContent = "Compare";
     this.COMPARE_BUTTON.title = "Show or hide the telemetry comparison under the fields";
     this.COMPARE_BUTTON.addEventListener("click", () => this.setShowCompare(!this.showCompare));
@@ -127,14 +127,16 @@ export default class MultiFieldController implements TabController {
     choose.textContent = "Choose run…";
     choose.title = "Pick one log for this field, or up to 3 logs to show them all side by side";
     const details = document.createElement("button");
-    details.className = "multifield-details";
+    details.className = "multifield-details quiet";
     details.textContent = "Details ▸";
     details.title = "Show what this field draws and which field model it uses";
     const remove = document.createElement("button");
-    remove.className = "multifield-remove";
+    remove.className = "multifield-remove quiet";
     remove.textContent = "✕";
     remove.title = "Remove this field";
-    header.append(titleInput, choose, details, remove);
+    const dot = document.createElement("span");
+    dot.className = "multifield-pane-dot";
+    header.append(dot, titleInput, choose, details, remove);
     element.append(header, controls);
     this.PANES.appendChild(element);
 
@@ -169,7 +171,7 @@ export default class MultiFieldController implements TabController {
     this.panes.forEach((pane, i) => {
       (pane.element.getElementsByClassName("multifield-remove")[0] as HTMLButtonElement).disabled =
         this.panes.length <= 1;
-      pane.titleInput.style.borderLeft = "3px solid " + RUN_COLORS[i % RUN_COLORS.length];
+      pane.element.style.setProperty("--run", RUN_COLORS[i % RUN_COLORS.length]);
     });
     if (this.OVERLAY_BUTTON !== undefined) this.OVERLAY_BUTTON.disabled = this.panes.length < 2;
   }

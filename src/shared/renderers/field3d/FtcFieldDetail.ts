@@ -20,6 +20,7 @@
  */
 
 import * as THREE from "three";
+import { uiFont } from "../../themeColors";
 import { TILE_OUTLINE } from "./tileOutline";
 
 /** Tiles are laid 23.5 in apart (their tabs overlap), with straight edges at these field coordinates (from the CAD). */
@@ -191,8 +192,7 @@ export function makeSignCanvas(pixelsPerMeter = 2000): HTMLCanvasElement {
   ctx.fillStyle = "#101010";
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
-  const family = "'Orbitron', 'Inter Variable', 'Arial Black', sans-serif";
-  ctx.font = "900 " + Math.round(height * 0.5) + "px " + family;
+  ctx.font = uiFont(Math.round(height * 0.5), 900);
   ctx.fillText("BIOBUZZ", width * 0.56, height * 0.52, width * 0.62);
   return canvas;
 }

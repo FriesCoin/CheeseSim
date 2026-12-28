@@ -10,6 +10,7 @@ import { BUILD_DATE, COPYRIGHT, Distribution, DISTRIBUTION, LITE_VERSION } from 
 import ButtonRect from "../../shared/ButtonRect";
 import { CheeseScopeAssets } from "../../shared/CheeseScopeAssets";
 import { ensureThemeContrast } from "../../shared/Colors";
+import { PREFERENCES_WIDTH, PROMPT_WIDTH, promptHeight } from "../../shared/dialogSizes";
 import { Field2dCameraMode } from "../../shared/Field2dCameraMode";
 import { HubState } from "../../shared/HubState";
 import LineGraphFilter from "../../shared/LineGraphFilter";
@@ -174,11 +175,7 @@ function openSourceListHelp(config: SourceListConfig) {
 
 /** Opens a popup window for preferences. */
 function openPreferences() {
-  const width = 400;
-  const optionRows = 8;
-  const titleRows = 2;
-  const height = optionRows * 27 + titleRows * 34 + 54;
-  openPopupWindow("www/preferences.html", [width, height], "pixels", (message) => {
+  openPopupWindow("www/preferences.html", [PREFERENCES_WIDTH, promptHeight(7, 2)], "pixels", (message) => {
     closePopupWindow();
     sendMessage(hubPort, "set-preferences", message);
     localStorage.setItem(LocalStorageKeys.PREFS, JSON.stringify(message));
@@ -238,7 +235,7 @@ function openDownload() {
 
 /** Opens a popup window for uploading assets. */
 async function openUploadAsset() {
-  let port = await openPopupWindow("www/uploadAsset.html", [360, 120], "pixels", async () => {
+  let port = await openPopupWindow("www/uploadAsset.html", [380, 170], "pixels", async () => {
     closePopupWindow();
     sendMessage(hubPort, "set-assets", await loadAssets());
   });
@@ -925,15 +922,20 @@ async function handleHubMessage(message: NamedMessage) {
             content: "Edit Range",
             className: lockedRange !== null ? "" : "disabled",
             async callback() {
-              let port = await openPopupWindow("www/editRange.html", [300, 108], "pixels", (message) => {
-                closePopupWindow();
-                sendMessage(hubPort, "edit-axis", {
-                  legend: legend,
-                  lockedRange: message,
-                  unitConversion: unitConversion,
-                  filter: filter
-                });
-              });
+              let port = await openPopupWindow(
+                "www/editRange.html",
+                [PROMPT_WIDTH, promptHeight(2)],
+                "pixels",
+                (message) => {
+                  closePopupWindow();
+                  sendMessage(hubPort, "edit-axis", {
+                    legend: legend,
+                    lockedRange: message,
+                    unitConversion: unitConversion,
+                    filter: filter
+                  });
+                }
+              );
               port.postMessage(lockedRange);
             }
           });
@@ -996,19 +998,24 @@ async function handleHubMessage(message: NamedMessage) {
               {
                 content: "Edit Conversion",
                 async callback() {
-                  let port = await openPopupWindow("www/unitConversion.html", [300, 162], "pixels", (message) => {
-                    closePopupWindow();
-                    if (message === null) return;
-                    unitConversion.autoTarget = null;
-                    unitConversion.preset = message;
-                    sendMessage(hubPort, "edit-axis", {
-                      legend: legend,
-                      lockedRange: lockedRange,
-                      unitConversion: unitConversion,
-                      filter: filter
-                    });
-                    updateRecents(unitConversion.preset!);
-                  });
+                  let port = await openPopupWindow(
+                    "www/unitConversion.html",
+                    [PROMPT_WIDTH, promptHeight(4)],
+                    "pixels",
+                    (message) => {
+                      closePopupWindow();
+                      if (message === null) return;
+                      unitConversion.autoTarget = null;
+                      unitConversion.preset = message;
+                      sendMessage(hubPort, "edit-axis", {
+                        legend: legend,
+                        lockedRange: lockedRange,
+                        unitConversion: unitConversion,
+                        filter: filter
+                      });
+                      updateRecents(unitConversion.preset!);
+                    }
+                  );
                   port.postMessage(unitConversion.preset ?? Units.NoopUnitConversion);
                 }
               },
@@ -1132,14 +1139,19 @@ async function handleHubMessage(message: NamedMessage) {
           {
             content: "Rename Tab",
             async callback() {
-              let port = await openPopupWindow("www/renameTab.html", [300, 81], "pixels", (renameMessage) => {
-                closePopupWindow();
-                const newName: string = renameMessage;
-                sendMessage(hubPort, "rename-tab", {
-                  index: message.data.index,
-                  name: newName
-                });
-              });
+              let port = await openPopupWindow(
+                "www/renameTab.html",
+                [PROMPT_WIDTH, promptHeight(1)],
+                "pixels",
+                (renameMessage) => {
+                  closePopupWindow();
+                  const newName: string = renameMessage;
+                  sendMessage(hubPort, "rename-tab", {
+                    index: message.data.index,
+                    name: newName
+                  });
+                }
+              );
               port.postMessage(message.data.name);
             }
           }
@@ -1245,10 +1257,15 @@ async function handleHubMessage(message: NamedMessage) {
           {
             content: "Set FOV",
             async callback() {
-              let port = await openPopupWindow("www/editFov.html", [300, 81], "pixels", (message) => {
-                closePopupWindow();
-                sendMessage(hubPort, "edit-fov", message);
-              });
+              let port = await openPopupWindow(
+                "www/editFov.html",
+                [PROMPT_WIDTH, promptHeight(1)],
+                "pixels",
+                (message) => {
+                  closePopupWindow();
+                  sendMessage(hubPort, "edit-fov", message);
+                }
+              );
               port.postMessage(fov);
             }
           }

@@ -76,7 +76,7 @@ export default class LeaderboardController implements TabController {
       '<span class="lb-status"></span>' +
       '<button type="button" class="lb-refresh" title="Load the latest stats">↻ Refresh</button></div>' +
       '<section class="lb-account"></section>' +
-      '<div class="lb-modes" role="tablist"></div>' +
+      '<div class="lb-modes segmented" role="tablist"></div>' +
       '<h3>Your stats</h3><section class="lb-me"></section>' +
       '<h3>Leaderboards</h3><div class="lb-chips" role="tablist"></div><section class="lb-board"></section>' +
       '<p class="lb-foot">Every Drive Competition multiplayer match you play from start to finish counts: on the Solo boards when ' +
@@ -342,7 +342,7 @@ export default class LeaderboardController implements TabController {
             r.rank +
             "</td><td>" +
             (r.name === null ? '<span class="unknown">' + UNKNOWN_USER + "</span>" : esc(r.name)) +
-            (r.you ? ' <span class="tag">YOU</span>' : "") +
+            (r.you ? ' <span class="tag">You</span>' : "") +
             '</td><td class="num">' +
             fmt(r.value, stat.unit) +
             '</td><td class="num">' +

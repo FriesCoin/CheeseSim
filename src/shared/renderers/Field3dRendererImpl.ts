@@ -15,9 +15,9 @@ import { Units } from "../units";
 import { checkArrayType, clampValue } from "../util";
 import AllianceTags from "./field3d/AllianceTags";
 import makeAxesField from "./field3d/AxesField";
-import BeachArena from "./field3d/BeachArena";
 import makeEvergreenField from "./field3d/EvergreenField";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
+import MoonArena from "./field3d/MoonArena";
 import ObjectManager from "./field3d/ObjectManager";
 import AprilTagManager from "./field3d/objectManagers/AprilTagManager";
 import AxesManager from "./field3d/objectManagers/AxesManager";
@@ -146,8 +146,8 @@ export default class Field3dRendererImpl implements TabRenderer {
   private lastDevicePixelRatio: number | null = null;
   private lastIsDark: boolean | null = null;
   private lastBackground: string | null = null;
-  /** CheeseScope backdrop: dome, floor and fog in the team colors. */
-  private arena = new BeachArena();
+  /** CheeseScope backdrop: the night sky with the planet, the cheese moon and the fog. */
+  private arena = new MoonArena();
   private lastCommandString: string = "";
   private lastAssets: CheeseScopeAssets | null = null;
   private lastFieldId: string = "";
@@ -1128,7 +1128,6 @@ export default class Field3dRendererImpl implements TabRenderer {
       this.lastBackground = background;
       this.scene.background = new THREE.Color(background);
     }
-    this.arena.update(background, themeColor("--cs-accent", "#f2ce00"), isDark);
     this.renderer.setPixelRatio(devicePixelRatio);
     if (this.cinematic !== null) {
       this.cinematic.draw(this.renderer, this.scene, this.camera);

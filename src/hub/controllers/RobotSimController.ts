@@ -581,7 +581,7 @@ export default class RobotSimController implements TabController {
 
   private buildSide(side: HTMLElement) {
     side.innerHTML =
-      '<div class="robotsim-pages" role="tablist">' +
+      '<div class="robotsim-pages segmented" role="tablist">' +
       '<button type="button" data-page="drive">Drive</button><button type="button" data-page="hardware">Hardware</button>' +
       '<button type="button" data-page="log">Log</button></div>' +
       '<div data-body="drive">' +
@@ -592,8 +592,8 @@ export default class RobotSimController implements TabController {
       '<div data-el="status" class="shotlab-status"></div><pre data-el="detail" class="robotsim-detail" hidden></pre>' +
       "<h4>Driver Station</h4>" +
       '<select data-el="ops" class="robotsim-add" title="OpModes in your code"></select>' +
-      '<div class="robotsim-ds"><button type="button" data-el="init">INIT</button><button type="button" data-el="start">▶ START</button>' +
-      '<button type="button" data-el="stop">■ STOP</button></div>' +
+      '<div class="robotsim-ds"><button type="button" data-el="init">INIT</button><button type="button" data-el="start" class="primary">▶ START</button>' +
+      '<button type="button" data-el="stop" class="stop">■ STOP</button></div>' +
       '<div data-el="why" class="shotlab-note"></div>' +
       '<pre data-el="telemetry" class="robotsim-detail telemetry" title="Your code\'s telemetry"></pre>' +
       "<h4>Field</h4>" +
@@ -970,13 +970,13 @@ export default class RobotSimController implements TabController {
     const warnings: string[] = [];
     if (v !== null) {
       chips.push(Math.hypot(v.speed[0], v.speed[1]).toFixed(2) + " m/s");
-      chips.push("Battery " + v.volts.toFixed(1) + " V · " + v.amps.toFixed(0) + " A");
+      chips.push("Battery " + v.volts.toFixed(1) + " V, " + v.amps.toFixed(0) + " A");
       if (this.config.setup.balls.enabled) {
         chips.push("Holding " + v.held.length);
         chips.push("Scored " + v.scored + " / " + v.fired);
         if (v.exitSpeed > 0) chips.push("Last shot " + v.exitSpeed.toFixed(1) + " m/s");
       }
-      chips.push("TIPS red " + v.tips[0] + " · blue " + v.tips[1]);
+      chips.push("Tips: red " + v.tips[0] + ", blue " + v.tips[1]);
       if (v.brownout) warnings.push("Brownout: the battery dropped too low and the hub cut its motors.");
       const stalled = Object.entries(v.motors).filter(
         ([, m]) => Math.abs(m[0]) > 0.25 && Math.abs(m[2]) < 3 && m[1] > 2

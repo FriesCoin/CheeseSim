@@ -6,36 +6,19 @@
   at the root directory of this project.
 */
 
+@import url("tokens.css");
+@import url("controls.css");
 @import url("match-hud.css");
 
 body {
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont;
-  color: #222;
+  font-family: var(--cs-font-body);
+  color: var(--cs-text);
+  background-color: var(--cs-bg);
   user-select: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  body {
-    color: #eee;
-  }
-
-  a {
-    color: #58a7ff;
-  }
 }
 
 img {
   -webkit-user-drag: none;
-}
-
-:focus-visible:not(input) {
-  outline: 2px solid #446ce3;
-  border-radius: 3px;
-  z-index: 99;
 }
 
 input:focus-visible {
@@ -47,15 +30,7 @@ input:focus-visible {
   outline: none;
 }
 
-/* Buttons */
-
-button {
-  position: relative;
-  padding: 0px;
-  background-color: transparent;
-  border: none;
-  border-radius: 6px;
-}
+/* Icons in buttons */
 
 button > img {
   position: absolute;
@@ -67,8 +42,8 @@ button > img {
 
   pointer-events: none;
 
-  /* https://codepen.io/sosuke/pen/Pjoqqp */
-  filter: invert(32%) sepia(0%) saturate(60%) hue-rotate(224deg) brightness(100%) contrast(95%);
+  /* The icons are black: this makes them plum (https://codepen.io/sosuke/pen/Pjoqqp) */
+  filter: invert(33%) sepia(13%) saturate(1558%) hue-rotate(221deg) brightness(95%) contrast(88%);
 }
 
 button > object {
@@ -84,35 +59,12 @@ button > object {
 
 button.blurred > img,
 button:disabled > img {
-  /* https://codepen.io/sosuke/pen/Pjoqqp */
-  filter: invert(82%) sepia(3%) saturate(20%) hue-rotate(339deg) brightness(84%) contrast(86%);
-}
-
-button:not(:disabled):hover {
-  background-color: #eee;
-}
-
-button:not(:disabled):active {
-  background-color: #ddd;
+  opacity: 0.4;
 }
 
 @media (prefers-color-scheme: dark) {
   button > img {
-    /* https://codepen.io/sosuke/pen/Pjoqqp */
-    filter: invert(75%) sepia(0%) saturate(0%) hue-rotate(138deg) brightness(83%) contrast(81%);
-  }
-
-  button.blurred > img,
-  button:disabled > img {
-    /* https://codepen.io/sosuke/pen/Pjoqqp */
-    filter: invert(30%) sepia(11%) saturate(12%) hue-rotate(104deg) brightness(104%) contrast(93%);
-  }
-
-  button:not(:disabled):hover {
-    background-color: #333;
-  }
-
-  button:not(:disabled):active {
-    background-color: #444;
+    /* Lilac */
+    filter: invert(76%) sepia(12%) saturate(714%) hue-rotate(220deg) brightness(97%) contrast(90%);
   }
 }

@@ -4,6 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
+import { themeColor, uiFont, withAlpha } from "../themeColors";
 import TabRenderer from "./TabRenderer";
 
 /** Everything the Shot Lab renderer draws. Pre-projected by the controller so satellites stay dumb. */
@@ -200,7 +201,7 @@ export default class ShotLabRenderer implements TabRenderer {
       maxY = Math.max(maxY, p[1]);
     }
     const minX = Math.min(0, side.launch[0]) - 0.2;
-    const pad = { l: 44, r: 12, t: 26, b: 26 };
+    const pad = { l: 48, r: 16, t: 34, b: 28 };
     const sx = (w - pad.l - pad.r) / (maxX - minX);
     const sy = (h - pad.t - pad.b) / (maxY * 1.05);
     const s = Math.min(sx, sy);
@@ -237,8 +238,11 @@ export default class ShotLabRenderer implements TabRenderer {
 
     // Nominal
     ctx.strokeStyle = colors.nominal;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     polyline(ctx, side.nominal, X, Y);
+    ctx.lineCap = "butt";
 
     // Launch point
     ctx.fillStyle = colors.nominal;
@@ -260,7 +264,7 @@ export default class ShotLabRenderer implements TabRenderer {
     let extent = Math.max(top.halfX, top.halfY) * 1.6;
     const dists = top.points.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))).sort((a, b) => a - b);
     if (dists.length > 0) extent = Math.max(extent, dists[Math.floor((dists.length - 1) * 0.95)] * 1.1);
-    const pad = { l: 44, r: 12, t: 26, b: 26 };
+    const pad = { l: 48, r: 16, t: 34, b: 28 };
     const size = Math.min(w - pad.l - pad.r, h - pad.t - pad.b);
     const s = size / (2 * extent);
     const cx = pad.l + (w - pad.l - pad.r) / 2;
@@ -319,7 +323,7 @@ export default class ShotLabRenderer implements TabRenderer {
     ctx.lineTo(ax + dx * len - 6 * Math.cos(angle + 0.5), ay - dy * len - 6 * Math.sin(angle + 0.5));
     ctx.closePath();
     ctx.fill();
-    ctx.font = "11px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(11);
     ctx.textAlign = "center";
     ctx.fillText("shot", ax, ay + 26);
   }
@@ -338,40 +342,33 @@ function cm(x: number): string {
 type Palette = ReturnType<typeof palette>;
 
 function palette(dark: boolean) {
-  // Seattle Solvers colors: gold for the error-free shot, cream / ink for the target
-  return dark
-    ? {
-        text: "#d8d2ae",
-        grid: "rgba(252,249,222,0.07)",
-        axis: "rgba(252,249,222,0.4)",
-        nominal: "#f2ce00",
-        hit: "#3ddc84",
-        miss: "#ff5c5c",
-        hitFaint: "rgba(61,220,132,0.35)",
-        missFaint: "rgba(255,92,92,0.35)",
-        target: "#fcf9de",
-        targetFill: "rgba(252,249,222,0.1)"
-      }
-    : {
-        text: "#3a3726",
-        grid: "rgba(11,10,6,0.07)",
-        axis: "rgba(11,10,6,0.45)",
-        nominal: "#b99d00",
-        hit: "#1a9e55",
-        miss: "#d63a3a",
-        hitFaint: "rgba(26,158,85,0.35)",
-        missFaint: "rgba(214,58,58,0.35)",
-        target: "#3a3726",
-        targetFill: "rgba(11,10,6,0.07)"
-      };
+  // Purple: the error-free shot. Green and coral: the tries that went in or missed.
+  const text = themeColor("--cs-text-dim", dark ? "#bbadd4" : "#63547f");
+  const ink = themeColor("--cs-text", dark ? "#f4eefc" : "#2a1b45");
+  const pick = themeColor("--cs-pick", dark ? "#b592f7" : "#7b4fcf");
+  const hit = dark ? "#8be07c" : "#2f8a33";
+  const miss = themeColor("--cs-bad", dark ? "#ff8379" : "#c2332f");
+  return {
+    title: ink,
+    text,
+    grid: withAlpha(ink, 0.08),
+    axis: withAlpha(ink, 0.42),
+    nominal: pick,
+    hit,
+    miss,
+    hitFaint: withAlpha(hit, 0.32),
+    missFaint: withAlpha(miss, 0.36),
+    target: ink,
+    targetFill: withAlpha(ink, 0.1)
+  };
 }
 
 function drawTitle(ctx: CanvasRenderingContext2D, title: string, colors: Palette) {
-  ctx.fillStyle = colors.text;
-  ctx.font = "600 11px 'Azeret Mono', monospace";
+  ctx.fillStyle = colors.title;
+  ctx.font = uiFont(12, 600);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.fillText(title.toUpperCase(), 10, 18);
+  ctx.fillText(title, 14, 21);
 }
 
 function niceStep(range: number, targetLines: number): number {
@@ -395,7 +392,7 @@ function drawGrid(
   ctx.strokeStyle = colors.grid;
   ctx.fillStyle = colors.text;
   ctx.lineWidth = 1;
-  ctx.font = "10px 'Inter Variable', sans-serif";
+  ctx.font = uiFont(11);
   const stepX = niceStep(x1 - x0, 8);
   const stepY = niceStep(y1 - y0, 6);
   const decimals = (step: number) => Math.max(0, -Math.floor(Math.log10(step) + 1e-9));

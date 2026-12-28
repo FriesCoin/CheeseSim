@@ -17,7 +17,7 @@ CheeseScope is the robot log viewer, field visualizer, and simulator built for *
 
 ## See the field
 
-- **3D Field:** a full 3D view of the BIOBUZZ field with your robot, game pieces, and the tipping HIVEs, with realistic lighting and shadows, on a beach deck with string lights.
+- **3D Field:** a full 3D view of the BIOBUZZ field with your robot, game pieces, and the tipping HIVEs, with realistic lighting and shadows, on a moon made of cheese.
 - **2D Field:** a top-down view with zoom/pan, robot trails, heatmaps, and swerve wheel arrows.
 - Official FTC field model, team robot CAD ("BioBuzz CAD"), real AprilTags and field signs.
 - Choose how fancy it looks (simple to cinematic).

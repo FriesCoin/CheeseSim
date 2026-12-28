@@ -71,7 +71,7 @@ export function openRobotCadImport() {
       "Drop your robot's .glb file here, or search for it. It is saved, so you only do this once."
     )
   );
-  const closeButton = el("button", "cadimport-close", "✕");
+  const closeButton = el("button", "cadimport-close quiet", "✕");
   closeButton.title = "Close";
   closeButton.addEventListener("click", close);
   header.append(titles, closeButton);
@@ -81,7 +81,7 @@ export function openRobotCadImport() {
     el("div", "cadimport-zone-big", "Drag & drop your robot CAD"),
     el("div", "cadimport-zone-small", ".glb file")
   );
-  const browse = el("button", "cadimport-browse", "Search for file…");
+  const browse = el("button", "primary", "Search for file…");
   zone.append(browse);
   zone.addEventListener("dragover", (event) => {
     event.preventDefault();

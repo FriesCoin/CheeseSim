@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-import { themeColor } from "../themeColors";
+import { themeColor, withAlpha } from "../themeColors";
 import TabRenderer from "./TabRenderer";
 
 export type TelemetryRendererCommand = {
@@ -243,7 +243,7 @@ export default class TelemetryRenderer implements TabRenderer {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (w <= 0 || h <= 0) return;
-    const accent = themeColor("--cs-accent-line", "#f2ce00");
+    const accent = themeColor("--cs-pick", "#b592f7");
     const drawKey = w + "x" + h + accent + history.join(",");
     if (drawKey === card.lastDraw) return;
     card.lastDraw = drawKey;
@@ -264,8 +264,8 @@ export default class TelemetryRenderer implements TabRenderer {
     const Y = (v: number) => h - 3 - ((v - min) / (max - min)) * (h - 6);
     // Fill
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, hexToRgba(accent, 0.28));
-    grad.addColorStop(1, hexToRgba(accent, 0));
+    grad.addColorStop(0, withAlpha(accent, 0.28));
+    grad.addColorStop(1, withAlpha(accent, 0));
     ctx.beginPath();
     ctx.moveTo(X(0), h);
     history.forEach((v, i) => ctx.lineTo(X(i), Y(v)));
@@ -290,11 +290,4 @@ export default class TelemetryRenderer implements TabRenderer {
 /** textContent (not innerText) so frame-by-frame updates never force a layout. */
 function setText(el: HTMLElement, text: string) {
   if (el.textContent !== text) el.textContent = text;
-}
-
-function hexToRgba(color: string, alpha: number): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(color.trim());
-  if (!m) return color;
-  const n = parseInt(m[1], 16);
-  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
 }

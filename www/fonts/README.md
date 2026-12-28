@@ -1,9 +1,7 @@
 # Fonts
 
-The Seattle Solvers website's typefaces, so CheeseScope matches it:
+- `rubik-latin.woff2`, `rubik-latin-ext.woff2`: Rubik, for all text. Its digits share one width, so numbers don't jump.
+- `bagel-fat-one-latin.woff2`: Bagel Fat One, for the name and titles.
+- `m-plus-1-code-latin.woff2`: M PLUS 1 Code, for code, logs and field paths.
 
-- `orbitron-variable.woff2`: Orbitron (display / headings). SIL Open Font License 1.1.
-- `inter-variable.woff2`: Inter (body text). SIL Open Font License 1.1.
-- `azeret-mono-*.woff2`: Azeret Mono (labels, buttons, numbers). SIL Open Font License 1.1.
-
-Latin subsets, as served by seattlesolvers.com. Used by `www/theme.css`.
+All three are under the SIL Open Font License 1.1 (`licenses/`, shown in the app under **App → Show Licenses...**). They come from Fontsource and are used by `www/tokens.css`.

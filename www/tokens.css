@@ -1,0 +1,147 @@
+/*
+  Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+
+  Use of this source code is governed by a BSD
+  license that can be found in the LICENSE file
+  at the root directory of this project.
+*/
+
+/*
+  CheeseScope's colors, type and shapes. Every window gets this file through global.css; canvas and WebGL code reads
+  the same values through src/shared/themeColors.ts. Re-brand here, not in the other style sheets.
+
+  Each team color has one job:
+  - Purple ("pick") marks where you are: the selected tab, a picked row, a switched-on option.
+  - Green ("go") is what to press, and what went right: the main button, a hit, a live connection.
+*/
+
+@font-face {
+  font-family: "Rubik Variable";
+  font-style: normal;
+  font-display: block;
+  font-weight: 300 900;
+  src: url("fonts/rubik-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Rubik Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url("fonts/rubik-latin-ext.woff2") format("woff2");
+  unicode-range: U+100-130, U+132-151, U+154-161, U+164-17F, U+192, U+1FC-1FF, U+218-21B, U+237, U+2BC, U+2C7, U+2DD,
+    U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+2020, U+20AA, U+20AE, U+20B4, U+20B8-20B9, U+20BD;
+}
+
+@font-face {
+  font-family: "Bagel Fat One";
+  font-style: normal;
+  font-display: block;
+  font-weight: 400;
+  src: url("fonts/bagel-fat-one-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "M PLUS 1 Code Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 700;
+  src: url("fonts/m-plus-1-code-latin.woff2") format("woff2");
+}
+
+:root {
+  /* Type: Rubik for everything, Bagel Fat One for the name and titles, M PLUS 1 Code for code and logs only */
+  --cs-font-body: "Rubik Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --cs-font-display: "Bagel Fat One", "Rubik Variable", ui-sans-serif, system-ui, sans-serif;
+  --cs-font-mono: "M PLUS 1 Code Variable", ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  /* Shapes: the bigger the thing, the rounder it is */
+  --cs-r-small: 7px; /* fields, checkmarks */
+  --cs-r: 11px; /* buttons, tabs, rows */
+  --cs-r-card: 16px; /* cards, panels */
+  --cs-r-big: 24px; /* dialogs, the main view */
+
+  /* Light: lilac paper */
+  --cs-window: #e7dcf5;
+  --cs-bg: #fbf8ff;
+  --cs-surface: #f3ecfb;
+  --cs-surface-2: #e8def6;
+  --cs-surface-3: #d9caee;
+  --cs-input: #ffffff;
+  --cs-border: #4a2f7a1f;
+  --cs-border-strong: #4a2f7a59;
+  --cs-text: #2a1b45;
+  --cs-text-dim: #63547f;
+
+  --cs-go: #7ed56f;
+  --cs-go-hover: #8fe081;
+  --cs-go-lip: #4fa445;
+  --cs-go-text: #12240d;
+  --cs-go-ink: #226325; /* green words and lines on a plain background */
+  --cs-go-soft: #7ed56f3d;
+
+  --cs-pick: #7b4fcf;
+  --cs-pick-hover: #8a60dc;
+  --cs-pick-lip: #5a35a4;
+  --cs-pick-text: #ffffff;
+  --cs-pick-ink: #6a3dbd;
+  --cs-pick-soft: #7b4fcf26;
+
+  --cs-bad: #c2332f;
+  --cs-bad-lip: #8f211e;
+  --cs-bad-text: #ffffff;
+  --cs-bad-soft: #c2332f1f;
+  --cs-warn: #9a5200;
+  --cs-warn-soft: #e08a1e33;
+
+  --cs-red: #d2453d; /* the alliances */
+  --cs-blue: #3a6fd8;
+  --cs-pollen: #f7c948;
+
+  --cs-float: 0 10px 34px #2a1b4540; /* the shadow under things that float: dialogs, menus */
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Dark (the default): plum */
+    --cs-window: #1a1228;
+    --cs-bg: #241a37;
+    --cs-surface: #2e2246;
+    --cs-surface-2: #392c56;
+    --cs-surface-3: #4a3a6b;
+    --cs-input: #1c142c;
+    --cs-border: #cbb8f024;
+    --cs-border-strong: #cbb8f059;
+    --cs-text: #f4eefc;
+    --cs-text-dim: #bbadd4;
+
+    --cs-go: #7ed56f;
+    --cs-go-hover: #94e286;
+    --cs-go-lip: #4a9c40;
+    --cs-go-text: #12240d;
+    --cs-go-ink: #9be58c;
+    --cs-go-soft: #7ed56f29;
+
+    --cs-pick: #b592f7;
+    --cs-pick-hover: #c5a9fb;
+    --cs-pick-lip: #8560cf;
+    --cs-pick-text: #1f1338;
+    --cs-pick-ink: #cdb6ff;
+    --cs-pick-soft: #b592f733;
+
+    --cs-bad: #ff8379;
+    --cs-bad-lip: #c4524a;
+    --cs-bad-text: #330a07;
+    --cs-bad-soft: #ff83792e;
+    --cs-warn: #ffb95e;
+    --cs-warn-soft: #ffb95e2b;
+
+    --cs-red: #ee5c53;
+    --cs-blue: #5b8df2;
+    --cs-pollen: #ffd75e;
+
+    --cs-float: 0 14px 40px #0d071899;
+    color-scheme: dark;
+  }
+}

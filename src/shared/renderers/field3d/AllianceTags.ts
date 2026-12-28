@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * Floating RED / BLUE tags above robots in the 3D field (Drive Competition matches), like the alliance flags on a real robot.
+ * Floating Red / Blue tags above robots in the 3D field (Drive Competition matches), like the alliance flags on a real robot.
  *
  * Each tag is a sprite: a rounded pill in the alliance colour with the word in white and a small pointer down to the
  * robot. It keeps the same size on screen however far the camera is (so a robot across the field is still easy to read,
@@ -14,6 +14,7 @@
  */
 
 import * as THREE from "three";
+import { uiFont } from "../../themeColors";
 
 export type AllianceTag = {
   /** Robot position in the field's log frame (m); the tag floats above it. */
@@ -58,10 +59,10 @@ function makeTexture(alliance: "red" | "blue", me: boolean): THREE.CanvasTexture
   ctx.strokeStyle = me ? "#ffffff" : "rgba(0,0,0,0.45)";
   ctx.stroke();
   ctx.fillStyle = "#ffffff";
-  ctx.font = "800 38px 'Orbitron', 'Inter Variable', sans-serif";
+  ctx.font = uiFont(42, 700);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(alliance === "red" ? "RED" : "BLUE", CANVAS_W / 2, y0 + pillH / 2 + 2);
+  ctx.fillText(alliance === "red" ? "Red" : "Blue", CANVAS_W / 2, y0 + pillH / 2 + 2);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;

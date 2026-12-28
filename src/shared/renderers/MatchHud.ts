@@ -1,4 +1,5 @@
 // Copyright (c) 2021-2026 Littleton Robotics & FTC Team 23511 Seattle Solvers
+// Changes Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
 //
 // Use of this source code is governed by a BSD
 // license that can be found in the LICENSE file
@@ -28,7 +29,7 @@ type HudModel = {
   winner: Alliance | "tie" | null;
   red: Side;
   blue: Side;
-  pills: { text: string; tone: "plain" | "gold" | Alliance }[];
+  pills: { text: string; tone: "plain" | "special" | Alliance }[];
   breakdown: { red: BoardSide; blue: BoardSide } | null;
   /** Which end of each HIVE is up (null without HIVEs). */
   raised: { red: number; blue: number } | null;
@@ -40,9 +41,9 @@ const CONFETTI = 36;
 const HIDDEN_KEY = "solversScoreboardHidden";
 /** MatchBoard titles as they read on the bar. */
 const PERIODS: Record<string, string> = {
-  "Waiting for players": "PRE-MATCH",
-  "AUTO Complete": "TRANSITION",
-  "Match Complete": "FINAL"
+  "Waiting for players": "Pre-match",
+  "AUTO Complete": "Transition",
+  "Match Complete": "Final"
 };
 const ROWS: [keyof BoardSide, string][] = [
   ["leavePark", "LEAVE + PARK"],
@@ -62,7 +63,7 @@ function escapeHtml(text: string): string {
 
 function tipNote(load: HiveLoad | undefined): string {
   if (load === undefined) return "";
-  return load.toTip === 0 ? "TIPPING" : load.toTip + " MORE TO TIP";
+  return load.toTip === 0 ? "Tipping" : load.toTip + " more to tip";
 }
 
 function formatClock(seconds: number): string {
@@ -85,8 +86,8 @@ export function getHudModel(command: Field3dRendererCommand): HudModel | null {
       me: false
     });
     return {
-      period: "BALLS IN CELL",
-      clock: "PRACTICE",
+      period: "Balls in CELL",
+      clock: "Practice",
       urgent: false,
       winner: null,
       red: side(loads.red),
@@ -124,7 +125,11 @@ export function getHudModel(command: Field3dRendererCommand): HudModel | null {
     ? "red"
     : "blue";
   if (board !== undefined && winner !== null) {
-    pills.push(winner === "tie" ? { text: "TIE", tone: "gold" } : { text: winner + " wins", tone: winner });
+    pills.push(
+      winner === "tie"
+        ? { text: "Tie", tone: "special" }
+        : { text: (winner === "red" ? "Red" : "Blue") + " wins", tone: winner }
+    );
   } else if (!final && !teleop && loads !== null) {
     // Balls in a CELL (the staged NECTAR included) only count once TELEOP starts
     const load = loads[score.alliance];
@@ -132,7 +137,7 @@ export function getHudModel(command: Field3dRendererCommand): HudModel | null {
     if (load.pollen + load.nectar > 0)
       pills.push({ text: "+" + (load.pollen + load.nectar) + " pending", tone: "plain" });
   } else if (teleop && seconds <= 30) {
-    pills.push({ text: "Endgame", tone: "gold" });
+    pills.push({ text: "Endgame", tone: "special" });
   }
 
   const side = (alliance: Alliance): Side => ({
@@ -145,7 +150,7 @@ export function getHudModel(command: Field3dRendererCommand): HudModel | null {
   return {
     period,
     clock: formatClock(seconds),
-    urgent: !final && period !== "PRE-MATCH" && seconds <= 10,
+    urgent: !final && period !== "Pre-match" && seconds <= 10,
     winner,
     red: side("red"),
     blue: side("blue"),
@@ -159,7 +164,7 @@ function sideHtml(alliance: Alliance, side: Side, winner: HudModel["winner"]): s
   const state = (side.me ? " me" : "") + (winner === alliance ? " won" : "") + (side.ready ? " ready" : "");
   return (
     `<div class="side ${alliance}${state}">` +
-    (side.me ? `<span class="you">YOU</span>` : "") +
+    (side.me ? `<span class="you">You</span>` : "") +
     `<span class="big">${side.big}</span>` +
     `<span class="note">${escapeHtml(side.note || side.names.join(" + "))}</span></div>`
   );
@@ -193,7 +198,7 @@ function hudHtml(hud: HudModel, open: boolean): string {
 
 /** Paper scraps that burst up from one alliance's end of the bar. */
 function confettiHtml(alliance: Alliance): string {
-  const colors = [alliance === "red" ? "#ff6a5e" : "#6da0ff", TEAM.color, "#fff"];
+  const colors = [alliance === "red" ? "#ff8379" : "#7fb0ff", TEAM.green, TEAM.purple, "#fff"];
   return Array.from({ length: CONFETTI }, (_, i) => {
     const x = (Math.random() - 0.5) * 420;
     const y = -120 - Math.random() * 260;
@@ -259,7 +264,7 @@ export default class MatchHud {
         setTimeout(() => burst.remove(), TIP_CALLOUT_MS);
       }
       if (now - this.tippedAt[alliance] < TIP_CALLOUT_MS) {
-        model.pills.unshift({ text: alliance + " HIVE tipped!", tone: alliance });
+        model.pills.unshift({ text: (alliance === "red" ? "Red" : "Blue") + " HIVE tipped!", tone: alliance });
       }
     }
   }

@@ -243,11 +243,10 @@ export default class MultiFieldRenderer implements TabRenderer {
     head.appendChild(document.createElement("th"));
     runs.forEach((run, i) => {
       const th = document.createElement("th");
-      th.style.borderBottomColor = run.color;
       const swatch = document.createElement("span");
       swatch.className = "multisim-swatch";
       swatch.style.background = run.color;
-      th.append(swatch, String.fromCharCode(65 + i) + " · " + run.title);
+      th.append(swatch, String.fromCharCode(65 + i) + ": " + run.title);
       head.appendChild(th);
     });
     const body = table.createTBody();
@@ -340,7 +339,7 @@ export default class MultiFieldRenderer implements TabRenderer {
       if (cell === undefined) return;
       if (cell.label.textContent !== pane.title) cell.label.textContent = pane.title;
       const color = command.overlay ? "" : command.runs?.[i]?.color ?? "";
-      if (cell.label.style.borderLeftColor !== color) cell.label.style.borderLeftColor = color;
+      if (cell.label.style.getPropertyValue("--run") !== color) cell.label.style.setProperty("--run", color);
       cell.empty.hidden = !pane.empty;
       cell.renderer.render(pane.command);
     });

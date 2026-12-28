@@ -1213,7 +1213,7 @@ export default class DriveSimController implements TabController {
     const panel = document.createElement("div");
     panel.className = "drivesim-play";
     panel.innerHTML =
-      '<div class="play-mode" role="group" aria-label="Play mode">' +
+      '<div class="play-mode segmented" role="group" aria-label="Play mode">' +
       '<button type="button" data-mode="solo" title="Drive on your own field (free practice)">Solo</button>' +
       '<button type="button" data-mode="multi" title="Play a match with others online; AI bots fill empty spots">Multiplayer</button>' +
       "</div>" +
@@ -1336,8 +1336,8 @@ export default class DriveSimController implements TabController {
               (r.me ? " me" : "") +
               '"><span class="swatch"></span>' +
               esc(r.name) +
-              (r.bot ? ' <span class="tag">BOT</span>' : "") +
-              (r.me ? ' <span class="tag">YOU</span>' : "") +
+              (r.bot ? ' <span class="tag">Bot</span>' : "") +
+              (r.me ? ' <span class="tag">You</span>' : "") +
               "</li>"
           )
           .join("") +

@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 import type { MatchBoard } from "../../hub/liveScore";
-import { themeColor } from "../themeColors";
+import { themeColor, uiFont, withAlpha } from "../themeColors";
 import TabRenderer from "./TabRenderer";
 
 /** Screen orientation: which field axis points up the screen. */
@@ -170,9 +170,9 @@ export type GamepadStatus = {
 
 const PAD_BODY =
   "M15 5h34c6 0 9.5 3 11.5 10l4.5 15c1.500 5-1 9-5.5 9-3.5 0-5.5-2.5-8-6l-3-4.5H20l-3 4.5c-2.5 3.5-4.5 6-8 6-4.5 0-7-4-5.5-9l4.5-15C5.5 8 9 5 15 5z";
-const PAD_OFF = "#8a8a8a";
-const PAD_READY = "#f2ce00";
-const PAD_LIVE = "#4cd964";
+const PAD_OFF = "#a296b8";
+const PAD_READY = "#ffd98a";
+const PAD_LIVE = "#8be07c";
 
 /** Short text under / beside the indicator. */
 export function padMessage(g: GamepadStatus): string {
@@ -184,10 +184,14 @@ export function padMessage(g: GamepadStatus): string {
   return name + " · receiving input";
 }
 
-/** The controller-shaped light as inline SVG (the 3D HUD). Grey = none, amber = connected, green + glow = input arriving. */
+/** The controller-shaped light as inline SVG (the 3D HUD). Grey = none, yellow = connected, green + glow = input arriving. */
 export function padIconSvg(g: GamepadStatus): string {
   const stroke = !g.connected ? PAD_OFF : g.active ? PAD_LIVE : PAD_READY;
-  const fill = !g.connected ? "rgba(255,255,255,0.06)" : g.active ? "rgba(76,217,100,0.28)" : "rgba(242,206,0,0.16)";
+  const fill = !g.connected
+    ? "rgba(255,255,255,0.06)"
+    : g.active
+    ? withAlpha(PAD_LIVE, 0.28)
+    : withAlpha(PAD_READY, 0.16);
   const b = (i: number) => g.buttons[i] === true;
   const dot = (cx: number, cy: number, r: number, lit: boolean, color = PAD_LIVE) =>
     '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + (lit ? color : "rgba(255,255,255,0.18)") + '"/>';
@@ -259,10 +263,10 @@ export function padIconSvg(g: GamepadStatus): string {
     dot(27, 25, 1.7, b(14)) +
     dot(35, 25, 1.7, b(15)) +
     // A B X Y
-    dot(43, 21, 2, b(0), "#7be07b") +
-    dot(43, 13, 2, b(3), "#f2c94c") +
-    dot(47, 17, 2, b(1), "#ff6b6b") +
-    dot(39, 17, 2, b(2), "#5aa9ff") +
+    dot(43, 21, 2, b(0), "#8be07c") +
+    dot(43, 13, 2, b(3), "#ffd75e") +
+    dot(47, 17, 2, b(1), "#ff8379") +
+    dot(39, 17, 2, b(2), "#7fb0ff") +
     "</svg>"
   );
 }
@@ -281,62 +285,59 @@ type HudLayout = {
 };
 
 function palette(dark: boolean) {
-  // Seattle Solvers colors (seattlesolvers.com): gold robot, warm neutrals, gold accents.
-  // Red / blue stay for alliances and the hit / miss colors stay green / red.
+  // Purple is yours (robot path, wheel load), green is a hit, coral is a miss; red and blue are only the alliances
   return dark
     ? {
-        bg: "#14130c",
-        tileA: "#3a3830",
-        tileB: "#34322b",
-        seam: "rgba(0,0,0,0.35)",
-        wall: "#5c584a",
-        wallEdge: "#8a8470",
-        text: "#fcf9de",
-        textDim: "rgba(252,249,222,0.62)",
-        panel: "rgba(11,10,6,0.86)",
-        panelBorder: "rgba(252,249,222,0.14)",
-        robot: "#f2ce00",
-        robotEdge: "#0b0a06",
-        wheel: "#0b0a06",
-        trail: "242,206,0",
-        target: "#fcf9de",
-        targetFill: "rgba(252,249,222,0.12)",
-        hit: "#3ddc84",
-        miss: "#ff5c5c",
-        ball: "#ffe75c",
-        shadow: "rgba(0,0,0,0.45)",
-        aimGood: "rgba(61,220,132,0.75)",
-        aimBad: "rgba(255,92,92,0.75)",
-        keycap: "rgba(252,249,222,0.1)",
-        accent: "#f2ce00",
-        rec: "#ff3b30"
+        bg: "#241a37",
+        tileA: "#3d3944",
+        tileB: "#37333e",
+        seam: "rgba(13,7,24,0.4)",
+        wall: "#5d5470",
+        wallEdge: "#8d82a6",
+        text: "#f4eefc",
+        textDim: "rgba(244,238,252,0.66)",
+        panel: "rgba(30,20,48,0.86)",
+        robot: "#7ed56f",
+        robotEdge: "#1f1338",
+        wheel: "#1f1338",
+        trail: "181,146,247",
+        target: "#f4eefc",
+        targetFill: "rgba(244,238,252,0.12)",
+        hit: "#8be07c",
+        miss: "#ff8379",
+        ball: "#ffd75e",
+        shadow: "rgba(13,7,24,0.45)",
+        aimGood: "rgba(139,224,124,0.8)",
+        aimBad: "rgba(255,131,121,0.8)",
+        keycap: "rgba(203,184,240,0.2)",
+        accent: "#b592f7",
+        rec: "#ff8379"
       }
     : {
-        bg: "#fcf9de",
-        tileA: "#cbc7b5",
-        tileB: "#c3bfac",
-        seam: "rgba(11,10,6,0.16)",
-        wall: "#8a8470",
-        wallEdge: "#625d47",
-        text: "#0b0a06",
-        textDim: "rgba(11,10,6,0.6)",
-        panel: "rgba(252,249,222,0.92)",
-        panelBorder: "rgba(11,10,6,0.16)",
-        robot: "#f2ce00",
-        robotEdge: "#0b0a06",
-        wheel: "#1d1b10",
-        trail: "185,157,0",
-        target: "#3a3726",
-        targetFill: "rgba(11,10,6,0.08)",
-        hit: "#1a9e55",
-        miss: "#d63a3a",
-        ball: "#c9a800",
-        shadow: "rgba(0,0,0,0.3)",
-        aimGood: "rgba(26,158,85,0.8)",
-        aimBad: "rgba(214,58,58,0.8)",
-        keycap: "rgba(11,10,6,0.07)",
-        accent: "#b99d00",
-        rec: "#e0281e"
+        bg: "#fbf8ff",
+        tileA: "#c9c4d2",
+        tileB: "#c0bbca",
+        seam: "rgba(42,27,69,0.16)",
+        wall: "#8f84a8",
+        wallEdge: "#63547f",
+        text: "#2a1b45",
+        textDim: "rgba(42,27,69,0.68)",
+        panel: "rgba(251,248,255,0.93)",
+        robot: "#7ed56f",
+        robotEdge: "#1f1338",
+        wheel: "#1f1338",
+        trail: "123,79,207",
+        target: "#3c2a5e",
+        targetFill: "rgba(42,27,69,0.08)",
+        hit: "#2c7a2f",
+        miss: "#c2332f",
+        ball: "#e0ad1c",
+        shadow: "rgba(42,27,69,0.3)",
+        aimGood: "rgba(44,122,47,0.8)",
+        aimBad: "rgba(194,51,47,0.8)",
+        keycap: "rgba(74,47,122,0.12)",
+        accent: "#7b4fcf",
+        rec: "#c2332f"
       };
 }
 
@@ -400,10 +401,10 @@ export default class DriveSimRenderer implements TabRenderer {
     const esc = (text: string) =>
       text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
     const chips = [
-      hud.fieldCentric ? "FIELD-CENTRIC" : "ROBOT-CENTRIC",
-      hud.intake ? "INTAKE" : "",
-      hud.reverse ? "REVERSE" : "",
-      hud.input === "gamepad" ? "GAMEPAD" : hud.input === "keyboard" ? "KEYBOARD" : "",
+      hud.fieldCentric ? "Field-centric" : "Robot-centric",
+      hud.intake ? "Intake" : "",
+      hud.reverse ? "Reverse" : "",
+      hud.input === "gamepad" ? "Gamepad" : hud.input === "keyboard" ? "Keyboard" : "",
       hud.recording ? "● " + formatTime(hud.recordTime) : ""
     ].filter((c) => c !== "");
     const pad = hud.gamepad;
@@ -428,7 +429,7 @@ export default class DriveSimRenderer implements TabRenderer {
           '<span class="you ' +
           match.me +
           '">You: ' +
-          match.me.toUpperCase() +
+          match.me +
           "</span>" +
           "</div>";
     const html =
@@ -467,9 +468,9 @@ export default class DriveSimRenderer implements TabRenderer {
       " / " +
       world.tipGrams +
       " g</span>" +
-      "<span>TIPS red " +
+      "<span>Tips: red " +
       world.tips.red +
-      " · blue " +
+      ", blue " +
       world.tips.blue +
       "</span>" +
       "</div>" +
@@ -623,7 +624,7 @@ export default class DriveSimRenderer implements TabRenderer {
     const seconds = Math.ceil(Math.max(0, match.board.clockSeconds) - 1e-9);
     const clock = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     const text = match.board.title + " " + clock;
-    ctx.font = "bold 13px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(13, 700);
     const mid = Math.max(ctx.measureText(text).width, 90) + 24;
     const box = 54;
     const total = mid + box * 2;
@@ -639,13 +640,13 @@ export default class DriveSimRenderer implements TabRenderer {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 17px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(17, 700);
     ctx.fillText(String(match.board.blue.total), x0 + box / 2, y0 + 15);
     ctx.fillText(String(match.board.red.total), x0 + box + mid + box / 2, y0 + 15);
     ctx.fillStyle = colors.text;
-    ctx.font = "bold 13px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(13, 700);
     ctx.fillText(text, x0 + box + mid / 2, y0 + 15);
-    ctx.font = "11px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(11);
     ctx.fillStyle = colors.textDim;
     ctx.fillText(ellipsize(ctx, match.status, total + 120), w / 2, y0 + 42);
     ctx.textBaseline = "alphabetic";
@@ -709,7 +710,7 @@ export default class DriveSimRenderer implements TabRenderer {
     arrow(ctx, kx, ky, kxx, kxy, 6);
     ctx.strokeStyle = colors.hit;
     arrow(ctx, kx, ky, kyx, kyy, 6);
-    ctx.font = "600 10px 'Azeret Mono', monospace";
+    ctx.font = uiFont(10, 600);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = colors.miss;
@@ -744,10 +745,10 @@ export default class DriveSimRenderer implements TabRenderer {
     line(ctx, [tx - 6, ty], [tx + 6, ty]);
     line(ctx, [tx, ty - 6], [tx, ty + 6]);
     ctx.fillStyle = colors.target;
-    ctx.font = "600 10px 'Azeret Mono', monospace";
+    ctx.font = uiFont(10, 600);
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText("TARGET " + t.z.toFixed(2) + " m", tx, y - 3);
+    ctx.fillText("Target " + t.z.toFixed(2) + " m", tx, y - 3);
     void scale;
   }
 
@@ -789,13 +790,13 @@ export default class DriveSimRenderer implements TabRenderer {
         ctx.lineWidth = Math.max(1.5, 0.025 * scale);
         ctx.strokeRect(x, y, w, h);
         ctx.fillStyle = color(1);
-        ctx.font = "600 9px 'Azeret Mono', monospace";
+        ctx.font = uiFont(9, 600);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.save();
         ctx.translate(x + w / 2, y + h / 2);
         if (h > w) ctx.rotate(-Math.PI / 2);
-        ctx.fillText("LOADING", 0, 0);
+        ctx.fillText("Loading", 0, 0);
         ctx.restore();
       } else {
         const [x, y, w, h] = rect(zone.minX, zone.minY, zone.maxX, zone.maxY);
@@ -850,10 +851,10 @@ export default class DriveSimRenderer implements TabRenderer {
       arrow(ctx, ax + (bx - ax) * 0.55, ay + (by - ay) * 0.55, bx, by, 7);
       if (cell.active) {
         ctx.fillStyle = allianceColor(cell.alliance, 1);
-        ctx.font = "600 9px 'Azeret Mono', monospace";
+        ctx.font = uiFont(9, 600);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("MOUTH", bx + (bx - ax) * 0.25, by + (by - ay) * 0.25);
+        ctx.fillText("Mouth", bx + (bx - ax) * 0.25, by + (by - ay) * 0.25);
       }
     }
 
@@ -886,10 +887,10 @@ export default class DriveSimRenderer implements TabRenderer {
       ctx.setLineDash([]);
       if (cell.up) {
         ctx.fillStyle = "#fff";
-        ctx.font = "600 9px 'Azeret Mono', monospace";
+        ctx.font = uiFont(9, 600);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(cell.active ? "TARGET" : "UP", x + w / 2, y + h / 2);
+        ctx.fillText(cell.active ? "Target" : "Up", x + w / 2, y + h / 2);
       }
     }
 
@@ -913,7 +914,7 @@ export default class DriveSimRenderer implements TabRenderer {
     // Season label in the field's top-left corner
     const [lx, ly] = rect(-halfX, -halfX, halfX, halfX);
     ctx.fillStyle = colors.textDim;
-    ctx.font = "600 10px 'Azeret Mono', monospace";
+    ctx.font = uiFont(10, 600);
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillText(game.name, lx + 6, ly + 6);
@@ -1063,7 +1064,7 @@ export default class DriveSimRenderer implements TabRenderer {
     // Front bar + direction chevron
     ctx.fillStyle = colors.robotEdge;
     ctx.fillRect(L / 2 - wl * 0.15 - 4, -W / 2 + ww, 4, W - ww * 2);
-    ctx.fillStyle = "rgba(11,10,6,0.82)";
+    ctx.fillStyle = withAlpha(colors.robotEdge, 0.85);
     ctx.beginPath();
     ctx.moveTo(L * 0.28, 0);
     ctx.lineTo(L * 0.08, -W * 0.14);
@@ -1077,11 +1078,11 @@ export default class DriveSimRenderer implements TabRenderer {
     ctx.save();
     ctx.translate(Math.max(-L / 2, Math.min(L / 2, tx)), 0);
     ctx.rotate(-r.turretYaw);
-    ctx.fillStyle = "#2b2b2b";
+    ctx.fillStyle = "#3a2d57";
     ctx.fillRect(0, -3, L * 0.32, 6);
     ctx.beginPath();
     ctx.arc(0, 0, Math.max(5, L * 0.12), 0, Math.PI * 2);
-    ctx.fillStyle = "#3a3a3a";
+    ctx.fillStyle = "#4a3a6b";
     ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.4)";
     ctx.lineWidth = 1;
@@ -1131,9 +1132,9 @@ export default class DriveSimRenderer implements TabRenderer {
     const keys: [string, string][] =
       command.hud.input === "gamepad" ? DRIVE_KEY_HINTS.gamepad : DRIVE_KEY_HINTS.keyboard;
     const items: HintItem[] = keys.map(([k, label]) => {
-      ctx.font = "bold 11px 'Inter Variable', sans-serif";
+      ctx.font = uiFont(11, 700);
       const kw = ctx.measureText(k).width + 12;
-      ctx.font = "11px 'Inter Variable', sans-serif";
+      ctx.font = uiFont(11);
       return { k, label, kw, total: kw + 5 + ctx.measureText(label).width + 14 };
     });
     // Greedy wrap into rows that fit the canvas
@@ -1176,19 +1177,19 @@ export default class DriveSimRenderer implements TabRenderer {
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "left";
     ctx.fillStyle = colors.text;
-    ctx.font = "bold 20px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(20, 700);
     const speedText = hud.speed.toFixed(2);
     ctx.fillText(speedText, 20, 40);
     const speedWidth = ctx.measureText(speedText).width;
-    ctx.font = "11px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(11);
     ctx.fillStyle = colors.textDim;
     ctx.fillText("m/s", 24 + speedWidth, 40);
     ctx.fillText("heading", 98, 26);
     ctx.fillStyle = colors.text;
-    ctx.font = "bold 13px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(13, 700);
     ctx.fillText((((hud.headingDeg % 360) + 360) % 360).toFixed(0) + "°", 98, 43);
     ctx.fillStyle = colors.textDim;
-    ctx.font = "11px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(11);
     ctx.fillText("wheel load", 156, 26);
     ctx.fillStyle = colors.keycap;
     roundRect(ctx, 156, 34, lw - 166, 8, 4);
@@ -1202,21 +1203,21 @@ export default class DriveSimRenderer implements TabRenderer {
     // --- Chip row: mode, slow, input, recording ---
     const chipY = 64;
     let chipX = 10;
-    chipX += chip(ctx, colors, chipX, chipY, hud.fieldCentric ? "FIELD-CENTRIC" : "ROBOT-CENTRIC", colors.accent) + 6;
-    if (hud.intake) chipX += chip(ctx, colors, chipX, chipY, "INTAKE", colors.robot) + 6;
-    if (hud.reverse) chipX += chip(ctx, colors, chipX, chipY, "REVERSE", colors.robot) + 6;
+    chipX += chip(ctx, colors, chipX, chipY, hud.fieldCentric ? "Field-centric" : "Robot-centric", colors.accent) + 6;
+    if (hud.intake) chipX += chip(ctx, colors, chipX, chipY, "Intake", colors.hit) + 6;
+    if (hud.reverse) chipX += chip(ctx, colors, chipX, chipY, "Reverse", colors.hit) + 6;
     chipX +=
       chip(
         ctx,
         colors,
         chipX,
         chipY,
-        hud.held > 0 ? "HOLDING " + hud.held + " / " + hud.capacity : "EMPTY · drive over a missed ball",
+        hud.held > 0 ? "Holding " + hud.held + " / " + hud.capacity : "Empty · drive over a missed ball",
         hud.held > 0 ? colors.hit : colors.miss
       ) + 6;
     chipX +=
-      chip(ctx, colors, chipX, chipY, hud.input === "gamepad" ? "GAMEPAD DRIVING" : "KEYBOARD", colors.textDim) + 6;
-    // Controller-shaped light: grey = none, amber = connected, green = input arriving
+      chip(ctx, colors, chipX, chipY, hud.input === "gamepad" ? "Gamepad driving" : "Keyboard", colors.textDim) + 6;
+    // Controller-shaped light: grey = none, yellow = connected, green = input arriving
     {
       const g = hud.gamepad;
       const color = !g.connected ? PAD_OFF : g.active ? PAD_LIVE : PAD_READY;
@@ -1227,8 +1228,8 @@ export default class DriveSimRenderer implements TabRenderer {
       ctx.fillStyle = !g.connected
         ? "rgba(255,255,255,0.08)"
         : g.active
-        ? "rgba(76,217,100,0.3)"
-        : "rgba(242,206,0,0.2)";
+        ? withAlpha(PAD_LIVE, 0.3)
+        : withAlpha(PAD_READY, 0.2);
       ctx.strokeStyle = color;
       ctx.lineWidth = 3;
       ctx.lineJoin = "round";
@@ -1251,17 +1252,17 @@ export default class DriveSimRenderer implements TabRenderer {
       ctx.restore();
       chipX += 36;
       const text = !g.connected
-        ? "NO CONTROLLER"
+        ? "No controller"
         : !g.windowFocused
-        ? "CLICK WINDOW FOR CONTROLLER"
+        ? "Click the window to use the controller"
         : g.active
-        ? "CONTROLLER LIVE"
-        : "CONTROLLER READY";
+        ? "Controller live"
+        : "Controller ready";
       chipX += chip(ctx, colors, chipX, chipY, text, color) + 6;
     }
     if (hud.recording) {
       const blink = Math.floor(Date.now() / 500) % 2 === 0;
-      chip(ctx, colors, chipX, chipY, (blink ? "● " : "○ ") + "REC " + formatTime(hud.recordTime), colors.rec);
+      chip(ctx, colors, chipX, chipY, (blink ? "● " : "○ ") + "Recording " + formatTime(hud.recordTime), colors.rec);
     }
 
     // --- Score + shot feed: top-right, or under the chips when the canvas is narrow ---
@@ -1272,16 +1273,16 @@ export default class DriveSimRenderer implements TabRenderer {
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = colors.text;
-    ctx.font = "bold 20px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(20, 700);
     const scoreText = hud.hits + " / " + hud.shots;
     ctx.fillText(scoreText, px + 12, py + 30);
     const scoreWidth = ctx.measureText(scoreText).width;
-    ctx.font = "11px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(11);
     ctx.fillStyle = colors.textDim;
     ctx.fillText("hits", px + 17 + scoreWidth, py + 30);
     const rate = hud.shots > 0 ? hud.hits / hud.shots : null;
     ctx.textAlign = "right";
-    ctx.font = "bold 20px 'Inter Variable', sans-serif";
+    ctx.font = uiFont(20, 700);
     ctx.fillStyle = rate === null ? colors.textDim : rate >= 0.8 ? colors.hit : rate < 0.5 ? colors.miss : colors.text;
     ctx.fillText(rate === null ? "—" : Math.round(rate * 100) + "%", px + rw - 12, py + 30);
 
@@ -1297,7 +1298,7 @@ export default class DriveSimRenderer implements TabRenderer {
         ctx.fill();
         ctx.fillStyle = colors.text;
         ctx.textAlign = "left";
-        ctx.font = "12px 'Inter Variable', sans-serif";
+        ctx.font = uiFont(12);
         ctx.fillText(ellipsize(ctx, item.text, rw - 30), px + 22, y);
       });
       ctx.globalAlpha = 1;
@@ -1314,8 +1315,8 @@ export default class DriveSimRenderer implements TabRenderer {
         " m to target"
       : "Can't score from here (" +
         sol.distance.toFixed(2) +
-        " m) · drive in front of the CELL's open side (MOUTH arrow)";
-    ctx.font = "bold 12px 'Inter Variable', sans-serif";
+        " m) · drive in front of the CELL's open side (the Mouth arrow)";
+    ctx.font = uiFont(12, 700);
     const solShown = ellipsize(ctx, solText, w - 140);
     const sw = ctx.measureText(solShown).width + 34;
     const sy = hintTop - 32;
@@ -1331,7 +1332,7 @@ export default class DriveSimRenderer implements TabRenderer {
 
     // Battery on the same row, if there's room
     if (w / 2 + sw / 2 + 60 < w) {
-      ctx.font = "11px 'Inter Variable', sans-serif";
+      ctx.font = uiFont(11);
       ctx.textAlign = "right";
       ctx.fillStyle = hud.battery < 12 ? colors.miss : colors.textDim;
       ctx.fillText(hud.battery.toFixed(1) + " V", w - 12, sy + 12);
@@ -1343,17 +1344,14 @@ export default class DriveSimRenderer implements TabRenderer {
       const ky = hintTop + 12 + r * 24;
       for (const p of row) {
         ctx.fillStyle = colors.keycap;
-        roundRect(ctx, kx, ky - 9, p.kw, 18, 4);
+        roundRect(ctx, kx, ky - 9, p.kw, 18, 6);
         ctx.fill();
-        ctx.strokeStyle = colors.panelBorder;
-        ctx.lineWidth = 1;
-        ctx.stroke();
         ctx.fillStyle = colors.text;
-        ctx.font = "bold 11px 'Inter Variable', sans-serif";
+        ctx.font = uiFont(11, 700);
         ctx.textAlign = "center";
         ctx.fillText(p.k, kx + p.kw / 2, ky);
         ctx.fillStyle = colors.textDim;
-        ctx.font = "11px 'Inter Variable', sans-serif";
+        ctx.font = uiFont(11);
         ctx.textAlign = "left";
         ctx.fillText(p.label, kx + p.kw + 5, ky);
         kx += p.total;
@@ -1372,10 +1370,10 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return out + "…";
 }
 
-/** RED / BLUE pill with a pointer down to the robot (bottom tip at x, y); white outline on your own robot. */
+/** Red / Blue pill with a pointer down to the robot (bottom tip at x, y); white outline on your own robot. */
 function drawAllianceTag(ctx: CanvasRenderingContext2D, x: number, y: number, alliance: "red" | "blue", me: boolean) {
-  const text = alliance === "red" ? "RED" : "BLUE";
-  ctx.font = "800 10px 'Orbitron', 'Inter Variable', sans-serif";
+  const text = alliance === "red" ? "Red" : "Blue";
+  ctx.font = uiFont(10, 700);
   const w = ctx.measureText(text).width + 14;
   const h = 15;
   const top = y - h - 5;
@@ -1401,7 +1399,7 @@ function drawAllianceTag(ctx: CanvasRenderingContext2D, x: number, y: number, al
 }
 
 function allianceColor(alliance: "red" | "blue", alpha: number): string {
-  return alliance === "red" ? "rgba(229,72,77," + alpha + ")" : "rgba(59,130,246," + alpha + ")";
+  return withAlpha(alliance === "red" ? "#d2453d" : "#3a6fd8", alpha);
 }
 
 function formatTime(seconds: number): string {
@@ -1423,11 +1421,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 function panel(ctx: CanvasRenderingContext2D, colors: Palette, x: number, y: number, w: number, h: number) {
   ctx.fillStyle = colors.panel;
-  ctx.strokeStyle = colors.panelBorder;
-  ctx.lineWidth = 1;
-  roundRect(ctx, x, y, w, h, 8);
+  roundRect(ctx, x, y, w, h, 12);
   ctx.fill();
-  ctx.stroke();
 }
 
 /** Draws a small pill label; returns its width. */
@@ -1439,18 +1434,15 @@ function chip(
   text: string,
   color: string
 ): number {
-  ctx.font = "600 10px 'Azeret Mono', monospace";
-  const w = ctx.measureText(text).width + 14;
+  ctx.font = uiFont(11, 600);
+  const w = ctx.measureText(text).width + 16;
   ctx.fillStyle = colors.panel;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1;
   roundRect(ctx, x, y, w, 18, 9);
   ctx.fill();
-  ctx.stroke();
   ctx.fillStyle = color;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, x + 7, y + 9.5);
+  ctx.fillText(text, x + 8, y + 9.5);
   ctx.textBaseline = "alphabetic";
   return w;
 }
