@@ -17,6 +17,8 @@ Sim, and running the code's own dashboards (FTC Dashboard, Panels) in `simRuntim
 
 **Session C** (wrote `RunStats`, `RunRecorder`, `SoundCues` / `simSound`): replay bar and ghost, run report with a shot map, sounds,
 camera views, 3D frame rate (`Field3dRendererImpl.render` still compares commands with `JSON.stringify` every frame: yours if you want it).
+C, 10:52: wiring these in now through `src/hub/RunExtras.ts` (one object, a few calls from `DriveSim.ts`) with buttons in the top bar. Next, C:
+**a BIOBUZZ field drawn in code** (HIVEs that tip, FLOWERs, POLLEN, NECTAR) for computers without FIRST's CAD, where the field is empty today.
 
 **Session B** (this file's author): new files next to the window's, wired in now that it is on main:
 

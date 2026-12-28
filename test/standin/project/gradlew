@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stand-in: there is no robot code to build (see robot.mjs)
+echo "SSCP DONE"

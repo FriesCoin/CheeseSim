@@ -80,10 +80,23 @@ export function drawField(
   view: RobotSimView | null,
   robot: Config3dRobot | undefined,
   setup: RobotSetup,
-  score: LiveScore | null
+  score: LiveScore | null,
+  /** Where the ghost of your best match is. */
+  ghost: [number, number, number] | null = null
 ): Field3dCommand {
   const field = chooseField();
   const objects: Field3dObject[] = [];
+  if (ghost !== null) {
+    const { lengthIn, widthIn, aheadIn } = setup.body;
+    objects.push({
+      type: "ghost",
+      pose: {
+        translation: [ghost[0], ghost[1], 0.01],
+        rotation: [Math.cos(ghost[2] / 2), 0, 0, Math.sin(ghost[2] / 2)]
+      },
+      frame: { length: lengthIn * IN, width: widthIn * IN, ahead: aheadIn * IN }
+    });
+  }
   if (view !== null) {
     const [x, y, heading] = view.pose;
     objects.push({

@@ -227,6 +227,28 @@ main {
   color: var(--cs-text-dim);
 }
 
+/* The referee's notes: one line per rule */
+.referee .rule {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: baseline;
+  margin: 6px 0;
+  padding: 9px 13px;
+  font-size: 12px;
+  line-height: 1.45;
+  background-color: var(--cs-surface-2);
+  border-radius: var(--cs-r);
+}
+
+.referee .rule.warning {
+  background-color: var(--cs-warn-soft);
+}
+
+.referee .rule.foul {
+  background-color: color-mix(in srgb, var(--cs-bad) 22%, var(--cs-surface));
+}
+
 .status {
   padding: 9px 13px;
   line-height: 1.4;

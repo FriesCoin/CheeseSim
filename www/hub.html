@@ -17,6 +17,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="global.css" />
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="run-report.css" />
     <link rel="stylesheet" href="boot/boot.css" />
     <script type="module" src="../bundles/hub.js"></script>
     <title>CheeseScope</title>
@@ -35,6 +36,26 @@
     <header id="top">
       <img class="logo" src="symbols/logo.svg" alt="" />
       <span class="name">CheeseScope</span>
+      <div id="run-tools">
+        <div class="segmented" role="group" aria-label="Camera">
+          <button type="button" data-camera="field" title="Drag to look around the field">Field</button>
+          <button type="button" data-camera="driver" title="From your alliance's driver station">Driver</button>
+          <button type="button" data-camera="behind" title="Follows behind the robot">Behind</button>
+          <button type="button" data-camera="above" title="Straight down on the field">Above</button>
+          <button type="button" data-camera="tv" title="Follows the robot from the audience">TV</button>
+        </div>
+        <button type="button" data-tool="replay" title="Watch the last run again, in slow motion if you like">
+          Replay
+        </button>
+        <button type="button" data-tool="report" title="How the last run went, and what to work on">Report</button>
+        <button type="button" data-tool="ghost">Ghost</button>
+        <div class="volume">
+          <button type="button" data-tool="mute" title="Sound on or off" aria-label="Sound on or off">
+            <img src="symbols/volume.svg" alt="" />
+          </button>
+          <input type="range" min="0" max="100" step="5" data-tool="volume" title="Volume" aria-label="Volume" />
+        </div>
+      </div>
       <button type="button" id="settings" title="Settings and help" aria-label="Settings and help">
         <img src="symbols/settings.svg" alt="" />
       </button>
@@ -101,6 +122,7 @@
           </div>
           <div data-el="why" class="note"></div>
           <pre data-el="telemetry" class="code-box" title="Your code's telemetry"></pre>
+          <div data-el="referee" class="referee" hidden></div>
 
           <h2>Field</h2>
           <div class="buttons">

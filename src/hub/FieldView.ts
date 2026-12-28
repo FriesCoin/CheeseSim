@@ -70,6 +70,10 @@ export default class FieldView {
     this.field.setCamera(index);
   }
 
+  getCamera(): number | null {
+    return this.field.getCamera();
+  }
+
   setFov(fov: number) {
     this.field.setFov(fov);
   }
@@ -79,11 +83,12 @@ export default class FieldView {
     robot: Config3dRobot | undefined,
     setup: RobotSetup,
     score: LiveScore | null,
-    hud: Hud
+    hud: Hud,
+    ghost: [number, number, number] | null = null
   ) {
-    const inputs = [view, robot, setup, window.assets];
+    const inputs = [view, robot, setup, window.assets, ghost?.join()];
     if (this.last === null || inputs.some((input, i) => input !== this.last!.inputs[i])) {
-      this.last = { inputs, command: drawField(view, robot, setup, score) };
+      this.last = { inputs, command: drawField(view, robot, setup, score, ghost) };
     }
     this.last.command.score = score;
     this.field.render(this.last.command);

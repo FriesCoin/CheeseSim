@@ -18,6 +18,7 @@ import { TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shar
 import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
 import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
 import MatchRunner from "../shared/physics/robotsim/MatchRunner";
+import Referee from "../shared/physics/robotsim/Referee";
 import {
   Mechanism,
   RobotSetup,
@@ -29,14 +30,16 @@ import {
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import RunScore from "../shared/physics/robotsim/RunScore";
 import { teamRobot } from "../shared/physics/robotsim/TeamRobot";
+import { fieldNow } from "../shared/physics/robotsim/fieldNow";
 import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/robotsim/messages";
 import FieldView, { Hud } from "./FieldView";
+import RunExtras from "./RunExtras";
 import { openCadPartPicker } from "./cadPartPicker";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
+import { showNotes } from "./refereeNotes";
 import RobotHardwarePanel from "./robotHardware";
 import { fieldNotice, robotChoices, robotModel } from "./simField";
 
-const IN = 0.0254;
 /** Your robot, start spot and project are kept here. (The name is from the app's first version: people's robots are in it.) */
 const SAVED_KEY = "solversscope.robotSimSetup";
 /** How often the controllers are read (ms), and the longest their state goes without being sent again. */
@@ -128,6 +131,7 @@ export default class DriveSim {
   private logDirty = false;
   private view: RobotSimView | null = null;
   private runScore = new RunScore();
+  private referee = new Referee(this.config.setup);
   private match = new MatchRunner({
     init: (auto) => {
       this.runScore.init(auto);
@@ -154,10 +158,22 @@ export default class DriveSim {
   private lastSlowMs = 0;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /** Sound, replay, ghost, match report and camera buttons. */
+  private extras: RunExtras;
+
   constructor(
     private side: HTMLElement,
     private field: FieldView
   ) {
+    const playAgain = () => {
+      if (!(this.el.play as HTMLButtonElement).disabled) this.el.play.click();
+    };
+    this.extras = new RunExtras(
+      document.getElementById("run-tools")!,
+      document.getElementById("field")!,
+      field,
+      playAgain
+    );
     this.buildSide();
     this.hardware = new RobotHardwarePanel(this.el.hardwareForm, {
       setup: () => this.config.setup,
@@ -370,19 +386,26 @@ export default class DriveSim {
     if (v.t < this.lastViewT) {
       if (this.match.isOn()) this.stopOpMode();
       this.runScore.newMatch();
+      this.referee = new Referee(this.config.setup);
     }
     this.lastViewT = v.t;
     this.view = v;
     this.updateScore(v);
     this.match.update(this.clock);
+    this.extras.onView(v, {
+      clock: this.clock,
+      me: this.alliance(),
+      setup: this.config.setup,
+      match: { step: this.match.getStep(), left: this.match.secondsLeft() },
+      running: this.opState?.state === "running",
+      score: this.runScore.toLiveScore(null)
+    });
   }
 
   private updateScore(v: RobotSimView) {
     const me = this.alliance();
-    const { lengthIn, widthIn, aheadIn } = this.config.setup.body;
-    const frame = { length: lengthIn * IN, width: widthIn * IN, ahead: aheadIn * IN };
-    // Drawing frame -> field frame, which the walls and zones are in (see simToLogTranslation)
-    const robot = { x: v.pose[1], y: -v.pose[0], heading: v.pose[2] - Math.PI / 2 };
+    const now = fieldNow(v, this.config.setup, me);
+    const { robot, frame } = now;
     this.runScore.update({
       time: this.clock,
       me,
@@ -392,6 +415,9 @@ export default class DriveSim {
       parked: inLoadingZone(robot, frame, me),
       still: Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2
     });
+    const period = this.runScore.toLiveScore(null)?.period ?? "PRE-MATCH";
+    const touched = this.pads.some((pad) => pad.status.active);
+    this.referee.update(this.clock, period, now, v, touched);
   }
 
   private model(): Config3dRobot | undefined {
@@ -507,6 +533,7 @@ export default class DriveSim {
   /** Restocks the field and puts the robot, reloaded, on its start spot. */
   private resetField() {
     this.runScore.newMatch();
+    this.referee.newMatch();
     this.post({ t: "newMatch" });
     this.placeRobot();
   }
@@ -766,10 +793,21 @@ export default class DriveSim {
       if (this.view !== null && this.page === "hardware") this.hardware.update(this.view);
       if (this.logDirty && this.page === "log") this.showLog();
       if (this.match.isOn()) this.showWhy("");
+      showNotes(this.el.referee, this.referee.getNotes());
+      this.extras.refresh();
     }
     const next = this.config.playing === "single" ? this.ops.find((o) => o.cls === this.config.opMode) : undefined;
     const score = this.runScore.toLiveScore(next?.auto ?? null, this.match.secondsLeft());
-    this.field.render(this.view, this.model(), this.config.setup, score, this.hud());
+    const shown = this.extras.shown(this.view);
+    const ghost = this.extras.ghostNow(this.clock);
+    this.field.render(
+      shown,
+      this.model(),
+      this.config.setup,
+      this.extras.isReplaying() ? null : score,
+      this.hud(),
+      ghost
+    );
   }
 
   private showLog() {
@@ -790,6 +828,7 @@ export default class DriveSim {
   /** The readouts over the field. */
   private hud(): Hud {
     const v = this.view;
+    if (this.extras.isReplaying()) return { pads: [], opMode: null, chips: ["Replay"], warnings: [] };
     const chips: string[] = [];
     const warnings: string[] = [];
     if (v !== null) {
@@ -812,6 +851,8 @@ export default class DriveSim {
     const seconds = this.runStart === null ? 0 : this.clock - this.runStart;
     if (this.config.playing === "single" && this.opState?.state === "running" && seconds > TELEOP_SECONDS)
       warnings.push("A match's TeleOp would be over (2:00).");
+    const call = this.referee.latest(this.clock);
+    if (call !== null) warnings.push("Referee, " + call.rule + ": " + call.text);
     return {
       pads: this.pads,
       opMode: this.opState === null ? null : { name: this.opState.name, state: this.opState.state, seconds },

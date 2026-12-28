@@ -15,11 +15,13 @@ import { themeColor } from "../themeColors";
 import { checkArrayType, clampValue } from "../util";
 import { Field3dCommand, Field3dObject, Field3dRobot } from "./Field3dRenderer";
 import makeEvergreenField from "./field3d/EvergreenField";
+import FollowCamera, { isFollowCamera } from "./field3d/FollowCamera";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
 import MoonArena from "./field3d/MoonArena";
 import ObjectManager from "./field3d/ObjectManager";
 import disposeObject from "./field3d/disposeObject";
 import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
+import GhostManager from "./field3d/objectManagers/GhostManager";
 import RobotManager from "./field3d/objectManagers/RobotManager";
 import TrajectoryManager from "./field3d/objectManagers/TrajectoryManager";
 
@@ -111,6 +113,11 @@ export default class Field3dRendererImpl {
   private isFieldLoading = false;
   private lastCameraIndex = -1;
   private lastFrameTime = 0;
+  private followCamera = new FollowCamera();
+  private followTime = 0;
+  /** Fields or robots changed since the last frame drawn (a frame can be skipped before it gets to them). */
+  private newFieldAssets = false;
+  private newRobotAssets = false;
   private lastWidth: number | null = 0;
   private lastHeight: number | null = 0;
   private lastDevicePixelRatio: number | null = null;
@@ -118,7 +125,7 @@ export default class Field3dRendererImpl {
   private lastBackground: string | null = null;
   /** CheeseScope backdrop: the night sky with the planet, the cheese moon and the fog. */
   private arena = new MoonArena();
-  private lastCommandString: string = "";
+  private lastCommand: Field3dCommand | null = null;
   private lastAssets: CheeseScopeAssets | null = null;
   lastFieldId: string = "";
   private keysPressed: Set<string> = new Set();
@@ -344,6 +351,10 @@ export default class Field3dRendererImpl {
     this.shouldRender = true;
   }
 
+  getCamera(): number {
+    return this.cameraIndex;
+  }
+
   /** Updates the orbit FOV. */
   setFov(fov: number) {
     this.orbitFov = clampValue(fov, this.MIN_ORBIT_FOV, this.MAX_ORBIT_FOV);
@@ -400,6 +411,9 @@ export default class Field3dRendererImpl {
         break;
       case "trajectory":
         manager = new TrajectoryManager(...args);
+        break;
+      case "ghost":
+        manager = new GhostManager(...args);
         break;
     }
     manager.setResolution(this.resolutionVector);
@@ -486,12 +500,13 @@ export default class Field3dRendererImpl {
     }
 
     // Check for new parameters
-    let commandString = JSON.stringify(command);
-    let assetsString = JSON.stringify(window.assets);
     let isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    let newAssets = assetsString !== JSON.stringify(this.lastAssets);
-    let newFieldAssets = JSON.stringify(window.assets?.field3ds) !== JSON.stringify(this.lastAssets?.field3ds);
-    let newRobotAssets = JSON.stringify(window.assets?.robots) !== JSON.stringify(this.lastAssets?.robots);
+    // The page replaces the command and the assets when they change, so it is enough to see whether they are the same objects
+    const newAssets = window.assets !== this.lastAssets;
+    const changed = (key: keyof CheeseScopeAssets) =>
+      newAssets && JSON.stringify(window.assets?.[key]) !== JSON.stringify(this.lastAssets?.[key]);
+    if (changed("field3ds")) this.newFieldAssets = true;
+    if (changed("robots")) this.newRobotAssets = true;
 
     if (
       this.renderer.domElement.clientWidth !== this.lastWidth ||
@@ -499,7 +514,7 @@ export default class Field3dRendererImpl {
       window.devicePixelRatio !== this.lastDevicePixelRatio ||
       isDark !== this.lastIsDark ||
       command.field !== this.lastFieldId ||
-      commandString !== this.lastCommandString ||
+      command !== this.lastCommand ||
       newAssets ||
       controlsUpdated
     ) {
@@ -507,7 +522,7 @@ export default class Field3dRendererImpl {
       this.lastHeight = this.renderer.domElement.clientHeight;
       this.lastDevicePixelRatio = window.devicePixelRatio;
       this.lastIsDark = isDark;
-      this.lastCommandString = commandString;
+      this.lastCommand = command;
       this.lastAssets = window.assets;
       this.shouldRender = true;
     }
@@ -529,6 +544,8 @@ export default class Field3dRendererImpl {
     }
     this.lastFrameTime = now;
     this.shouldRender = false;
+    const { newFieldAssets, newRobotAssets } = this;
+    this.newFieldAssets = this.newRobotAssets = false;
 
     const fieldId = command.field;
     const fieldConfig = this.getField(fieldId);
@@ -676,7 +693,8 @@ export default class Field3dRendererImpl {
       // Update camera controls
       let orbitalCamera =
         this.cameraIndex === CameraIndexEnum.OrbitField || this.cameraIndex === CameraIndexEnum.OrbitRobot;
-      let dsCamera = this.cameraIndex < CameraIndexEnum.OrbitRobot;
+      const followCamera = isFollowCamera(this.cameraIndex);
+      let dsCamera = this.cameraIndex < CameraIndexEnum.OrbitRobot && !followCamera;
       if (orbitalCamera !== this.controls.enabled) {
         this.controls.enabled = orbitalCamera;
         this.controls.setBoundary(orbitalCamera ? this.GROUND_BOUNDARY : undefined);
@@ -684,7 +702,8 @@ export default class Field3dRendererImpl {
 
       // Update container and camera based on mode
       let fov = this.orbitFov;
-      if (orbitalCamera || dsCamera) {
+      if (!followCamera) this.followCamera.leave();
+      if (orbitalCamera || dsCamera || followCamera) {
         this.canvas.classList.remove("fixed");
         this.canvasContainer.classList.remove("fixed");
         this.canvas.style.width = "";
@@ -704,7 +723,7 @@ export default class Field3dRendererImpl {
         }
 
         // Reset location
-        if (this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera) {
+        if (this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera || followCamera) {
           // Reset to default origin
           this.wpilibCoordinateGroup.position.set(0, 0, 0);
           this.wpilibCoordinateGroup.rotation.setFromQuaternion(this.WPILIB_ROTATION);
@@ -732,6 +751,14 @@ export default class Field3dRendererImpl {
 
         // Reset coordinate frame with animation
         if (this.cameraIndex !== this.lastCameraIndex) this.resetCamera(fieldConfig, this.lastCameraIndex < 0);
+
+        if (followCamera) {
+          const seconds = (now - this.followTime) / 1000;
+          this.followTime = now;
+          this.scene.updateMatrixWorld();
+          const follow = this.primaryRobotGroup.visible ? this.primaryRobotGroup : null;
+          if (this.followCamera.update(this.camera, this.cameraIndex, follow, seconds)) this.shouldRender = true;
+        }
       } else {
         this.canvas.classList.add("fixed");
         this.canvasContainer.classList.add("fixed");
@@ -767,7 +794,8 @@ export default class Field3dRendererImpl {
       }
 
       // Update camera alert
-      this.alert.hidden = this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera || this.primaryRobotGroup.visible;
+      this.alert.hidden =
+        this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera || followCamera || this.primaryRobotGroup.visible;
       this.alert.innerText = "The robot isn't on the field yet.";
 
       // Update camera FOV
