@@ -10,6 +10,7 @@ import { BIOBUZZ, cellMouth, simToLogTranslation } from "../../src/shared/physic
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
 import RunRecorder, { GhostWriter, ghostPose, readGhost } from "../../src/shared/physics/robotsim/RunRecorder";
 import RunStats, { advice } from "../../src/shared/physics/robotsim/RunStats";
+import SoundCues, { Cue, motorRoles } from "../../src/shared/physics/robotsim/SoundCues";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 
 let failed = 0;
@@ -226,6 +227,50 @@ check(
     ghostPose(ghost!, -1) === null && ghostPose(ghost!, 60) === null
   );
   check("junk isn't a ghost", readGhost({ score: 1, xyh: [1, 2] }) === null && readGhost("x") === null);
+}
+
+// Sounds
+{
+  const roles = motorRoles(setup);
+  check(
+    "every wheel's motor sounds like the drive",
+    wheels.every((w) => roles.get(w.device) === "drive")
+  );
+  const cues = new SoundCues("blue");
+  const heard: Cue[] = [];
+  let loudest = 0;
+  let quietAtRest = true;
+  for (const v of views) {
+    const frame = cues.update(v, roles);
+    heard.push(...frame.cues);
+    loudest = Math.max(loudest, frame.flywheel.level);
+    if (v.t < 0.19) quietAtRest &&= frame.drive.level === 0 && frame.flywheel.level === 0;
+  }
+  const count = (cue: Cue) => heard.filter((c) => c === cue).length;
+  check("one bang per ball", count("shot") === end.fired, heard.join(" "));
+  check("each miss is heard once", count("missed") === end.fired - end.scored);
+  check("the flywheel is heard", loudest > 0.3);
+  check("a robot at rest is silent", quietAtRest);
+  check("loading the robot isn't a pickup", heard.indexOf("pickup") === -1 || heard.indexOf("pickup") > 0);
+
+  const clock = new SoundCues("blue");
+  const during: string[] = [];
+  const say = (step: "countdown" | "auto" | "transition" | "teleop" | "over", length: number) => {
+    for (let left = length; left >= -0.001; left -= 0.05)
+      for (const cue of clock.update(views[0], roles, { step, left: length === 0 ? null : Math.max(0, left) }).cues)
+        during.push(cue);
+  };
+  say("countdown", 3);
+  say("auto", 30);
+  say("transition", 8);
+  say("teleop", 120);
+  say("over", 0);
+  check(
+    "a match is called out in order",
+    during.join(" ") ===
+      "countdown countdown countdown start transition countdown countdown countdown start endgame end",
+    during.join(" ")
+  );
 }
 check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1);
 
