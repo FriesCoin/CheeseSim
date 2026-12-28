@@ -228,6 +228,12 @@ const graphicsItem = (): MenuItemConstructorOptions => ({
 const cadItems = (): MenuItemConstructorOptions[] => [
   { label: "Import Robot CAD…", click: () => importCad(null) },
   {
+    label: "Reload Robot CAD",
+    click: () => {
+      if (main !== null) send(main, "assets", loadAssets());
+    }
+  },
+  {
     label: "Show Robot CAD Folder",
     click: () => {
       fs.mkdirSync(getUserAssetsPath(), { recursive: true });
