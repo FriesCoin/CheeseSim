@@ -1,0 +1,181 @@
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/**
+ * The Drive Sim's score: the match your OpModes play on the simulated field.
+ *
+ *  - START begins a match at 0 points. A TeleOp started after an autonomous carries on from its points instead, as on a
+ *    real field.
+ *  - STOP holds the clock. LEAVE and PARK are judged once an autonomous is over and the robot stands still; what lies on the
+ *    field and the final PARK are judged when TELEOP's two minutes are up.
+ *  - Restocking the field starts over, with the clock too if an OpMode is running.
+ */
+
+import { TEAM } from "../../team";
+import {
+  AUTO_SECONDS,
+  AllianceBalls,
+  ENDGAME_SECONDS,
+  LiveScore,
+  NO_POINTS,
+  POINTS,
+  ScoreSide,
+  TELEOP_SECONDS,
+  ballPoints
+} from "../FieldScore";
+import type { Alliance } from "../GamePresets";
+
+/** The field at one moment. */
+export type FieldMoment = {
+  /** Sim clock (s). It never goes back. */
+  time: number;
+  /** Your alliance. */
+  me: Alliance;
+  /** HIVE TIPs since the field was restocked. */
+  tips: Record<Alliance, number>;
+  balls: Record<Alliance, AllianceBalls>;
+  /** Your robot: clear of the wall (LEAVE), in its LOADING ZONE (PARK), and standing still. */
+  offWall: boolean;
+  parked: boolean;
+  still: boolean;
+};
+
+export default class RunScore {
+  private now: FieldMoment | null = null;
+  private period: LiveScore["period"] = "PRE-MATCH";
+  /** The OpMode is an autonomous one, and it is running. */
+  private auto = false;
+  private running = false;
+  private startedAt = 0;
+  private stoppedAt = 0;
+  /** The TIP counters when this match began. */
+  private tipsBefore: Record<Alliance, number> = { red: 0, blue: 0 };
+  /** The autonomous' LEAVE and PARK points, once judged. */
+  private autoPoints: number | null = null;
+  private final: Record<Alliance, ScoreSide> | null = null;
+
+  /** INIT was pressed. */
+  init(auto: boolean) {
+    this.running = false;
+    const carriesOn = !auto && (this.period === "AUTONOMOUS" || this.period === "TRANSITION");
+    if (carriesOn) {
+      if (this.autoPoints === null) this.judgeAuto();
+      this.period = "TRANSITION";
+    } else this.newMatch();
+    this.auto = auto;
+  }
+
+  start(auto: boolean) {
+    if (this.period !== "TRANSITION") this.newMatch();
+    this.auto = auto;
+    this.running = true;
+    this.play();
+  }
+
+  stop() {
+    if (!this.running) return;
+    this.running = false;
+    this.stoppedAt = this.now?.time ?? 0;
+  }
+
+  /** The field was restocked, or this is a new robot on a new field. */
+  newMatch() {
+    this.period = "PRE-MATCH";
+    this.autoPoints = null;
+    this.final = null;
+    this.tipsBefore = { ...(this.now?.tips ?? { red: 0, blue: 0 }) };
+    if (this.running) this.play();
+  }
+
+  update(now: FieldMoment) {
+    this.now = now;
+    // The field's own counters start over when it is restocked
+    for (const alliance of ["red", "blue"] as const) {
+      this.tipsBefore[alliance] = Math.min(this.tipsBefore[alliance], now.tips[alliance]);
+    }
+    const timeUp = this.secondsLeft() === 0;
+    if (this.period === "AUTONOMOUS" && this.autoPoints === null && (timeUp || (!this.running && now.still))) {
+      this.judgeAuto();
+    }
+    // A HIVE already on its way over still counts
+    if (this.period === "TELEOP" && timeUp && !now.balls.red.swinging && !now.balls.blue.swinging) this.finish();
+  }
+
+  /**
+   * What the scoreboard shows, or null before the field has been seen.
+   * @param nextAuto Whether the OpMode chosen for the next INIT is an autonomous one (null = none chosen).
+   */
+  toLiveScore(nextAuto: boolean | null): LiveScore | null {
+    if (this.now === null) return null;
+    const { me } = this.now;
+    const waiting = nextAuto === null ? AUTO_SECONDS + TELEOP_SECONDS : nextAuto ? AUTO_SECONDS : TELEOP_SECONDS;
+    const clock =
+      this.period === "PRE-MATCH" ? waiting : this.period === "TRANSITION" ? TELEOP_SECONDS : this.secondsLeft();
+    return { me, period: this.period, clock, red: this.side("red"), blue: this.side("blue") };
+  }
+
+  private play() {
+    this.period = this.auto ? "AUTONOMOUS" : "TELEOP";
+    this.startedAt = this.now?.time ?? 0;
+  }
+
+  private secondsLeft(): number {
+    const until = this.running ? this.now?.time ?? 0 : this.stoppedAt;
+    return Math.max(0, (this.auto ? AUTO_SECONDS : TELEOP_SECONDS) - (until - this.startedAt));
+  }
+
+  private judgeAuto() {
+    this.autoPoints = this.leavePoints() + this.parkPoints();
+  }
+
+  private leavePoints(): number {
+    return this.now?.offWall ? POINTS.leave : 0;
+  }
+
+  private parkPoints(): number {
+    return this.now?.parked ? POINTS.park : 0;
+  }
+
+  /** TELEOP is over: everything on the field counts. */
+  private finish() {
+    const settle = (alliance: Alliance): ScoreSide => {
+      const side = this.side(alliance);
+      const { made, pending } = side;
+      return {
+        ...side,
+        made: {
+          ...made,
+          leavePark: made.leavePark + pending.leavePark,
+          hive: made.hive + pending.hive,
+          garden: made.garden + pending.garden
+        },
+        pending: { ...NO_POINTS }
+      };
+    };
+    this.final = { red: settle("red"), blue: settle("blue") };
+    this.period = "FINAL";
+  }
+
+  private side(alliance: Alliance): ScoreSide {
+    if (this.final !== null) return this.final[alliance];
+    const { me, balls, tips } = this.now!;
+    const mine = alliance === me;
+    let pendingPark = 0;
+    if (mine && this.period === "AUTONOMOUS" && this.autoPoints === null) {
+      pendingPark = this.leavePoints() + this.parkPoints();
+    } else if (mine && this.period === "TELEOP" && this.secondsLeft() <= ENDGAME_SECONDS) {
+      pendingPark = this.parkPoints();
+    }
+    const made = tips[alliance] - this.tipsBefore[alliance];
+    return {
+      made: { ...NO_POINTS, leavePark: mine ? this.autoPoints ?? 0 : 0, hive: made * POINTS.tip },
+      pending: { ...ballPoints(balls[alliance]), leavePark: pendingPark },
+      tips: made,
+      toTip: balls[alliance].toTip,
+      names: mine ? [TEAM.number] : []
+    };
+  }
+}

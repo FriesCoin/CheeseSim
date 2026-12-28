@@ -11,7 +11,8 @@
  * what the code maps it to. Needs a controller. The view is the auto sim's 3D field.
  */
 
-import { BIOBUZZ } from "../../shared/physics/GamePresets";
+import { TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../../shared/physics/FieldScore";
+import { Alliance, BIOBUZZ } from "../../shared/physics/GamePresets";
 import { robotParts } from "../../shared/physics/RobotModelParts";
 import type { FromSim, OpModeInfo, StartPose, ToSim } from "../../shared/physics/robotsim/messages";
 import {
@@ -23,6 +24,7 @@ import {
   writeRobotConfig
 } from "../../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../../shared/physics/robotsim/RobotSim";
+import RunScore from "../../shared/physics/robotsim/RunScore";
 import { teamRobot } from "../../shared/physics/robotsim/TeamRobot";
 import type { GamepadStatus } from "../../shared/renderers/DriveSimRenderer";
 import { RobotSimRendererCommand } from "../../shared/renderers/RobotSimRenderer";
@@ -44,7 +46,6 @@ const SAVED_KEY = "solversscope.robotSimSetup";
 const TEAM_CAD = "BioBuzz CAD";
 const TEAM_PARTS = ["Turret", "Hood", "Intake", "Pollinator"];
 const NEUTRAL: number[] = Array(23).fill(0);
-const TELEOP_SECONDS = 120;
 
 type StartChoice = "blue" | "red" | "custom";
 type Config = {
@@ -152,6 +153,7 @@ export default class RobotSimController implements TabController {
   private logLines: { text: string; bad: boolean }[] = [];
   private logDirty = false;
   private view: RobotSimView | null = null;
+  private runScore = new RunScore();
 
   /** Which gamepad (1 or 2) each controller is, by its browser index. */
   private users = new Map<number, 1 | 2>();
@@ -280,6 +282,7 @@ export default class RobotSimController implements TabController {
         this.post({ t: "run", on: this.running });
         break;
       case "state":
+        if (this.opState?.state !== m.s) this.followOpMode(m.s, m.name);
         if (this.opState?.state !== "running" && m.s === "running") this.runStart = this.clock;
         if (m.s === "init") {
           this.telemetry = [];
@@ -306,6 +309,20 @@ export default class RobotSimController implements TabController {
     this.logLines.push({ text, bad });
     if (this.logLines.length > 400) this.logLines.splice(0, this.logLines.length - 400);
     this.logDirty = true;
+  }
+
+  /** The scoreboard follows the OpMode: its period starts and stops with it. */
+  private followOpMode(state: "init" | "running" | "stopped", name: string) {
+    const auto = this.ops.find((o) => o.name === name)?.auto ?? false;
+    if (state === "init") this.runScore.init(auto);
+    else if (state === "running") this.runScore.start(auto);
+    else this.runScore.stop();
+  }
+
+  /** Whose robot it is: the alliance it starts on. */
+  private alliance(): Alliance {
+    if (this.config.startAt !== "custom") return this.config.startAt;
+    return this.config.start.x < 0 ? "red" : "blue";
   }
 
   private startPose(): StartPose {
@@ -478,9 +495,29 @@ export default class RobotSimController implements TabController {
 
   private onView(v: RobotSimView) {
     this.clock += v.t >= this.lastViewT ? v.t - this.lastViewT : 0.015;
+    // A new robot (its clock starts over) comes with a new field
+    if (v.t < this.lastViewT) this.runScore.newMatch();
     this.lastViewT = v.t;
     this.view = v;
+    this.updateScore(v);
     if (this.live) this.record(v);
+  }
+
+  private updateScore(v: RobotSimView) {
+    const me = this.alliance();
+    const { lengthIn, widthIn, aheadIn } = this.config.setup.body;
+    const frame = { length: lengthIn * IN, width: widthIn * IN, frameOffset: aheadIn * IN };
+    // Log frame -> sim frame, which the walls and zones are in (see simToLogTranslation)
+    const robot = { x: v.pose[1], y: -v.pose[0], heading: v.pose[2] - Math.PI / 2 };
+    this.runScore.update({
+      time: this.clock,
+      me,
+      tips: { red: v.tips[0], blue: v.tips[1] },
+      balls: countBalls({ red: v.hives[0], blue: v.hives[1] }, v.pollen, [...v.nectarRed, ...v.nectarBlue]),
+      offWall: !touchingWall(robot, frame),
+      parked: inLoadingZone(robot, frame, me),
+      still: Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2
+    });
   }
 
   private model(): Config3dRobot | undefined {
@@ -641,6 +678,7 @@ export default class RobotSimController implements TabController {
     });
     click("stop", () => this.stopOpMode());
     click("match", () => {
+      this.runScore.newMatch();
       this.post({ t: "newMatch" });
       this.post({ t: "place", start: this.startPose() });
     });
@@ -665,7 +703,9 @@ export default class RobotSimController implements TabController {
       });
     pick("ops", (value) => (this.config.opMode = value));
     pick("startAt", (value) => {
+      const before = this.alliance();
       this.config.startAt = value as StartChoice;
+      if (this.alliance() !== before) this.runScore.newMatch();
       this.post({ t: "place", start: this.startPose() });
     });
     pick("cad", (value) => {
@@ -991,8 +1031,10 @@ export default class RobotSimController implements TabController {
     if (this.opState?.state === "running" && seconds > TELEOP_SECONDS)
       warnings.push("A match's TeleOp would be over (2:00).");
 
+    const nextOpMode = this.ops.find((o) => o.cls === this.config.opMode);
+    const liveScore = this.runScore.toLiveScore(nextOpMode?.auto ?? null);
     return {
-      field3d: this.live ? this.field3d.getCommand() : null,
+      field3d: this.live ? { ...this.field3d.getCommand(), liveScore } : null,
       pads: this.pads.map(({ user, status }) => ({ user, status })),
       gate:
         this.pads.length === 0

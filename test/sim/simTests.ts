@@ -22,6 +22,15 @@ import {
   makeDriveState,
   robotCorners
 } from "../../src/shared/physics/DriveSim";
+import {
+  AllianceBalls,
+  NO_POINTS,
+  ballPoints,
+  inLoadingZone,
+  totalPoints,
+  touchingWall,
+  worldBalls
+} from "../../src/shared/physics/FieldScore";
 import { simulateFlywheel } from "../../src/shared/physics/FlywheelModel";
 import { BIOBUZZ, cellMouth, hiveAngleFor, hiveSolids } from "../../src/shared/physics/GamePresets";
 import { HOLD_CAPACITY, collectPieces } from "../../src/shared/physics/Intake";
@@ -50,6 +59,7 @@ import {
 import { footprintOverlap, resolveRobotContacts } from "../../src/shared/physics/RobotCollisions";
 import { DRIVETRAIN, FLYWHEEL, GAME_PIECES, MECHANISMS, SHOOTER } from "../../src/shared/physics/RobotConstants";
 import { robotParts } from "../../src/shared/physics/RobotModelParts";
+import RunScore, { FieldMoment } from "../../src/shared/physics/robotsim/RunScore";
 import { fitDragCoefficient, fitRestitution, simulateLandingDistance } from "../../src/shared/physics/ShotCalibration";
 import { TYPICAL_ERROR_MODEL, isolateErrorSources, sampleShot } from "../../src/shared/physics/ShotErrorModel";
 import {
@@ -1558,6 +1568,160 @@ function check(name: string, ok: boolean, info = "") {
     looseTop < 50.3 * IN,
     "highest " + (looseTop / IN).toFixed(1) + " in"
   );
+}
+
+// ---------------------------------------------------------------- Scoreboard: points made, points pending
+console.log("\nScoreboard");
+{
+  // The start of a match: 3 NECTAR in each raised CELL (2 each) and 4 POLLEN in each GARDEN (1 each)
+  const world = new TeleopWorld();
+  const start = worldBalls(world);
+  check(
+    "a fresh field: 3 more to tip and +10 pending on both sides",
+    (["red", "blue"] as const).every((a) => start[a].toTip === 3 && totalPoints(ballPoints(start[a])) === 10),
+    JSON.stringify(start)
+  );
+  world.addToCell("red", world.upCell("red"));
+  world.update(1); // it glides in
+  const one = worldBalls(world);
+  check("a POLLEN in the red CELL: 2 more to tip, for red only", one.red.toTip === 2 && one.blue.toTip === 3);
+
+  // Two more tip it. What was in the CELL rolls out, so the raised one is empty and needs all 8
+  world.addToCell("red", world.upCell("red"));
+  world.addToCell("red", world.upCell("red"));
+  let swung = false;
+  for (let i = 0; i < 600; i++) {
+    world.update(1 / 60);
+    swung = swung || worldBalls(world).red.swinging;
+  }
+  const after = worldBalls(world);
+  check(
+    "a tipped HIVE: one TIP, seen swinging, then at rest with 8 more to tip",
+    world.hive("red").tips === 1 && swung && !after.red.swinging && after.red.cell === 0 && after.red.toTip === 8,
+    JSON.stringify(after.red)
+  );
+}
+{
+  // The counts the scoreboard reads off positions agree with the field's own, all through a bot match
+  const match = new MatchWorld(defaultShotLabConfig(), 5);
+  for (let i = 0; i < 4; i++) match.controlled.add(match.addRobot("bot-" + i, true)!.slot);
+  match.startMatch();
+  const begin = match.score();
+  check(
+    "a match starts at 0 with what is on the field pending",
+    begin.red.total === 0 && begin.blue.total === 0 && totalPoints(begin.red.pending) === 7,
+    `red ${begin.red.total} +${totalPoints(begin.red.pending)}`
+  );
+  let checked = 0;
+  let agree = 0;
+  let fell = false;
+  let last = begin;
+  while (match.phase !== "post") {
+    match.step(1 / 30);
+    const score = match.score();
+    fell = fell || score.red.total < last.red.total || score.blue.total < last.blue.total;
+    last = score;
+    const balls = worldBalls(match.world);
+    if (match.finals !== null || balls.red.swinging || balls.blue.swinging) continue;
+    checked++;
+    // One ball may still be gliding in from the mouth
+    if (Math.abs(balls.red.cell - match.world.upCellCount("red")) <= 1 && balls.red.garden === match.gardenCount("red"))
+      agree++;
+  }
+  check("ball counts read off positions match the field's own", agree > checked * 0.98, `${agree} of ${checked} frames`);
+  check("points made never go down during a match", !fell);
+  const end = match.score();
+  check(
+    "when the match ends nothing is pending and the balls left count",
+    totalPoints(end.red.pending) === 0 &&
+      end.red.hive === end.red.tips * 20 + end.red.cellBalls &&
+      end.red.total === totalPoints(end.red),
+    `red ${end.red.total} (${end.red.tips} TIPs, ${end.red.cellBalls} in the CELL)`
+  );
+}
+{
+  // LEAVE and PARK for the team robot on its start spot, out on the field and in its LOADING ZONE
+  const IN = 0.0254;
+  const at = (alliance: "red" | "blue") => {
+    const { x, y, headingDeg } = BIOBUZZ.starts[alliance];
+    return { x, y, heading: (headingDeg * Math.PI) / 180 };
+  };
+  const blueZone = { x: 60 * IN, y: -36 * IN, heading: 0 };
+  check(
+    "on its start spot a robot has neither left nor parked; in its LOADING ZONE it is parked",
+    touchingWall(at("red"), DEFAULT_DRIVETRAIN) &&
+      touchingWall(at("blue"), DEFAULT_DRIVETRAIN) &&
+      !inLoadingZone(at("blue"), DEFAULT_DRIVETRAIN, "blue") &&
+      !touchingWall({ x: 0, y: -30 * IN, heading: 0 }, DEFAULT_DRIVETRAIN) &&
+      inLoadingZone(blueZone, DEFAULT_DRIVETRAIN, "blue") &&
+      !inLoadingZone(blueZone, DEFAULT_DRIVETRAIN, "red")
+  );
+}
+{
+  // Drive Sim: the match the OpModes play
+  const balls = (change: Partial<AllianceBalls> = {}): Record<"red" | "blue", AllianceBalls> => ({
+    red: { cell: 3, garden: 4, toTip: 3, swinging: false, ...change },
+    blue: { cell: 3, garden: 4, toTip: 3, swinging: false }
+  });
+  const run = new RunScore();
+  let now: FieldMoment = {
+    time: 0,
+    me: "red",
+    tips: { red: 0, blue: 0 },
+    balls: balls(),
+    offWall: false,
+    parked: false,
+    still: true
+  };
+  const see = (change: Partial<FieldMoment>) => run.update((now = { ...now, ...change }));
+  const show = (nextAuto: boolean | null = null) => {
+    const { period, clock, red } = run.toLiveScore(nextAuto)!;
+    return `${period} ${clock} ${totalPoints(red.made)}+${totalPoints(red.pending)}`;
+  };
+  const expect = (what: string, wanted: string, nextAuto: boolean | null = null) =>
+    check(what, show(nextAuto) === wanted, show(nextAuto));
+
+  check("no scoreboard before the field is seen", run.toLiveScore(null) === null);
+  see({});
+  expect("before START the clock shows the chosen OpMode's time", "PRE-MATCH 30 0+10", true);
+  run.init(true);
+  run.start(true);
+  see({ time: 9 });
+  expect("9 s into an autonomous: 0:21 left, 0 points, +10 pending", "AUTONOMOUS 21 0+10");
+  see({ time: 12, offWall: true, still: false });
+  expect("off the wall: LEAVE is pending", "AUTONOMOUS 18 0+13");
+  see({ time: 20, tips: { red: 1, blue: 0 }, balls: balls({ cell: 0, toTip: 8 }), parked: true });
+  expect("a TIP is made at once, PARK is pending", "AUTONOMOUS 10 20+12");
+  run.stop();
+  see({ time: 21 });
+  expect("the clock holds when the OpMode ends; the robot is still rolling", "AUTONOMOUS 10 20+12");
+  see({ time: 22, still: true });
+  expect("once it stands still LEAVE and PARK are made", "AUTONOMOUS 10 28+4");
+  run.init(false);
+  expect("INIT on a TeleOp keeps the autonomous' points", "TRANSITION 120 28+4");
+  run.start(false);
+  see({ time: 82 });
+  expect("PARK shows only near the end of TELEOP", "TELEOP 60 28+4");
+  see({ time: 132 });
+  expect("PARK pending in the last 20 s", "TELEOP 10 28+9");
+  see({ time: 143, balls: balls({ cell: 8, toTip: 0, swinging: true }) });
+  expect("time is up but the HIVE is on its way over: not final yet", "TELEOP 0 28+25");
+  see({ time: 144, tips: { red: 2, blue: 0 }, balls: balls({ cell: 1, toTip: 7 }) });
+  expect("the late TIP counts, then the score is final", "FINAL 0 59+0");
+  see({ time: 150, tips: { red: 3, blue: 0 }, parked: false });
+  expect("a final score doesn't change", "FINAL 0 59+0");
+  run.newMatch();
+  see({ time: 151, tips: { red: 0, blue: 0 }, balls: balls() });
+  expect("New match while the TeleOp still runs: points and clock start over", "TELEOP 119 0+10");
+  run.stop();
+  run.init(false);
+  run.start(false);
+  see({ time: 155, tips: { red: 1, blue: 0 } });
+  run.stop();
+  run.init(false);
+  expect("a TeleOp after a TeleOp is a new match", "PRE-MATCH 120 0+10", false);
+  check("the other alliance gets none of your LEAVE and PARK", totalPoints(run.toLiveScore(null)!.blue.made) === 0);
+  check("points add up", totalPoints({ ...NO_POINTS, hive: 40, foul: 5 }) === 45);
 }
 
 console.log("\nDrive Sim robot");
