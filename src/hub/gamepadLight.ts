@@ -23,6 +23,9 @@ export type GamepadStatus = {
   /** Standard buttons held: A B X Y LB RB LT RT Back Start LS RS Up Down Left Right. */
   buttons: boolean[];
   triggers: [number, number];
+  /** What the code makes it do: how hard it rumbles (0 to 1), and the color of its light (null = off). */
+  rumble: number;
+  light: string | null;
 };
 
 const PAD_BODY =
@@ -90,6 +93,14 @@ export function padIconSvg(g: GamepadStatus): string {
     '" stroke="' +
     stroke +
     '" stroke-width="2" stroke-linejoin="round"/>' +
+    // The light the code can set (a PlayStation controller's light bar)
+    (g.light === null
+      ? ""
+      : '<rect x="25" y="9.5" width="14" height="4.5" rx="2" fill="' +
+        g.light +
+        '" style="filter: drop-shadow(0 0 3px ' +
+        g.light +
+        ')"/>') +
     // Bumpers + triggers
     '<g transform="translate(8 -2)">' +
     bar(0, 12, g.triggers[0]) +

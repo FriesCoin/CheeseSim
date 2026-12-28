@@ -595,6 +595,20 @@ kbd {
   color: #ffd98a;
 }
 
+/* The code makes the controller rumble */
+.hud .pad.rumbling .pad-icon {
+  animation: rumble 0.09s linear infinite alternate;
+}
+
+@keyframes rumble {
+  from {
+    transform: translate(-1.5px, 0.5px) rotate(-3deg);
+  }
+  to {
+    transform: translate(1.5px, -0.5px) rotate(3deg);
+  }
+}
+
 .hud .pad.live {
   color: #a5ec97;
 }

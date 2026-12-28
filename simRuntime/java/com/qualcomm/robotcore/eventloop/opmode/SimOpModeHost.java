@@ -22,6 +22,8 @@ public final class SimOpModeHost {
     public interface Listener {
         void state(String state, String name, Throwable error);
         void telemetry(TelemetryMessage message);
+        /** The gamepads the OpMode has, once per turn of the event loop. */
+        void pads(Gamepad one, Gamepad two);
         /** stop() didn't return: the real app restarts the robot controller. */
         void stuck(String name);
     }
@@ -117,6 +119,7 @@ public final class SimOpModeHost {
         }
         if (!check()) return;
         active.internalOnEventLoopIteration();
+        listener.pads(pad1, pad2);
         if (stopRequested) stop(null);
         else if (active.opModeThreadFinished && check()) stop(crash());
     }

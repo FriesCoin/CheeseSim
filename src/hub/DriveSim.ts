@@ -307,6 +307,7 @@ export default class DriveSim {
         else if (this.opState?.state !== m.s) this.followOpMode(m.s, m.name);
         this.repeat.onOpMode(m.s, m.err ?? null);
         if (this.opState?.state !== "running" && m.s === "running") this.runStart = this.clock;
+        if (m.s === "stopped") this.gamepads.stopEffects();
         if (m.s === "init") {
           this.el.telemetry.textContent = "";
           this.runStart = null;
@@ -324,6 +325,12 @@ export default class DriveSim {
         this.buildDue = this.config.autoBuild;
         this.buildIfDue();
         break;
+      case "rumble":
+        this.gamepads.rumble(m.user, m.steps);
+        return;
+      case "led":
+        this.gamepads.light(m.user, m.steps);
+        return;
       case "tel":
         this.el.telemetry.textContent = m.lines.join("\n");
         return;

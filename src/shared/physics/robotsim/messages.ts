@@ -50,6 +50,9 @@ export type FromSim =
   | { t: "ready"; ops: OpModeInfo[]; devices: string[] }
   | { t: "state"; s: "init" | "running" | "stopped"; name: string; err?: string; stack?: string }
   | { t: "tel"; lines: string[] }
+  /** The code called gamepad.rumble(...) or setLedColor(...). Steps of [big motor, small motor, ms] and [r, g, b, ms]: 0 to 255, -1 ms = on. */
+  | { t: "rumble"; user: 1 | 2; steps: [number, number, number][] }
+  | { t: "led"; user: 1 | 2; steps: [number, number, number, number][] }
   /** Dashboards the code started, and their pages (an empty list = the code ended). */
   | { t: "dash"; list: { name: string; url: string }[] }
   | { t: "log"; lv: number; tag: string; s: string }

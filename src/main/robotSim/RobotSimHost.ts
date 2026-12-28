@@ -105,6 +105,7 @@ export function readProject(folder: string): {
   return { root, module: modules[0], configs };
 }
 
+const PAD_EFFECTS = new Set(["rumble", "led"]);
 /** Saves closer together than this are one (ms). */
 const SAVE_PAUSE_MS = 700;
 
@@ -472,7 +473,7 @@ export class RobotSimHost {
         fatal = true;
         this.stuck = child.exitCode === 3 || m.stack === undefined;
         this.status("error", m.s, m.stack);
-      } else if (m.t === "state" || m.t === "tel" || m.t === "log" || m.t === "dash") {
+      } else if (m.t === "state" || m.t === "tel" || m.t === "log" || m.t === "dash" || PAD_EFFECTS.has(m.t)) {
         this.send(m);
       }
     });

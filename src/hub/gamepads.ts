@@ -35,6 +35,24 @@ const AFTER_TRIGGERS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 /** The controller light says "receiving input" for this long after something moved (ms). */
 const ACTIVE_MS = 700;
 
+/** Rumble of unknown length is asked for again this often (ms). */
+const RUMBLE_AGAIN_MS = 1000;
+
+/** An effect the code asked for: its steps, the last number of each being how long it lasts (ms, -1 = until the next effect). */
+type Effect = { steps: number[][]; began: number; at: number; played: number };
+
+/** The step an effect is at (null = it is over). */
+function stepNow(effect: Effect | undefined, now: number): { index: number; values: number[] } | null {
+  if (effect === undefined) return null;
+  let ends = effect.began;
+  for (const [index, step] of effect.steps.entries()) {
+    const ms = step[step.length - 1];
+    ends += ms;
+    if (ms < 0 || now < ends) return { index, values: step };
+  }
+  return null;
+}
+
 type Reading = { id: string; standard: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] };
 
 export default class Gamepads {
@@ -42,6 +60,8 @@ export default class Gamepads {
   private users = new Map<number, 1 | 2>();
   private movedAt = new Map<number, number>();
   private held = new Set<string>();
+  private rumbles = new Map<number, Effect>();
+  private lights = new Map<number, Effect>();
 
   constructor() {
     // First in line (capture on the window), so the same keys don't also move the 3D camera
@@ -58,6 +78,49 @@ export default class Gamepads {
     );
     window.addEventListener("keyup", (event) => this.held.delete(event.code), true);
     window.addEventListener("blur", () => this.held.clear());
+  }
+
+  /** The code called rumble(...) on gamepad1 or gamepad2: steps of [big motor, small motor, ms]. */
+  rumble(user: 1 | 2, steps: number[][]) {
+    this.rumbles.set(user, { steps, began: Date.now(), at: -1, played: 0 });
+  }
+
+  /** The code called setLedColor(...): steps of [red, green, blue, ms]. */
+  light(user: 1 | 2, steps: number[][]) {
+    this.lights.set(user, { steps, began: Date.now(), at: -1, played: 0 });
+  }
+
+  /** The OpMode ended: still and dark again. */
+  stopEffects() {
+    for (const effect of this.rumbles.values())
+      Object.assign(effect, { steps: [[0, 0, 1]], began: Date.now(), at: -1 });
+    this.lights.clear();
+  }
+
+  /** Shakes the controller itself, and says how hard it shakes now (0 to 1). */
+  private shake(user: 1 | 2, pad: Gamepad | null): number {
+    const effect = this.rumbles.get(user);
+    const now = Date.now();
+    const step = stepNow(effect, now);
+    if (effect === undefined) return 0;
+    if (step === null) {
+      this.rumbles.delete(user);
+      return 0;
+    }
+    const [big, small, ms] = step.values;
+    if (effect.at !== step.index || (ms < 0 && now - effect.played > RUMBLE_AGAIN_MS)) {
+      effect.at = step.index;
+      effect.played = now;
+      // Not every controller can, and Bluetooth ones often refuse
+      pad?.vibrationActuator
+        ?.playEffect("dual-rumble", {
+          duration: ms < 0 ? RUMBLE_AGAIN_MS + 200 : ms,
+          strongMagnitude: big / 255,
+          weakMagnitude: small / 255
+        })
+        .catch(() => {});
+    }
+    return Math.max(big, small) / 255;
   }
 
   private controllers(): Gamepad[] {
@@ -88,7 +151,7 @@ export default class Gamepads {
     const pads: Pad[] = [];
     // Browsers only deliver input to the window in front
     const focused = document.hasFocus();
-    const add = (index: number, user: 1 | 2, pad: Reading) => {
+    const add = (index: number, user: 1 | 2, pad: Reading, real: Gamepad | null) => {
       const axes = [0, 1, 2, 3].map((i) => pad.axes[i] ?? 0) as [number, number, number, number];
       const value = (i: number) => pad.buttons[i]?.value ?? 0;
       const pressed = (i: number) => Number(pad.buttons[i]?.pressed ?? false);
@@ -100,6 +163,7 @@ export default class Gamepads {
       if (axes.some((a) => Math.abs(a) > 0.15) || pad.buttons.some((b) => b.pressed || b.value > 0.1)) {
         this.movedAt.set(index, Date.now());
       }
+      const light = stepNow(this.lights.get(user), Date.now())?.values;
       pads.push({
         user,
         status: {
@@ -109,7 +173,9 @@ export default class Gamepads {
           windowFocused: focused,
           sticks: axes,
           buttons: pad.buttons.map((b) => b.pressed),
-          triggers: [value(6), value(7)]
+          triggers: [value(6), value(7)],
+          rumble: this.shake(user, real),
+          light: light === undefined ? null : "rgb(" + light.slice(0, 3).join(", ") + ")"
         }
       });
     };
@@ -117,7 +183,7 @@ export default class Gamepads {
     const found = this.controllers();
     for (const index of [...this.users.keys()]) if (!found.some((g) => g.index === index)) this.users.delete(index);
     if (found.length === 0) {
-      add(-1, 1, this.keyboard());
+      add(-1, 1, this.keyboard(), null);
       return { states, pads };
     }
     for (const pad of found) {
@@ -127,12 +193,13 @@ export default class Gamepads {
         this.users.set(pad.index, taken.includes(1) ? 2 : 1);
       }
       this.choose(pad);
-      add(pad.index, this.users.get(pad.index)!, {
+      const reading = {
         id: pad.id,
         standard: pad.mapping === "standard",
         axes: [...pad.axes],
         buttons: [...pad.buttons]
-      });
+      };
+      add(pad.index, this.users.get(pad.index)!, reading, pad);
     }
     return { states, pads: pads.sort((a, b) => a.user - b.user) };
   }

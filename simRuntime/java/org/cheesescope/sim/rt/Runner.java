@@ -332,6 +332,14 @@ public final class Runner implements SimOpModeHost.Listener {
         Link.flushLog();
     }
 
+    private final PadEffects padEffects = new PadEffects();
+
+    @Override
+    public void pads(Gamepad one, Gamepad two) {
+        padEffects.poll(one, 1);
+        padEffects.poll(two, 2);
+    }
+
     @Override
     public void telemetry(TelemetryMessage message) {
         JSONArray lines = new JSONArray();

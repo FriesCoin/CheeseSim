@@ -109,8 +109,9 @@ export default class FieldView {
       pads
         .map(
           ({ user, status }) =>
-            `<div class="pad ${status.active ? "live" : "ready"}">${padIconSvg(status)}<span><b>gamepad${user}</b> ` +
-            `${esc(padMessage(status))}</span></div>`
+            `<div class="pad ${status.active ? "live" : "ready"}${
+              status.rumble > 0.02 ? " rumbling" : ""
+            }">${padIconSvg(status)}<span><b>gamepad${user}</b> ` + `${esc(padMessage(status))}</span></div>`
         )
         .join("") +
       "</div>" +

@@ -195,6 +195,12 @@ function* autonomous(red) {
 }
 function* itself(red) {
   const at = side(red);
+  yield () => {
+    // What gamepad1.rumble(500) and setLedColor(0, 1, 0, ...) send
+    send({ t: "rumble", user: 1, steps: [[255, 255, 500]] });
+    send({ t: "led", user: 1, steps: [[60, 255, 90, -1]] });
+    return true;
+  };
   const rear = at(42.8, 59.1, -124.7);
   const front = at(42.8, -59.1, 124.7);
   const pick = function* (x, y, degrees) {
