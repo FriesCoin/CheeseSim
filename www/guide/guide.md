@@ -23,8 +23,8 @@ like on the real robot.
 **To see that it all works,** copy `www/guide/examples/SimTestTeleOp.java` into your TeamCode: a small TeleOp for the robot that the
 Hardware page starts with.
 
-With **Build again when I save my code** ticked, saving in Android Studio is enough from then on. While an OpMode runs, the
-new code waits until it ends.
+With **Build again when I save my code** ticked, saving in Android Studio is enough from then on, and your code loads by itself when
+you open CheeseScope. While an OpMode runs, new code waits until it ends.
 
 <a id="match"></a>
 

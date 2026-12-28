@@ -62,7 +62,9 @@ type Config = {
   startAt: StartChoice;
   start: StartPose;
   project: string;
-  /** Build again when the project's code is saved. */
+  /** The project whose code last loaded. */
+  loaded: string;
+  /** Build by itself when the project's code is saved, and when the app opens. */
   autoBuild: boolean;
   /** Other robots on the field. */
   others: BotPlan;
@@ -84,6 +86,7 @@ function newConfig(): Config {
     startAt: "blue",
     start: { x: -1.2, y: -1.2, headingDeg: 0 },
     project: "",
+    loaded: "",
     autoBuild: true,
     others: { ...NO_BOTS },
     playing: "match",
@@ -104,6 +107,7 @@ function mergeConfig(saved: any): Config {
     startAt: saved.startAt === "red" || saved.startAt === "custom" ? saved.startAt : "blue",
     start: { ...base.start, ...saved.start },
     project: typeof saved.project === "string" ? saved.project : "",
+    loaded: typeof saved.loaded === "string" ? saved.loaded : "",
     autoBuild: saved.autoBuild !== false,
     others: {
       count: ["partner", "opponents", "all"].includes(saved.others?.count) ? saved.others.count : "none",
@@ -137,6 +141,8 @@ export default class DriveSim {
   private page: "drive" | "hardware" | "log" = "drive";
 
   private status: Extract<FromSim, { t: "status" }> = { t: "status", s: "off", text: "Robot code not loaded" };
+  /** The app was just opened. */
+  private starting = true;
   /** When building began (ms). */
   private busySince = 0;
   private projectName = "";
@@ -272,6 +278,9 @@ export default class DriveSim {
         this.configs = m.configs;
         this.config.project = m.folder;
         this.save();
+        // Code that ran the last time is loaded by itself when the app opens
+        if (this.starting && this.config.autoBuild && this.config.loaded === m.folder) this.build();
+        this.starting = false;
         break;
       case "config": {
         const read = readRobotConfig(m.xml, this.config.setup);
@@ -297,6 +306,8 @@ export default class DriveSim {
         break;
       case "ready":
         this.ops = m.ops;
+        this.config.loaded = this.config.project;
+        this.save();
         break;
       case "state":
         // In a full match the clock runs on whatever the OpMode does; otherwise it starts and stops with it

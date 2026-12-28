@@ -19,6 +19,7 @@ import readline from "readline";
 import type { FromSim, ToSim } from "../../shared/physics/robotsim/messages";
 import { RobotSetup, mergeSetup, writeRobotConfig } from "../../shared/physics/robotsim/RobotSetup";
 import { HubOutput, RobotSim, RobotSimView } from "../../shared/physics/robotsim/RobotSim";
+import BuildCache, { fingerprint } from "./buildCache";
 
 /** A folder with a JDK's java and javac: Android Studio's own first (every FTC team has it), then JAVA_HOME, then the usual places. */
 export function findJava(): string | null {
@@ -128,6 +129,7 @@ export class RobotSimHost {
   private opMode: { cls: string; name: string } | null = null;
   private stuck = false;
   private watcher: fs.FSWatcher | null = null;
+  private cache: BuildCache | null = null;
 
   /**
    * @param runtimeDir the simRuntime folder (real files: javac reads them)
@@ -278,11 +280,21 @@ export class RobotSimHost {
     this.stopJava();
     this.stopBuild();
     const run = ++this.run;
+    const init = path.join(this.runtimeDir, "cheesescope.init.gradle");
+    const cache = (this.cache = new BuildCache(this.cacheDir, this.project.root));
     try {
       this.status("building", "Building your robot code…");
+      // Taken before the build: code saved while it runs is built again
+      const key = fingerprint(this.project.root, init);
+      const same = cache.get(key);
+      if (same !== null) {
+        this.classpath = same;
+        this.runtime = await this.compileRuntime(java, run);
+        if (run === this.run && this.runtime !== null) this.launch(java);
+        return;
+      }
       const windows = process.platform === "win32";
       const script = path.join(this.project.root, windows ? "gradlew.bat" : "gradlew");
-      const init = path.join(this.runtimeDir, "cheesescope.init.gradle");
       const args = [
         "--init-script",
         init,
@@ -319,6 +331,7 @@ export class RobotSimHost {
         .map((line) => line.slice(Math.max(0, line.indexOf("SSCP "))))
         .filter((line) => line.startsWith("SSCP ") && line !== "SSCP DONE")
         .map((line) => decodeURIComponent(line.slice(5).replace(/\+/g, " ")));
+      cache.set(key, this.classpath);
       this.runtime = await this.compileRuntime(java, run);
       if (run !== this.run || this.runtime === null) return;
       this.launch(java);
@@ -478,6 +491,7 @@ export class RobotSimHost {
         fatal = true;
         this.stuck = child.exitCode === 3 || m.stack === undefined;
         this.status("error", m.s, m.stack);
+        this.cache?.forget();
       } else if (m.t === "state" || m.t === "tel" || m.t === "log" || m.t === "dash" || PAD_EFFECTS.has(m.t)) {
         this.send(m);
       }
