@@ -23,8 +23,10 @@ import HumanPlayer from "../../src/shared/physics/robotsim/HumanPlayer";
 import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
 import Referee from "../../src/shared/physics/robotsim/Referee";
 import RepeatTest, { RepeatRun, summarize } from "../../src/shared/physics/robotsim/RepeatTest";
+import { emptySetup } from "../../src/shared/physics/robotsim/RobotSetup";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
 import RunScore, { FieldMoment } from "../../src/shared/physics/robotsim/RunScore";
+import ShotFinder, { shooterProblem, shotTableJava } from "../../src/shared/physics/robotsim/ShotFinder";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import { fieldNow } from "../../src/shared/physics/robotsim/fieldNow";
 
@@ -640,6 +642,63 @@ console.log("\nRepeat test");
       ) &&
       summarize([]) === null,
     words([make(28), make(8, 0), make(8, 0), make(28)])
+  );
+}
+
+// ---------------------------------------------------------------- Find shots
+console.log("\nFind shots");
+{
+  const setup = teamRobot();
+  const finder = new ShotFinder(setup);
+  const g = setup.balls.shooter;
+  /** Shoots a found shot 12 times in the Drive Sim, scatter and all, from straight in front of the CELL. */
+  const tryIt = (shot: { distance: number; hood: number | null; ticksPerSecond: number }, faster = 1) => {
+    const mouth = cellMouth("red", "audience").center;
+    let made = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const sim = new RobotSim(
+        setup,
+        { x: mouth[0], y: mouth[1] - (shot.distance + g.turretX) * IN, headingDeg: 90 },
+        seed
+      ) as any;
+      sim.byId.get(g.hood).q = ((shot.hood ?? 0) * Math.PI) / 180;
+      sim.byId.get(g.flywheel).w = ((shot.ticksPerSecond * faster) / 28 / 0.769) * 2 * Math.PI;
+      sim.launch();
+      for (let i = 0; i < 2500 && sim.flights.length > 0; i++) sim.fly(0.001);
+      made += sim.scored;
+    }
+    return made;
+  };
+  const shots = [26, 38, 50].map((d) => finder.find(d)!);
+  const made = shots.map((s) => tryIt(s));
+  check(
+    "the shots it finds go in",
+    made.every((n) => n >= 11),
+    made.join(", ") + " of 12"
+  );
+  const wild = shots.map((s) => tryIt(s, 1 + 3 * s.room));
+  check(
+    "and the room it gives them is real: well outside it they miss",
+    wild.every((n) => n <= 3),
+    wild.join(", ") + " of 12"
+  );
+  // Measured on the robot at 50.2 in: 1925 to 2125 ticks/s, hood servo 0.437 to 0.477
+  const near = finder.find(50.2)!;
+  check(
+    "close to what was measured on the robot",
+    near.ticksPerSecond > 1850 && near.ticksPerSecond < 2200 && near.servo! > 0.37 && near.servo! < 0.5,
+    `${near.ticksPerSecond.toFixed(0)} ticks/s, servo ${near.servo!.toFixed(3)}`
+  );
+  check("too far for the flywheel: no shot", finder.find(400) === null);
+  const java = shotTableJava({ shots, ...finder.about() });
+  check(
+    "it writes Java",
+    java.includes("double[][] SHOTS") && (java.match(/\{\d+, \d+, 0\.\d{3}\}/g) ?? []).length === 3,
+    java.split("\n")[4]
+  );
+  check(
+    "a robot without a shooter is told what is missing",
+    shooterProblem(emptySetup()) !== null && shooterProblem(setup) === null
   );
 }
 
