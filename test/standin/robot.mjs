@@ -29,7 +29,15 @@ const MOTORS = {
   launch: [1, 2, -1],
   launch2: [1, 3, 1]
 };
-const SERVOS = { stopper: [0, 0], hoodRight: [0, 1], hoodLeft: [0, 2], turretLeft: [0, 3], turretRight: [0, 4], arm: [1, 5], armRight: [1, 3] };
+const SERVOS = {
+  stopper: [0, 0],
+  hoodRight: [0, 1],
+  hoodLeft: [0, 2],
+  turretLeft: [0, 3],
+  turretRight: [0, 4],
+  arm: [1, 5],
+  armRight: [1, 3]
+};
 const power = Object.fromEntries(Object.keys(MOTORS).map((name) => [name, 0]));
 const pulse = Object.fromEntries(Object.keys(SERVOS).map((name) => [name, -1]));
 

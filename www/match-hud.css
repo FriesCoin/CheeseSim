@@ -143,7 +143,7 @@
   animation: match-hud-shine 2.4s ease-in-out infinite;
 }
 
-.match-hud .side.ready .note {
+.match-hud .side.ready .to-tip {
   animation: match-hud-pulse 0.5s ease-in-out infinite alternate;
 }
 
@@ -173,7 +173,7 @@
   font-size: calc(29 * var(--u));
 }
 
-.match-hud .note {
+.match-hud .to-tip {
   max-width: 94%;
   margin-top: calc(4.8 * var(--u));
   font-size: calc(11 * var(--u));

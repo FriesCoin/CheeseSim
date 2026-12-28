@@ -54,6 +54,8 @@ export default class Referee {
   /** Where the mechanisms were when the robot had to be still. */
   private still: RobotSimView["mech"] | null = null;
   private speedBefore = 0;
+  /** The robot a moment ago (at least 0.1 s): what it did before START, not what its code does right after. */
+  private before: { time: number; v: RobotSimView }[] = [];
 
   constructor(private setup: RobotSetup) {}
 
@@ -85,7 +87,8 @@ export default class Referee {
    */
   update(time: number, period: LiveScore["period"], field: FieldNow, v: RobotSimView, touched: boolean) {
     if (period !== this.period) {
-      if (period === "AUTONOMOUS" && this.period === "PRE-MATCH") this.checkStart(time, field, v);
+      if (period === "AUTONOMOUS" && this.period === "PRE-MATCH")
+        this.checkStart(time, field, this.before.find((b) => time - b.time >= 0.1)?.v ?? v);
       this.period = period;
       this.since = time;
       this.still = null;
@@ -104,6 +107,8 @@ export default class Referee {
           "A POLLEN left the field. That is no foul on a shot, only if it is on purpose."
         );
     }
+    if (this.before.length === 0 || time - this.before[0].time >= 0.1)
+      this.before = [{ time, v }, ...this.before.slice(0, 1)];
     this.speedBefore = Math.hypot(v.speed[0], v.speed[1]);
     this.last = v;
   }
