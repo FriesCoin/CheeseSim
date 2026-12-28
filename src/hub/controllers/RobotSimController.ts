@@ -9,11 +9,13 @@
  * in a Java process (src/main/robotSim) whose Control Hub is emulated; its motors, servos and sensors are those set up on the
  * Hardware page, in physics (src/shared/physics/robotsim). Nothing about the robot's behavior is in here: a button does only
  * what the code maps it to. Needs a controller. The view is the auto sim's 3D field.
+ * Its Driver Station runs one OpMode at a time, or a full match: an autonomous and a TeleOp on the match clock.
  */
 
 import { TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../../shared/physics/FieldScore";
 import { Alliance, BIOBUZZ } from "../../shared/physics/GamePresets";
 import { robotParts } from "../../shared/physics/RobotModelParts";
+import MatchRunner from "../../shared/physics/robotsim/MatchRunner";
 import type { FromSim, OpModeInfo, StartPose, ToSim } from "../../shared/physics/robotsim/messages";
 import {
   Mechanism,
@@ -54,7 +56,12 @@ type Config = {
   startAt: StartChoice;
   start: StartPose;
   project: string;
+  /** The Driver Station plays a full match, or one OpMode at a time. */
+  playing: "match" | "single";
+  /** The OpModes picked, by class name: for one at a time, and the match's autonomous and TeleOp. */
   opMode: string;
+  matchAuto: string;
+  matchTeleOp: string;
   /** Which CAD the mechanisms' part links are for, and the links made for other CADs (by CAD name, then mechanism). */
   riggedFor: string;
   rigs: Record<string, Record<string, Mechanism["cad"]>>;
@@ -68,7 +75,10 @@ function newConfig(): Config {
     startAt: "blue",
     start: { x: -1.2, y: -1.2, headingDeg: 0 },
     project: "",
+    playing: "match",
     opMode: "",
+    matchAuto: "",
+    matchTeleOp: "",
     riggedFor: TEAM_CAD,
     rigs: {}
   };
@@ -85,7 +95,10 @@ function mergeConfig(saved: any): Config {
     startAt: saved.startAt === "red" || saved.startAt === "custom" ? saved.startAt : "blue",
     start: { ...base.start, ...saved.start },
     project: typeof saved.project === "string" ? saved.project : "",
+    playing: saved.playing === "single" ? "single" : "match",
     opMode: typeof saved.opMode === "string" ? saved.opMode : "",
+    matchAuto: typeof saved.matchAuto === "string" ? saved.matchAuto : "",
+    matchTeleOp: typeof saved.matchTeleOp === "string" ? saved.matchTeleOp : "",
     riggedFor: typeof saved.riggedFor === "string" ? saved.riggedFor : TEAM_CAD,
     rigs: typeof saved.rigs === "object" && saved.rigs !== null ? saved.rigs : {}
   };
@@ -154,6 +167,22 @@ export default class RobotSimController implements TabController {
   private logDirty = false;
   private view: RobotSimView | null = null;
   private runScore = new RunScore();
+  private match = new MatchRunner({
+    init: (auto) => {
+      this.runScore.init(auto);
+      this.initOpMode(auto ? this.config.matchAuto : this.config.matchTeleOp);
+    },
+    start: (auto) => {
+      this.runScore.start(auto);
+      this.post({ t: "start" });
+      this.refreshSide();
+    },
+    stop: () => {
+      this.runScore.stop();
+      this.sendStop();
+      this.refreshSide();
+    }
+  });
 
   /** Which gamepad (1 or 2) each controller is, by its browser index. */
   private users = new Map<number, 1 | 2>();
@@ -270,7 +299,10 @@ export default class RobotSimController implements TabController {
       }
       case "status":
         this.status = m;
-        if (m.s === "building" || m.s === "error" || m.s === "off") this.ops = [];
+        if (m.s === "building" || m.s === "error" || m.s === "off") {
+          this.endMatch();
+          this.ops = [];
+        }
         if (m.s === "error") {
           this.opState = null;
           this.addLog(m.text + (m.detail ? "\n" + m.detail : ""), true);
@@ -282,7 +314,9 @@ export default class RobotSimController implements TabController {
         this.post({ t: "run", on: this.running });
         break;
       case "state":
-        if (this.opState?.state !== m.s) this.followOpMode(m.s, m.name);
+        // In a full match the clock runs on whatever the OpMode does; otherwise it starts and stops with it
+        if (this.match.isOn()) this.match.onOpMode(m.s, this.isAuto(m.name));
+        else if (this.opState?.state !== m.s) this.followOpMode(m.s, m.name);
         if (this.opState?.state !== "running" && m.s === "running") this.runStart = this.clock;
         if (m.s === "init") {
           this.telemetry = [];
@@ -311,9 +345,13 @@ export default class RobotSimController implements TabController {
     this.logDirty = true;
   }
 
+  private isAuto(name: string): boolean {
+    return this.ops.find((o) => o.name === name)?.auto ?? false;
+  }
+
   /** The scoreboard follows the OpMode: its period starts and stops with it. */
   private followOpMode(state: "init" | "running" | "stopped", name: string) {
-    const auto = this.ops.find((o) => o.name === name)?.auto ?? false;
+    const auto = this.isAuto(name);
     if (state === "init") this.runScore.init(auto);
     else if (state === "running") this.runScore.start(auto);
     else this.runScore.stop();
@@ -447,7 +485,25 @@ export default class RobotSimController implements TabController {
     return this.opState !== null && this.opState.state !== "stopped";
   }
 
+  private initOpMode(cls: string) {
+    const op = this.ops.find((o) => o.cls === cls);
+    if (op !== undefined) this.post({ t: "init", cls: op.cls, name: op.name });
+  }
+
+  /** Ends the match being played, if any. Its clock and points stay as they are. */
+  private endMatch() {
+    if (!this.match.isOn()) return;
+    this.match.cancel();
+    this.runScore.stop();
+  }
+
+  /** Ends the OpMode, and with it the match. */
   private stopOpMode() {
+    this.endMatch();
+    this.sendStop();
+  }
+
+  private sendStop() {
     if (!this.opActive()) return;
     this.post({ t: "pad", a: NEUTRAL, b: NEUTRAL });
     this.post({ t: "stop" });
@@ -496,10 +552,14 @@ export default class RobotSimController implements TabController {
   private onView(v: RobotSimView) {
     this.clock += v.t >= this.lastViewT ? v.t - this.lastViewT : 0.015;
     // A new robot (its clock starts over) comes with a new field
-    if (v.t < this.lastViewT) this.runScore.newMatch();
+    if (v.t < this.lastViewT) {
+      if (this.match.isOn()) this.stopOpMode();
+      this.runScore.newMatch();
+    }
     this.lastViewT = v.t;
     this.view = v;
     this.updateScore(v);
+    this.match.update(this.clock);
     if (this.live) this.record(v);
   }
 
@@ -628,8 +688,13 @@ export default class RobotSimController implements TabController {
       '<button type="button" data-el="build" class="primary" title="Build your code and load it (press it again after you change your code)">Build</button></div>' +
       '<div data-el="status" class="shotlab-status"></div><pre data-el="detail" class="robotsim-detail" hidden></pre>' +
       "<h4>Driver Station</h4>" +
+      '<div class="robotsim-playing segmented"><button type="button" data-playing="match" title="Your autonomous, then your TeleOp, on the match clock">Full match</button>' +
+      '<button type="button" data-playing="single" title="Press INIT, START and STOP yourself">One OpMode</button></div>' +
+      '<div data-el="matchOps"><label class="shotlab-row select"><span>Autonomous</span><select data-el="matchAuto"></select></label>' +
+      '<label class="shotlab-row select"><span>TeleOp</span><select data-el="matchTeleOp"></select></label></div>' +
       '<select data-el="ops" class="robotsim-add" title="OpModes in your code"></select>' +
-      '<div class="robotsim-ds"><button type="button" data-el="init">INIT</button><button type="button" data-el="start" class="primary">▶ START</button>' +
+      '<div class="robotsim-ds"><button type="button" data-el="play" class="primary" title="Restock the field, then run both OpModes on the match clock">▶ Play match</button>' +
+      '<button type="button" data-el="init">INIT</button><button type="button" data-el="start" class="primary">▶ START</button>' +
       '<button type="button" data-el="stop" class="stop">■ STOP</button></div>' +
       '<div data-el="why" class="shotlab-note"></div>' +
       '<pre data-el="telemetry" class="robotsim-detail telemetry" title="Your code\'s telemetry"></pre>' +
@@ -659,6 +724,13 @@ export default class RobotSimController implements TabController {
         this.refreshSide();
       })
     );
+    side.querySelectorAll<HTMLElement>("[data-playing]").forEach((b) =>
+      b.addEventListener("click", () => {
+        this.config.playing = b.dataset.playing as Config["playing"];
+        this.save();
+        this.refreshSide();
+      })
+    );
     const click = (name: string, action: () => void) => this.el[name].addEventListener("click", action);
     click("pick", () => this.post({ t: "pickProject" }));
     click("build", () => {
@@ -667,9 +739,14 @@ export default class RobotSimController implements TabController {
       this.sendSetup();
       this.post({ t: "build" });
     });
+    click("play", () => {
+      this.resetField();
+      this.match.play();
+      this.refreshSide();
+      this.stage.focus();
+    });
     click("init", () => {
-      const op = this.ops.find((o) => o.cls === this.config.opMode);
-      if (op !== undefined) this.post({ t: "init", cls: op.cls, name: op.name });
+      this.initOpMode(this.config.opMode);
       this.stage.focus();
     });
     click("start", () => {
@@ -677,11 +754,7 @@ export default class RobotSimController implements TabController {
       this.stage.focus();
     });
     click("stop", () => this.stopOpMode());
-    click("match", () => {
-      this.runScore.newMatch();
-      this.post({ t: "newMatch" });
-      this.post({ t: "place", start: this.startPose() });
-    });
+    click("match", () => this.resetField());
     click("place", () => this.post({ t: "place", start: this.startPose() }));
     click("importCad", () => window.sendMainMessage("import-robot-cad", {}));
     click("saveXml", () =>
@@ -702,6 +775,8 @@ export default class RobotSimController implements TabController {
         this.refreshSide();
       });
     pick("ops", (value) => (this.config.opMode = value));
+    pick("matchAuto", (value) => (this.config.matchAuto = value));
+    pick("matchTeleOp", (value) => (this.config.matchTeleOp = value));
     pick("startAt", (value) => {
       const before = this.alliance();
       this.config.startAt = value as StartChoice;
@@ -739,6 +814,13 @@ export default class RobotSimController implements TabController {
       row.append(name, input, u);
       this.el.custom.appendChild(row);
     }
+  }
+
+  /** Restocks the field and puts the robot, reloaded, on its start spot. */
+  private resetField() {
+    this.runScore.newMatch();
+    this.post({ t: "newMatch" });
+    this.post({ t: "place", start: this.startPose() });
   }
 
   /** The Hardware page's "Start from" list: where to copy the robot's settings from. */
@@ -843,15 +925,48 @@ export default class RobotSimController implements TabController {
     select.value = value;
   }
 
-  /** Why INIT can't be pressed right now (null = it can). */
+  /** Why INIT or Play match can't be pressed right now (null = it can). */
   private blocked(): string | null {
     if (this.pads.length === 0) return "Plug in a controller to drive.";
     if (this.status.s === "building" || this.status.s === "starting") return "Loading your code…";
     if (this.ops.length === 0) return "Choose your robot project and press Build.";
     if (this.loadedHardware !== this.hardwareKey())
       return "The ports changed. Press Build so your code sees the new configuration.";
-    if (this.config.opMode === "") return "Choose an OpMode.";
+    if (this.config.playing === "single") return this.config.opMode === "" ? "Choose an OpMode." : null;
+    for (const [auto, picked, kind] of [
+      [true, this.config.matchAuto, "an autonomous"],
+      [false, this.config.matchTeleOp, "a TeleOp"]
+    ] as const) {
+      if (!this.ops.some((o) => o.auto === auto))
+        return "A full match needs " + kind + " OpMode, and your code has none. Use One OpMode instead.";
+      if (picked === "") return "Choose " + kind + " OpMode.";
+    }
     return null;
+  }
+
+  /** What the match is doing, in the driver's words ("" = no match). */
+  private matchNote(): string {
+    const left = Math.ceil((this.match.secondsLeft() ?? 0) - 1e-9);
+    switch (this.match.getStep()) {
+      case "init":
+        return "Getting your autonomous ready…";
+      case "countdown":
+        return "Autonomous starts in " + left + "…";
+      case "auto":
+        return this.opActive()
+          ? "Autonomous is running. Your TeleOp comes next by itself."
+          : "Your autonomous has ended. Waiting for the clock.";
+      case "transition":
+        return "Get ready to drive: TeleOp starts in " + left + "…";
+      case "teleop":
+        return this.opActive()
+          ? "TeleOp is running: drive!"
+          : "Your TeleOp has ended. The clock runs on; press STOP to end the match.";
+      case "over":
+        return this.opActive() ? "" : "Match over. Play match starts a new one.";
+      default:
+        return "";
+    }
   }
 
   private refreshSide() {
@@ -870,7 +985,11 @@ export default class RobotSimController implements TabController {
     side.detail.textContent = detail;
     side.detail.hidden = detail === "";
 
-    if (this.ops.length > 0 && !this.ops.some((o) => o.cls === this.config.opMode)) this.config.opMode = "";
+    if (this.ops.length > 0) {
+      // An OpMode that is gone from the code can't stay picked
+      for (const key of ["opMode", "matchAuto", "matchTeleOp"] as const)
+        if (!this.ops.some((o) => o.cls === this.config[key])) this.config[key] = "";
+    }
     const list = (auto: boolean) =>
       this.ops
         .filter((o) => o.auto === auto)
@@ -885,15 +1004,28 @@ export default class RobotSimController implements TabController {
       ],
       this.config.opMode
     );
-    const active = this.opActive();
+    this.fillSelect("matchAuto", [["", [["", "Choose…"], ...list(true)]]], this.config.matchAuto);
+    this.fillSelect("matchTeleOp", [["", [["", "Choose…"], ...list(false)]]], this.config.matchTeleOp);
+    const single = this.config.playing === "single";
+    side.matchOps.hidden = side.play.hidden = single;
+    side.ops.hidden = side.init.hidden = side.start.hidden = !single;
+    const match = this.match.isOn();
+    const active = this.opActive() || match;
+    this.root.querySelectorAll<HTMLButtonElement>("[data-playing]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.playing === this.config.playing);
+      b.disabled = active;
+    });
     const why = this.blocked();
     const set = (name: string, on: boolean) => ((side[name] as HTMLButtonElement).disabled = !on);
+    set("play", why === null && !active);
     set("init", why === null && !active);
     set("start", this.opState?.state === "init" && this.running);
     set("stop", active);
     set("build", this.projectName !== "" && this.status.s !== "building");
-    (side.ops as HTMLSelectElement).disabled = active;
-    side.why.textContent = active ? "" : why ?? "";
+    set("match", !match);
+    for (const name of ["ops", "matchAuto", "matchTeleOp"]) (side[name] as HTMLSelectElement).disabled = active;
+    for (const name of ["startAt", "cad"]) (side[name] as HTMLSelectElement).disabled = match;
+    side.why.textContent = (active ? "" : why ?? "") || (single ? "" : this.matchNote());
     side.why.hidden = side.why.textContent === "";
     (side.fieldset as HTMLFieldSetElement).disabled = active;
     side.locked.hidden = !active;
@@ -989,6 +1121,7 @@ export default class RobotSimController implements TabController {
         this.lastPads = this.pads.length;
         this.refreshSide();
       }
+      if (this.match.isOn()) this.el.why.textContent = this.matchNote();
       if (v !== null && this.page === "hardware") this.hardware.update(v);
       if (this.logDirty && this.page === "log") {
         this.logDirty = false;
@@ -1028,11 +1161,12 @@ export default class RobotSimController implements TabController {
       warnings.push("A real robot is connected, so the view is paused. Disconnect it to drive here.");
     if (this.opState?.error) warnings.push("Your code stopped: " + this.opState.error.split("\n")[0]);
     const seconds = this.runStart === null ? 0 : this.clock - this.runStart;
-    if (this.opState?.state === "running" && seconds > TELEOP_SECONDS)
+    if (this.config.playing === "single" && this.opState?.state === "running" && seconds > TELEOP_SECONDS)
       warnings.push("A match's TeleOp would be over (2:00).");
 
-    const nextOpMode = this.ops.find((o) => o.cls === this.config.opMode);
-    const liveScore = this.runScore.toLiveScore(nextOpMode?.auto ?? null);
+    const nextOpMode =
+      this.config.playing === "single" ? this.ops.find((o) => o.cls === this.config.opMode) : undefined;
+    const liveScore = this.runScore.toLiveScore(nextOpMode?.auto ?? null, this.match.secondsLeft());
     return {
       field3d: this.live ? { ...this.field3d.getCommand(), liveScore } : null,
       pads: this.pads.map(({ user, status }) => ({ user, status })),
