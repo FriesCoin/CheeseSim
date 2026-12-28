@@ -74,6 +74,7 @@ public final class Runner implements SimOpModeHost.Listener {
         Fakes.describeDevice();
         app = new Application();
         AppUtil.onApplicationStart(app);
+        AppUtil.CONFIG_FILES_DIR.mkdirs();
         Activity activity = Fakes.make(Activity.class);
         for (String field : new String[] {"rootActivity", "currentActivity"}) set(AppUtil.class, AppUtil.getInstance(), field, activity);
         ClassScan.run();

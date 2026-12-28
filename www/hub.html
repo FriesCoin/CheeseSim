@@ -36,6 +36,11 @@
     <header id="top">
       <img class="logo" src="symbols/logo.svg" alt="" />
       <span class="name">CheeseScope</span>
+      <div id="layout" class="segmented" role="group" aria-label="What to show" hidden>
+        <button type="button" data-layout="field">Field</button>
+        <button type="button" data-layout="both" title="The field and your dashboard side by side">Both</button>
+        <button type="button" data-layout="dashboard" title="The dashboard your robot code started">Dashboard</button>
+      </div>
       <div id="run-tools">
         <div class="segmented" role="group" aria-label="Camera">
           <button type="button" data-camera="field" title="Drag to look around the field">Field</button>
@@ -212,6 +217,18 @@
         <div class="field-3d-alert" hidden></div>
         <div class="field-3d-loading"></div>
         <div class="hud"></div>
+      </section>
+
+      <section id="dashboards" aria-label="Dashboard" hidden>
+        <div class="divider" title="Drag to resize"></div>
+        <div class="dash-bar">
+          <div class="segmented"></div>
+          <button type="button" class="quiet reload" title="Load the page again">Reload</button>
+          <button type="button" class="quiet outside" title="Open this dashboard in your web browser">
+            Open in browser
+          </button>
+        </div>
+        <div class="frames"></div>
       </section>
     </main>
   </body>

@@ -425,7 +425,7 @@ export class RobotSimHost {
         fatal = true;
         this.stuck = child.exitCode === 3 || m.stack === undefined;
         this.status("error", m.s, m.stack);
-      } else if (m.t === "state" || m.t === "tel" || m.t === "log") {
+      } else if (m.t === "state" || m.t === "tel" || m.t === "log" || m.t === "dash") {
         this.send(m);
       }
     });
@@ -434,6 +434,7 @@ export class RobotSimHost {
       this.java = null;
       this.outputs = null;
       this.sim?.setOutputs(null);
+      this.send({ t: "dash", list: [] });
       this.send({ t: "state", s: "stopped", name: this.opMode?.name ?? "" });
       if (!fatal) this.status("error", "The robot code's process stopped (code " + code + ").", errors);
       else if (this.stuck) {
@@ -459,6 +460,7 @@ export class RobotSimHost {
     this.outputs = null;
     this.sim?.setOutputs(null);
     if (child === null) return;
+    this.send({ t: "dash", list: [] });
     child.stdin?.end();
     setTimeout(() => child.kill(), 1000);
   }

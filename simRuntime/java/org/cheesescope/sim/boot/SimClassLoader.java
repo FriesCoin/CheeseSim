@@ -24,10 +24,11 @@ public final class SimClassLoader extends URLClassLoader {
     private static final Set<String> SDK_SHIMS = new HashSet<>(Arrays.asList("com/qualcomm/robotcore/util/ClassUtil",
             "com/qualcomm/robotcore/util/RobotLog", "com/qualcomm/robotcore/eventloop/opmode/OpModeManagerImpl",
             "com/qualcomm/ftccommon/FtcEventLoop", "org/firstinspires/ftc/robotcore/internal/opmode/RegisteredOpModes"));
-    /** The dashboards' links to a real Limelight, which would take the simulated one's place: these don't start. */
-    private static final Set<String> SWITCHED_OFF = new HashSet<>(
-            Arrays.asList("com/acmerobotics/dashboard/limelight/LimelightProxyManager", "com/bylazar/limelightproxy/Plugin"));
-    private static final Set<String> SWITCHES = new HashSet<>(Arrays.asList("start", "stop", "onRegister", "onEnablePanels", "onDisablePanels"));
+    /** Parts of the dashboards that don't start here: links to a real Limelight (they'd take the simulated one's place), Android's log. */
+    private static final Set<String> SWITCHED_OFF = new HashSet<>(Arrays.asList("com/acmerobotics/dashboard/limelight/LimelightProxyManager",
+            "com/acmerobotics/dashboard/FtcDashboard$LogcatMonitorRunnable", "com/bylazar/limelightproxy/Plugin"));
+    private static final Set<String> SWITCHES =
+            new HashSet<>(Arrays.asList("start", "stop", "run", "onRegister", "onEnablePanels", "onDisablePanels"));
     private static final String WEB_SERVER = "fi/iki/elonen/NanoHTTPD";
     private final Set<String> bootUrls = new HashSet<>();
     private final Map<String, Set<String>> shims = new HashMap<>();

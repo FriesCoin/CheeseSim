@@ -36,5 +36,7 @@ export type FromSim =
   | { t: "ready"; ops: OpModeInfo[]; devices: string[] }
   | { t: "state"; s: "init" | "running" | "stopped"; name: string; err?: string; stack?: string }
   | { t: "tel"; lines: string[] }
+  /** Dashboards the code started, and their pages (an empty list = the code ended). */
+  | { t: "dash"; list: { name: string; url: string }[] }
   | { t: "log"; lv: number; tag: string; s: string }
   | { t: "view"; v: RobotSimView };

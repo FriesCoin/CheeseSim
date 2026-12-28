@@ -9,6 +9,7 @@
 import type { CheeseScopeAssets } from "../shared/CheeseScopeAssets";
 import type Preferences from "../shared/Preferences";
 import type { Envelope, ToMain, ToWindow } from "../shared/WindowMessages";
+import Dashboards from "./Dashboards";
 import DriveSim from "./DriveSim";
 import FieldView from "./FieldView";
 
@@ -30,6 +31,7 @@ window.preferences = null;
 document.body.classList.add("on-" + window.host.platform);
 
 const field = new FieldView(document.getElementById("field")!);
+const dashboards = new Dashboards();
 const sim = new DriveSim(document.getElementById("side")!, field);
 
 window.host.receive((message) => {
@@ -45,7 +47,8 @@ window.host.receive((message) => {
       document.body.classList.toggle("fullscreen", message.data);
       break;
     case "sim":
-      sim.receive(message.data);
+      if (message.data.t === "dash") dashboards.set(message.data.list);
+      else sim.receive(message.data);
       break;
     case "sim-setup":
       sim.openSetup(message.data);
