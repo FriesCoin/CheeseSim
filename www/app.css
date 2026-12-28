@@ -193,6 +193,12 @@ main {
   display: none;
 }
 
+/* Three choices in a narrow panel */
+[data-playing] {
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
 .op-modes {
   margin: 8px 0;
 }
@@ -282,6 +288,107 @@ main {
 
 .runs .less td {
   background-color: var(--cs-warn-soft);
+}
+
+.runs .you td {
+  font-weight: 600;
+  background-color: var(--cs-pick-soft);
+}
+
+/* An event: your next match, the ranking, who to invite */
+.event {
+  margin: 10px 0 4px;
+}
+
+.event-card {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px 13px;
+  line-height: 1.4;
+  background-color: var(--cs-surface-2);
+  border-radius: var(--cs-r-card);
+}
+
+.event-card.won {
+  background-color: var(--cs-go-soft);
+}
+
+.event-title {
+  font-family: var(--cs-font-display);
+  font-size: 19px;
+  line-height: 1.15;
+}
+
+.event .dim {
+  font-size: 12px;
+  color: var(--cs-text-dim);
+}
+
+.event-sides {
+  display: grid;
+  gap: 4px 8px;
+  align-items: center;
+  margin: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.event-sides:has(b) {
+  grid-template-columns: 1fr auto;
+}
+
+.event-tables .event-sides + .event-sides {
+  margin-top: 11px;
+}
+
+.event-sides span {
+  grid-column: 1;
+  padding: 4px 10px 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fff;
+  border-radius: var(--cs-r-small);
+}
+
+.event-sides .red {
+  background-color: var(--cs-red);
+}
+
+.event-sides .blue {
+  background-color: var(--cs-blue);
+}
+
+.event-picks {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.event-picks button {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+}
+
+.event-picks span {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.event-tables {
+  margin-top: 8px;
+}
+
+.event-tables summary {
+  cursor: pointer;
+}
+
+.event-tables .dim {
+  margin-top: 10px;
+}
+
+.event-tables td:nth-child(2),
+.event-tables th:nth-child(2) {
+  text-align: left;
 }
 
 /* The referee's notes: one line per rule */

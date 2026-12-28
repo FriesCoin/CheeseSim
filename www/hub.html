@@ -113,7 +113,15 @@
               Full match
             </button>
             <button type="button" data-playing="single" title="Press INIT, START and STOP yourself">One OpMode</button>
+            <button
+              type="button"
+              data-playing="event"
+              title="Qualification matches, ranking, alliance selection, playoffs"
+            >
+              Event
+            </button>
           </div>
+          <div data-el="event" class="event"></div>
           <div class="op-modes">
             <div data-el="matchOps">
               <label class="form-row select"
@@ -161,7 +169,7 @@
               Put robot back
             </button>
           </div>
-          <div class="form-row select">
+          <div class="form-row select" data-el="startRow">
             <span>Start spot</span>
             <div class="segmented">
               <button type="button" data-start="red">Red</button>
@@ -177,7 +185,10 @@
             </label>
           </div>
 
-          <label class="form-row select" title="They fetch POLLEN, shoot, tip HIVEs, get in the way and park"
+          <label
+            class="form-row select"
+            data-el="othersRow"
+            title="They fetch POLLEN, shoot, tip HIVEs, get in the way and park"
             ><span>Other robots</span
             ><select data-el="othersCount">
               <option value="none">None</option>

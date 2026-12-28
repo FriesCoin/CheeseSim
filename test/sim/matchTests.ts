@@ -26,6 +26,7 @@ import { emptySetup } from "../../src/shared/physics/robotsim/RobotSetup";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
 import RunScore, { FieldMoment } from "../../src/shared/physics/robotsim/RunScore";
 import ShotFinder, { shooterProblem, shotTableJava } from "../../src/shared/physics/robotsim/ShotFinder";
+import TeamEvent, { MatchResult, YOU, rankingPoints, savedEvent } from "../../src/shared/physics/robotsim/TeamEvent";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import { fieldNow } from "../../src/shared/physics/robotsim/fieldNow";
 
@@ -732,6 +733,89 @@ console.log("\nFind shots");
   check(
     "a robot without a shooter is told what is missing",
     shooterProblem(emptySetup()) !== null && shooterProblem(setup) === null
+  );
+}
+
+// ---------------------------------------------------------------- An event
+console.log("\nAn event");
+{
+  const win = (side: "red" | "blue", by = 40): MatchResult => ({
+    red: { points: side === "red" ? 100 + by : 100, tips: 4, leavePark: 16 },
+    blue: { points: side === "blue" ? 100 + by : 100, tips: 3, leavePark: 11 }
+  });
+  const tie = { ...win("red", 0) };
+  check(
+    "ranking points: 3 for a win, 1 for a tie, 1 each for LEAVE + PARK, 4 TIPs and 7 TIPs",
+    rankingPoints(win("red"), "red") === 5 &&
+      rankingPoints(win("red"), "blue") === 0 &&
+      rankingPoints(tie, "blue") === 1 &&
+      rankingPoints({ ...tie, blue: { points: 101, tips: 7, leavePark: 16 } }, "blue") === 6
+  );
+
+  const dice = (seed: number) => {
+    let a = seed;
+    return () => {
+      a = (a * 1664525 + 1013904223) % 4294967296;
+      return a / 4294967296;
+    };
+  };
+  let fair = true;
+  let best = 0;
+  let repeats = 0;
+  let oneSided = 0;
+  const ends = new Map<string, number>();
+  let ties = true;
+  for (let seed = 1; seed <= 30; seed++) {
+    const event = TeamEvent.begin(seed % 2 === 0 ? "medium" : "easy", dice(seed));
+    for (const round of event.state.rounds) {
+      const names = round.flatMap((m) => [...m.red, ...m.blue]);
+      fair &&= names.length === 12 && new Set(names).size === 12;
+    }
+    const mine = event.state.rounds.flat().filter((m) => m.red.includes(YOU) || m.blue.includes(YOU));
+    const partners = mine.map((m) => (m.red.includes(YOU) ? m.red : m.blue).find((n) => n !== YOU));
+    if (new Set(partners).size < 5) repeats++;
+    if (Math.abs(mine.filter((m) => m.red.includes(YOU)).length - 2.5) > 1) oneSided++;
+    // Every third event you lose everything, otherwise you win everything
+    const good = seed % 3 !== 0;
+    for (let k = 0; k < 20 && event.state.stage !== "over"; k++) {
+      if (event.state.stage === "pick") {
+        const [first] = event.free();
+        event.invite("Nobody");
+        event.invite(first.name);
+        continue;
+      }
+      const side = event.side();
+      const other = side === "red" ? "blue" : "red";
+      const crew = event.crew();
+      fair &&= crew.length === 3 && crew.filter((c) => c.alliance === side).length === 1;
+      if (event.state.stage !== "quals") {
+        event.record(tie);
+        ties &&= event.next() !== null && event.next()!.result === null;
+      }
+      event.record(win(good ? side : other));
+    }
+    const { end, alliances, semis, final } = event.state;
+    ends.set((good ? "good " : "bad ") + end, (ends.get((good ? "good " : "bad ") + end) ?? 0) + 1);
+    fair &&= new Set(alliances.flat()).size === 8 && semis.length === 2 && final!.result !== null;
+    fair &&= event.ranking().every((r) => r.played === 5);
+    if (good) best = Math.max(best, event.rank());
+  }
+  check("everybody plays once in every round, 8 teams reach the playoffs", fair);
+  check("winning all five puts you in the upper half", best <= 6, "rank " + best + " at worst");
+  check("five different partners, and both sides", repeats === 0 && oneSided === 0, repeats + ", " + oneSided);
+  check("a tie in the playoffs is played again", ties);
+  check(
+    "who wins everything wins the event; who loses everything is hardly ever picked",
+    ends.get("good winner") === 20 && (ends.get("bad unpicked") ?? 0) >= 7,
+    [...ends].join(" ")
+  );
+  const half = TeamEvent.begin("hard", dice(5));
+  half.record(win(half.side()));
+  const again = savedEvent(JSON.parse(JSON.stringify(half.state)))!;
+  check(
+    "it is still there after the app closes",
+    again.title() === "Qualification 2 of 5" && again.rank() === half.rank() && savedEvent({ teams: [] }) === null,
+    again.title()
   );
 }
 

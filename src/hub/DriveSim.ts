@@ -40,6 +40,7 @@ import { linkWheels } from "../shared/physics/robotsim/wheelNames";
 import FieldView, { Hud } from "./FieldView";
 import RunExtras from "./RunExtras";
 import { openCadPartPicker } from "./cadPartPicker";
+import EventPanel from "./eventPanel";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
 import { showNotes } from "./refereeNotes";
 import RepeatPanel from "./repeatPanel";
@@ -71,12 +72,14 @@ type Config = {
   autoBuild: boolean;
   /** Other robots on the field. */
   others: BotPlan;
-  /** The Driver Station plays a full match, or one OpMode at a time. */
-  playing: "match" | "single";
+  /** The Driver Station plays full matches, one OpMode at a time, or an event's matches. */
+  playing: "match" | "single" | "event";
   /** The OpModes picked, by class name: for one at a time, and the match's autonomous and TeleOp. */
   opMode: string;
   matchAuto: string;
   matchTeleOp: string;
+  /** The autonomous last picked on each side. */
+  autos: Record<Alliance, string>;
   /** Which CAD the mechanisms' part links are for, and the links made for other CADs (by CAD name, then mechanism). */
   riggedFor: string;
   rigs: Record<string, Record<string, Mechanism["cad"]>>;
@@ -97,6 +100,7 @@ function newConfig(): Config {
     opMode: "",
     matchAuto: "",
     matchTeleOp: "",
+    autos: { red: "", blue: "" },
     riggedFor: TEAM_CAD,
     rigs: {}
   };
@@ -128,10 +132,14 @@ function mergeConfig(saved: any): Config {
       count: ["partner", "opponents", "all"].includes(saved.others?.count) ? saved.others.count : "none",
       skill: ["easy", "hard"].includes(saved.others?.skill) ? saved.others.skill : "medium"
     },
-    playing: saved.playing === "single" ? "single" : "match",
+    playing: saved.playing === "single" || saved.playing === "event" ? saved.playing : "match",
     opMode: typeof saved.opMode === "string" ? saved.opMode : "",
     matchAuto: typeof saved.matchAuto === "string" ? saved.matchAuto : "",
     matchTeleOp: typeof saved.matchTeleOp === "string" ? saved.matchTeleOp : "",
+    autos: {
+      red: typeof saved.autos?.red === "string" ? saved.autos.red : "",
+      blue: typeof saved.autos?.blue === "string" ? saved.autos.blue : ""
+    },
     riggedFor: typeof saved.riggedFor === "string" ? saved.riggedFor : TEAM_CAD,
     rigs: typeof saved.rigs === "object" && saved.rigs !== null ? saved.rigs : {}
   };
@@ -217,6 +225,9 @@ export default class DriveSim {
     stop: () => this.sendStop()
   });
   private repeatPanel: RepeatPanel;
+  private eventPanel: EventPanel;
+  /** The match being played counts for the event. */
+  private eventMatch = false;
 
   private pads: Pad[] = [];
   private lastPad = "";
@@ -235,13 +246,15 @@ export default class DriveSim {
     private field: FieldView
   ) {
     const playAgain = () => {
-      if (!(this.el.play as HTMLButtonElement).disabled) this.el.play.click();
+      if (this.config.playing === "event" && this.eventPanel.hasNext()) this.eventPanel.goOn();
+      else if (!(this.el.play as HTMLButtonElement).disabled) this.el.play.click();
     };
     this.extras = new RunExtras(
       document.getElementById("run-tools")!,
       document.getElementById("field")!,
       field,
-      playAgain
+      playAgain,
+      () => (this.config.playing === "event" ? "Go on" : "Play again")
     );
     this.buildSide();
     window.addEventListener("keydown", (event) => this.onKey(event));
@@ -259,6 +272,8 @@ export default class DriveSim {
       this.sendOthers();
       this.refreshSide();
     });
+    this.eventPanel = new EventPanel(this.el.event, () => this.nextEventMatch());
+    if (this.config.playing === "event") this.faceSide();
     this.sendSetup();
     this.sendOthers();
     this.post({ t: "run", on: true });
@@ -486,6 +501,7 @@ export default class DriveSim {
       this.sendOthers();
     }
     if (!this.match.isOn()) return;
+    this.eventMatch = false; // stopped early: it is played again
     this.match.cancel();
     this.runScore.stop();
   }
@@ -518,6 +534,7 @@ export default class DriveSim {
     this.view = v;
     this.updateScore(v);
     this.match.update(this.clock);
+    this.recordEvent();
     if (this.repeat.isOn()) {
       const still = Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2;
       const resting = still && !swung && v.shots.every((shot) => shot.result !== "air");
@@ -599,7 +616,9 @@ export default class DriveSim {
 
   /** Who else is on the field. A repeated autonomous has it to itself. */
   private sendOthers() {
-    const plan = this.repeat.isOn() ? NO_BOTS : this.config.others;
+    const event = this.config.playing === "event";
+    const usual = event ? { ...this.config.others, crew: this.eventPanel.crew() } : this.config.others;
+    const plan = this.repeat.isOn() ? NO_BOTS : usual;
     this.othersPhase = "idle";
     this.post({ t: "others", me: this.alliance(), plan });
   }
@@ -641,13 +660,17 @@ export default class DriveSim {
     });
     this.side.querySelectorAll<HTMLElement>("[data-playing]").forEach((b) =>
       b.addEventListener("click", () => {
+        const before = this.config.playing;
         this.config.playing = b.dataset.playing as Config["playing"];
+        if (this.config.playing !== before && (this.config.playing === "event" || before === "event"))
+          this.nextEventMatch();
         this.save();
         this.refreshSide();
       })
     );
     click("play", () => {
       this.resetField();
+      this.eventMatch = this.config.playing === "event";
       this.match.play();
       this.refreshSide();
       this.field.focus();
@@ -688,7 +711,10 @@ export default class DriveSim {
         this.refreshSide();
       });
     pick("ops", (value) => (this.config.opMode = value));
-    pick("matchAuto", (value) => (this.config.matchAuto = value));
+    pick("matchAuto", (value) => {
+      this.config.matchAuto = value;
+      if (value !== "") this.config.autos[this.alliance()] = value;
+    });
     pick("matchTeleOp", (value) => (this.config.matchTeleOp = value));
     pick("cad", (value) => {
       this.config.robotModel = value;
@@ -708,6 +734,7 @@ export default class DriveSim {
         const before = this.alliance();
         this.config.startAt = b.dataset.start as StartChoice;
         if (this.alliance() !== before) {
+          this.useSidesAuto();
           this.runScore.newMatch();
           this.sendOthers();
         }
@@ -721,7 +748,10 @@ export default class DriveSim {
         const value = Number(input.value);
         const before = this.alliance();
         if (input.value.trim() !== "" && isFinite(value)) this.config.start[input.name as keyof StartPose] = value;
-        if (this.alliance() !== before) this.sendOthers();
+        if (this.alliance() !== before) {
+          this.useSidesAuto();
+          this.sendOthers();
+        }
         this.placeRobot();
         this.save();
         this.refreshSide();
@@ -759,6 +789,56 @@ export default class DriveSim {
     this.loadedHardware = this.hardwareKey();
     this.sendSetup();
     this.post({ t: "build" });
+  }
+
+  // -------------------------------------------------------------------------------------------- Event
+
+  /** The event's match was played to the end, and the last HIVE stopped swinging. */
+  private recordEvent() {
+    const score = this.runScore.toLiveScore(null);
+    if (!this.eventMatch || score?.period !== "FINAL") return;
+    this.eventMatch = false;
+    this.eventPanel.record(score);
+    this.refreshSide();
+  }
+
+  /** Sets the field up for the event's next match, or for whatever is played instead of an event. */
+  private nextEventMatch() {
+    this.extras.closeReport();
+    if (this.config.playing === "event") this.faceSide();
+    this.sendOthers();
+    this.resetField();
+    this.save();
+    this.refreshSide();
+  }
+
+  /** Puts the start spot on the side the event wants you on. Your own spot turns with it: the field looks the same from there. */
+  private faceSide() {
+    const side = this.eventPanel.side();
+    if (side === null || side === this.alliance()) return;
+    if (this.config.startAt === "custom") {
+      const { x, y, headingDeg } = this.config.start;
+      this.config.start = { x: -x, y: -y, headingDeg: headingDeg > 0 ? headingDeg - 180 : headingDeg + 180 };
+    } else this.config.startAt = side;
+    this.useSidesAuto();
+  }
+
+  /** You changed sides: back to the autonomous you last picked on this one, or the one named like it ("Auto Red", "Auto Blue"). */
+  private useSidesAuto() {
+    const side = this.alliance();
+    const other = side === "red" ? "blue" : "red";
+    const last = this.config.autos[side];
+    if (last !== "") {
+      this.config.matchAuto = last;
+      return;
+    }
+    const autos = this.ops.filter((o) => o.auto);
+    const now = autos.find((o) => o.cls === this.config.matchAuto);
+    if (now === undefined) return;
+    this.config.autos[other] = now.cls;
+    const same = (name: string) => name.toLowerCase().replaceAll(side, "?").replaceAll(other, "?");
+    const twin = autos.find((o) => o !== now && o.name.toLowerCase().includes(side) && same(o.name) === same(now.name));
+    if (twin !== undefined) this.config.matchAuto = twin.cls;
   }
 
   /** Restocks the field and puts the robot, reloaded, on its start spot. */
@@ -917,7 +997,7 @@ export default class DriveSim {
           ? "TeleOp is running: drive!"
           : "Your TeleOp has ended. The clock runs on; press STOP to end the match.";
       case "over":
-        return this.opActive() ? "" : "Match over. Play match starts a new one.";
+        return this.opActive() || this.config.playing === "event" ? "" : "Match over. Play match starts a new one.";
       default:
         return "";
     }
@@ -971,20 +1051,27 @@ export default class DriveSim {
     this.fillSelect("matchAuto", [["", [["", "Choose…"], ...list(true)]]], this.config.matchAuto);
     this.fillSelect("matchTeleOp", [["", [["", "Choose…"], ...list(false)]]], this.config.matchTeleOp);
     const single = this.config.playing === "single";
-    side.matchOps.hidden = side.play.hidden = single;
+    const event = this.config.playing === "event";
+    side.event.hidden = !event;
+    side.matchOps.hidden = side.play.hidden = single || (event && !this.eventPanel.isReady());
     side.ops.hidden = side.init.hidden = side.start.hidden = !single;
     const match = this.match.isOn() || this.repeat.isOn();
     const active = this.busy();
     this.side.querySelectorAll<HTMLButtonElement>("[data-playing]").forEach((b) => (b.disabled = active));
     this.side.querySelectorAll<HTMLButtonElement>("[data-start]").forEach((b) => (b.disabled = match));
-    const why = this.blocked();
+    this.eventPanel.refresh(active);
+    side.stop.hidden = side.play.hidden && event && !active;
+    side.startRow.hidden = event;
+    side.custom.hidden = event || this.config.startAt !== "custom";
+    side.othersRow.hidden = event;
+    const why = event && !this.eventPanel.isReady() ? "" : this.blocked();
     const set = (name: string, on: boolean) => ((side[name] as HTMLButtonElement).disabled = !on);
-    set("play", why === null && !active);
+    set("play", why === null && !active && (!event || this.eventPanel.isReady()));
     set("init", why === null && !active);
     set("start", this.opState?.state === "init");
     set("stop", active);
     set("build", this.projectName !== "" && this.status.s !== "building");
-    set("match", !match);
+    set("match", !match && !(event && this.eventPanel.hasNext()));
     for (const name of ["ops", "matchAuto", "matchTeleOp"]) (side[name] as HTMLSelectElement).disabled = active;
     for (const [name, value] of [
       ["othersCount", this.config.others.count],
@@ -994,7 +1081,7 @@ export default class DriveSim {
       select.value = value;
       select.disabled = active;
     }
-    side.skillRow.hidden = this.config.others.count === "none";
+    side.skillRow.hidden = event || this.config.others.count === "none";
     (side.cad as HTMLSelectElement).disabled = match;
     this.showWhy(active ? "" : why ?? "");
     (side.fieldset as HTMLFieldSetElement).disabled = active;
@@ -1017,7 +1104,6 @@ export default class DriveSim {
       ],
       ""
     );
-    side.custom.hidden = this.config.startAt !== "custom";
     side.custom.querySelectorAll("input").forEach((input) => {
       if (document.activeElement !== input) input.value = String(this.config.start[input.name as keyof StartPose]);
     });

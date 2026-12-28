@@ -176,7 +176,7 @@ export function reportText({ me, points, summary, newBest }: ReportInput): strin
 /** Builds the card. `actions` are its buttons; closing is the caller's to do. */
 export function buildRunReport(
   input: ReportInput,
-  actions: { replay: (() => void) | null; again: (() => void) | null; close: () => void }
+  actions: { replay: (() => void) | null; again: (() => void) | null; againText: string; close: () => void }
 ): HTMLElement {
   const { me, points, summary, before, newBest } = input;
   const card = el("section", "run-report");
@@ -231,7 +231,7 @@ export function buildRunReport(
     foot.appendChild(b);
     return b;
   };
-  if (actions.again !== null) button("Play again", "primary", actions.again);
+  if (actions.again !== null) button(actions.againText, "primary", actions.again);
   if (actions.replay !== null) button("Watch the replay", "", actions.replay);
   const copy = button("Copy report", "", async () => {
     try {

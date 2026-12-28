@@ -24,7 +24,10 @@ import { Spot, wayTo } from "./botPaths";
 
 export type BotCount = "none" | "partner" | "opponents" | "all";
 export type BotSkill = "easy" | "medium" | "hard";
-export type BotPlan = { count: BotCount; skill: BotSkill };
+/** One other robot: whose side it is on and how well it plays. */
+export type BotPlayer = { name: string; alliance: Alliance; skill: BotSkill };
+/** @param crew Exactly these robots (an event's match), instead of `count` usual ones. */
+export type BotPlan = { count: BotCount; skill: BotSkill; crew?: BotPlayer[] };
 export const NO_BOTS: BotPlan = { count: "none", skill: "medium" };
 /** idle = nobody moves: before START, between AUTO and TELEOP, and after the end. */
 export type BotPhase = "idle" | "auto" | "teleop";
@@ -111,6 +114,16 @@ const SKILLS: Record<BotSkill, Skill> = {
 
 const NAMES = { partner: "Brie Mode", opponents: ["Gouda Grief", "Feta Late"] };
 
+function usualCrew(me: Alliance, { count, skill }: BotPlan): BotPlayer[] {
+  const other: Alliance = me === "red" ? "blue" : "red";
+  const partner = { name: NAMES.partner, alliance: me, skill };
+  const opponents = NAMES.opponents.map((name) => ({ name, alliance: other, skill }));
+  return [
+    ...(count === "partner" || count === "all" ? [partner] : []),
+    ...(count === "opponents" || count === "all" ? opponents : [])
+  ];
+}
+
 type Job =
   | { kind: "wait" }
   | { kind: "ball"; ball: FieldPiece }
@@ -126,6 +139,7 @@ export interface Bot {
   alliance: Alliance;
   /** 0 = stands where your robot would, 1 = beside it. */
   slot: number;
+  skill: Skill;
   x: number;
   y: number;
   heading: number;
@@ -253,7 +267,6 @@ export default class Bots {
   /** Sim clock at which this phase ends (s). */
   private endsAt = Infinity;
   private now = 0;
-  private skill: (typeof SKILLS)[BotSkill];
 
   constructor(
     me: Alliance,
@@ -262,17 +275,16 @@ export default class Bots {
     private random: Random,
     private shoot: (alliance: Alliance, position: Vector3, velocity: Vector3) => void
   ) {
-    this.skill = SKILLS[plan.skill];
-    const other: Alliance = me === "red" ? "blue" : "red";
-    const add = (name: string, alliance: Alliance, slot: number) =>
-      this.list.push({ name, alliance, slot, ...this.fresh(alliance, slot) });
-    if (plan.count === "partner" || plan.count === "all") add(NAMES.partner, me, 1);
-    if (plan.count === "opponents" || plan.count === "all") NAMES.opponents.forEach((name, i) => add(name, other, i));
+    for (const { name, alliance, skill } of plan.crew ?? usualCrew(me, plan)) {
+      // Your robot has the first spot on your side
+      const slot = this.list.filter((b) => b.alliance === alliance).length + (alliance === me ? 1 : 0);
+      this.list.push({ name, alliance, slot, skill: SKILLS[skill], ...this.fresh(alliance, slot) });
+    }
     if (this.list.length > 0) aimSpeed(1);
   }
 
   /** On its start spot, loaded: against its own wall, clear of the FLOWER and the LOADING ZONE. */
-  private fresh(alliance: Alliance, slot: number): Omit<Bot, "name" | "alliance" | "slot"> {
+  private fresh(alliance: Alliance, slot: number): Omit<Bot, "name" | "alliance" | "slot" | "skill"> {
     const side = alliance === "red" ? -1 : 1;
     const x = side * NEAREST;
     const y = side * (slot === 0 ? 12 : -8) * IN;
@@ -305,7 +317,7 @@ export default class Bots {
     if (phase !== this.phase)
       for (const bot of this.list) {
         // Nobody reacts in the same instant
-        bot.thinkAt = this.now + this.random.next() * (phase === "auto" ? 0.2 : this.skill.think);
+        bot.thinkAt = this.now + this.random.next() * (phase === "auto" ? 0.2 : bot.skill.think);
         bot.job = { kind: "wait" };
         bot.way = [];
       }
@@ -381,7 +393,7 @@ export default class Bots {
       return;
     }
     const zone = this.parkSpot(bot);
-    const home = Math.hypot(zone[0] - bot.x, zone[1] - bot.y) / this.skill.speed + 2.2;
+    const home = Math.hypot(zone[0] - bot.x, zone[1] - bot.y) / bot.skill.speed + 2.2;
     if (this.left() < home) this.set(bot, { kind: "park" });
     else if (bot.job.kind === "wait" || this.now > bot.giveUpAt || !this.stillGood(bot)) this.choose(bot, driver);
     this.plan(bot, driver);
@@ -446,7 +458,7 @@ export default class Bots {
       bot.alliance !== driver.alliance &&
       bot.job.kind === "shoot" &&
       bot.held === 0 &&
-      this.random.next() < this.skill.defends
+      this.random.next() < bot.skill.defends
     ) {
       this.set(bot, { kind: "block" }, 5);
       return;
@@ -471,7 +483,7 @@ export default class Bots {
         (b) => b !== ball && this.lies(b, bot) && Math.hypot(b.x - ball.x, b.y - ball.y) < 0.35
       );
       // One NECTAR in the right FLOWER is worth more than a load of POLLEN
-      const gain = ball.nectar !== undefined ? this.skill.nectar : Math.min(need, 1 + near.length);
+      const gain = ball.nectar !== undefined ? bot.skill.nectar : Math.min(need, 1 + near.length);
       offer((Math.hypot(ball.x - bot.x, ball.y - bot.y) + 0.35) / gain, { kind: "ball", ball });
     }
     FLOWER_SITES.forEach((spot, site) => {
@@ -573,7 +585,7 @@ export default class Bots {
     const there = end !== undefined && Math.hypot(end[0] - bot.x, end[1] - bot.y) < 0.06;
     const facing = Math.abs(wrap(bot.face - bot.heading)) < 3 * DEG;
     if (job.kind === "place" && there && facing && bot.nectar > 0) {
-      bot.readyAt ??= this.now + 0.5 + this.skill.ready;
+      bot.readyAt ??= this.now + 0.5 + bot.skill.ready;
       if (this.now < bot.readyAt) return;
       bot.readyAt = null;
       if (this.world.addToFlower(job.site, bot.alliance)) bot.nectar--;
@@ -587,18 +599,18 @@ export default class Bots {
       this.world.takeFromFlower(job.site)
     ) {
       bot.held++;
-      bot.busyUntil = this.now + Math.max(0.3, this.skill.take);
+      bot.busyUntil = this.now + Math.max(0.3, bot.skill.take);
     } else if (job.kind === "shoot" && there && facing && bot.held > 0) {
       const swinging = Math.abs(this.world.hive(bot.alliance).angle) < 28 * DEG;
       if (swinging || Math.hypot(bot.vx, bot.vy) > 0.15) return;
-      bot.readyAt ??= this.now + this.skill.ready * (0.7 + 0.6 * this.random.next());
+      bot.readyAt ??= this.now + bot.skill.ready * (0.7 + 0.6 * this.random.next());
       if (this.now < bot.readyAt) return;
       this.launch(bot, job.mouth);
-      bot.busyUntil = this.now + this.skill.gap * (0.8 + 0.4 * this.random.next());
+      bot.busyUntil = this.now + bot.skill.gap * (0.8 + 0.4 * this.random.next());
       // Off to the next thing once it is empty
       if (bot.held === 0) {
         bot.readyAt = null;
-        bot.thinkAt = this.now + this.skill.think * (0.5 + this.random.next());
+        bot.thinkAt = this.now + bot.skill.think * (0.5 + this.random.next());
         this.choose(bot, driver);
       }
     }
@@ -606,10 +618,10 @@ export default class Bots {
 
   private launch(bot: Bot, mouth: Vector3) {
     bot.held--;
-    const aim = Math.atan2(mouth[1] - bot.y, mouth[0] - bot.x) + this.random.gaussian(0, this.skill.aimError);
+    const aim = Math.atan2(mouth[1] - bot.y, mouth[0] - bot.x) + this.random.gaussian(0, bot.skill.aimError);
     const from: Vector3 = [bot.x + 0.08 * Math.cos(aim), bot.y + 0.08 * Math.sin(aim), SHOT_HEIGHT];
     const far = Math.hypot(mouth[0] - from[0], mouth[1] - from[1]);
-    const speed = aimSpeed(far) * (1 + this.random.gaussian(0, this.skill.speedError));
+    const speed = aimSpeed(far) * (1 + this.random.gaussian(0, bot.skill.speedError));
     const level = speed * Math.cos(SHOT_ANGLE);
     this.shoot(bot.alliance, from, [level * Math.cos(aim), level * Math.sin(aim), speed * Math.sin(SHOT_ANGLE)]);
   }
@@ -635,11 +647,11 @@ export default class Bots {
       bot.job = { kind: "wait" };
       bot.thinkAt = this.now;
     }
-    bot.busyUntil = this.now + this.skill.take;
+    bot.busyUntil = this.now + bot.skill.take;
   }
 
   private drive(bot: Bot, dt: number) {
-    const { speed, accel } = this.skill;
+    const { speed, accel } = bot.skill;
     let wantX = 0;
     let wantY = 0;
     if (this.phase !== "idle" && bot.way.length > 0) {

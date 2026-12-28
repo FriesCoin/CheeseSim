@@ -22,6 +22,9 @@ import type { Vector3 } from "./vector";
 
 /** Match points from the Competition Manual (TU15), Table 10-2. `cell`, `garden` and `flower` are for each ball. */
 export const POINTS = { leave: 3, park: 5, tip: 20, cell: 2, garden: 1, flower: 2, bottomNectar: 5 };
+/** Ranking points besides those for a win: LEAVE and PARK points together, and TIPs (the thresholds at most events). */
+export const SWARM_POINTS = 16;
+export const POLLINATOR_TIPS = [4, 7];
 export const AUTO_SECONDS = 30;
 export const TELEOP_SECONDS = 120;
 /** PARK is shown as pending in the last this-many seconds of TELEOP. */

@@ -93,7 +93,8 @@ export default class RunExtras {
     private tools: HTMLElement,
     private stage: HTMLElement,
     private field: FieldView,
-    private playAgain: () => void
+    private playAgain: () => void,
+    private againText: () => string
   ) {
     stage.appendChild(this.replay.element);
     const volume = this.tool<HTMLInputElement>("volume");
@@ -255,6 +256,7 @@ export default class RunExtras {
                 close();
                 this.playAgain();
               },
+        againText: this.againText(),
         replay: this.recorder.end() > from ? () => this.openReplay() : null,
         close
       }
@@ -263,7 +265,7 @@ export default class RunExtras {
     this.card.querySelector("button")?.focus();
   }
 
-  private closeReport() {
+  closeReport() {
     this.card?.remove();
     this.card = null;
   }

@@ -36,6 +36,12 @@ two minutes. **■ STOP** ends it early.
 
 **One OpMode:** press **INIT**, **▶ START** and **■ STOP** yourself, like on the real Driver Station.
 
+**An event:** pick **Event** to play a small competition against eleven teams made of cheese. You get five qualification matches, each with
+another partner, on red and on blue. Your autonomous changes with the side: pick one for each. Ranking points work like at a real event: 3 for a
+win, 1 for a tie, and 1 each for 16 LEAVE and PARK points, 4 TIPs and 7 TIPs. The best four teams lead an alliance and invite a partner, and then
+come a semifinal and a final. (Real playoffs give you a second chance after a loss; these don't.) A match you stop early is played again, and the event waits for you
+when you close the app.
+
 **The sounds** are the ones at an event: 3, 2, 1 and a cavalry charge, three buzzers when AUTO ends, "pick up your controllers", three
 bells for TELEOP, a chime at one minute, a train whistle at 20 seconds and the long buzzer. The app makes its own versions, because FIRST's
 recordings can't be shared with it. If your team has the originals, choose gear → **Match Sounds Folder** and put them there: the
