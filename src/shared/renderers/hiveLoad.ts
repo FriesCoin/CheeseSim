@@ -27,6 +27,8 @@ export type HiveLoad = {
   grams: number;
   /** POLLEN still needed to tip it (0 = heavy enough). */
   toTip: number;
+  /** Which end of the bar is up (+1 / -1): it changes when the HIVE tips. */
+  raised: 1 | -1;
 };
 
 type Vec = [number, number, number];
@@ -67,7 +69,7 @@ function loadOf(hive: Field3dRendererCommand_AnyObj, objects: Field3dRendererCom
   }
   const grams = pollen * GAME_PIECES.pollen.massGrams + nectar * GAME_PIECES.nectar.massGrams;
   const toTip = Math.max(0, Math.ceil((TIP_GRAMS - grams) / GAME_PIECES.pollen.massGrams - 1e-6));
-  return { pollen, nectar, grams, toTip };
+  return { pollen, nectar, grams, toTip, raised: side };
 }
 
 /** Both HIVEs' loads, or null when this field has no tipping HIVEs. */

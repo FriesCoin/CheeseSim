@@ -9,7 +9,7 @@
  *
  *  - Matches and sim logs (the command has a liveScore): scores, period and clock. Click the clock for the breakdown.
  *  - Practice (HIVEs but no score): how many balls each raised CELL holds.
- *  - Both: how many more POLLEN tip each HIVE, and status pills above the bar.
+ *  - Both: how many more POLLEN tip each HIVE, status pills above the bar, and a callout with confetti when one tips.
  *
  * Drag it to move it; double-click to put it back. Styles: www/match-hud.css.
  */
@@ -30,8 +30,13 @@ type HudModel = {
   blue: Side;
   pills: { text: string; tone: "plain" | "gold" | Alliance }[];
   breakdown: { red: BoardSide; blue: BoardSide } | null;
+  /** Which end of each HIVE is up (null without HIVEs). */
+  raised: { red: number; blue: number } | null;
 };
 
+/** How long the "HIVE tipped" callout stays (ms), and its confetti pieces. */
+const TIP_CALLOUT_MS = 2800;
+const CONFETTI = 36;
 const HIDDEN_KEY = "solversScoreboardHidden";
 /** MatchBoard titles as they read on the bar. */
 const PERIODS: Record<string, string> = {
@@ -69,6 +74,7 @@ function formatClock(seconds: number): string {
 export function getHudModel(command: Field3dRendererCommand): HudModel | null {
   const score: LiveScore | null = command.liveScore ?? null;
   const loads = getHiveLoads(command);
+  const raised = loads === null ? null : { red: loads.red.raised, blue: loads.blue.raised };
   if (score === null) {
     if (loads === null) return null;
     const side = (load: HiveLoad): Side => ({
@@ -86,7 +92,8 @@ export function getHudModel(command: Field3dRendererCommand): HudModel | null {
       red: side(loads.red),
       blue: side(loads.blue),
       pills: [],
-      breakdown: null
+      breakdown: null,
+      raised
     };
   }
 
@@ -143,7 +150,8 @@ export function getHudModel(command: Field3dRendererCommand): HudModel | null {
     red: side("red"),
     blue: side("blue"),
     pills,
-    breakdown: points
+    breakdown: points,
+    raised
   };
 }
 
@@ -183,15 +191,32 @@ function hudHtml(hud: HudModel, open: boolean): string {
   );
 }
 
+/** Paper scraps that burst up from one alliance's end of the bar. */
+function confettiHtml(alliance: Alliance): string {
+  const colors = [alliance === "red" ? "#ff6a5e" : "#6da0ff", TEAM.color, "#fff"];
+  return Array.from({ length: CONFETTI }, (_, i) => {
+    const x = (Math.random() - 0.5) * 420;
+    const y = -120 - Math.random() * 260;
+    return (
+      `<i style="--x:${x.toFixed(0)};--y:${y.toFixed(0)};--r:${(Math.random() * 1440 - 720).toFixed(0)}deg;` +
+      `background:${colors[i % colors.length]};animation-delay:${(Math.random() * 0.12).toFixed(2)}s"></i>`
+    );
+  }).join("");
+}
+
 export default class MatchHud {
   /** Only one scoreboard shows at a time (Multi Field panes, extra tabs): the first view to draw it keeps it. */
   private static owner: { hud: MatchHud; lastSeen: number } | null = null;
   private static hidden: boolean | null = null;
 
   private root: HTMLElement | null = null;
+  private content = document.createElement("div");
   private toggle: HTMLButtonElement | null = null;
   private lastHtml = "";
   private open = false;
+  private lastUpdate = 0;
+  private lastRaised: HudModel["raised"] = null;
+  private tippedAt = { red: -Infinity, blue: -Infinity };
 
   constructor(private container: HTMLElement) {}
 
@@ -211,10 +236,32 @@ export default class MatchHud {
     toggle.textContent = MatchHud.hidden ? "Show scoreboard" : "Hide scoreboard";
     toggle.classList.toggle("needs-show", MatchHud.hidden === true);
     root.hidden = MatchHud.hidden === true;
+    this.watchTips(model, now);
     const html = hudHtml(model, this.open);
     if (html === this.lastHtml) return;
     this.lastHtml = html;
-    root.innerHTML = html;
+    this.content.innerHTML = html;
+  }
+
+  /** Calls out a HIVE that has just tipped. A jump on the timeline is not a tip, only a change between frames. */
+  private watchTips(model: HudModel, now: number) {
+    const last = this.lastRaised;
+    const live = now - this.lastUpdate < 500;
+    this.lastRaised = model.raised;
+    this.lastUpdate = now;
+    for (const alliance of ["red", "blue"] as const) {
+      if (live && last !== null && model.raised !== null && last[alliance] !== model.raised[alliance]) {
+        this.tippedAt[alliance] = now;
+        const burst = document.createElement("div");
+        burst.className = "burst " + alliance;
+        burst.innerHTML = confettiHtml(alliance);
+        this.root?.append(burst);
+        setTimeout(() => burst.remove(), TIP_CALLOUT_MS);
+      }
+      if (now - this.tippedAt[alliance] < TIP_CALLOUT_MS) {
+        model.pills.unshift({ text: alliance + " HIVE tipped!", tone: alliance });
+      }
+    }
   }
 
   private build(): { root: HTMLElement; toggle: HTMLButtonElement } {
@@ -228,6 +275,8 @@ export default class MatchHud {
     if (this.root !== null && this.toggle !== null) return { root: this.root, toggle: this.toggle };
     const root = document.createElement("div");
     root.className = "match-hud";
+    this.content.className = "content";
+    root.append(this.content);
     this.enablePointer(root);
     const toggle = document.createElement("button");
     toggle.className = "match-hud-toggle";

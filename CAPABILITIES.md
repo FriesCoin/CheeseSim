@@ -17,7 +17,7 @@ SolversScope is the robot log viewer, field visualizer, and simulator built for 
 
 ## See the field
 
-- **3D Field:** a full 3D view of the BIOBUZZ field with your robot, game pieces, and the tipping HIVEs, with realistic lighting and shadows.
+- **3D Field:** a full 3D view of the BIOBUZZ field with your robot, game pieces, and the tipping HIVEs, with realistic lighting and shadows, on a beach deck with string lights.
 - **2D Field:** a top-down view with zoom/pan, robot trails, heatmaps, and swerve wheel arrows.
 - Official FTC field model, team robot CAD ("BioBuzz CAD"), real AprilTags and field signs.
 - Choose how fancy it looks (simple to cinematic).
@@ -29,7 +29,7 @@ SolversScope is the robot log viewer, field visualizer, and simulator built for 
 
 - Open logs from the BioBuzz-2026 robot-code sim (AutoMax / AutoMaxBlue) and they load automatically.
 - Sim tabs set themselves up for you; playback starts at the auto's start.
-- **Live score** scoreboard during playback (HIVE tips, leave, park).
+- **Live score** scoreboard during playback (HIVE tips, leave, park), with how many more POLLEN tip each HIVE.
 - FLOWER pickup animations and HIVEs that tip as POLLEN and NECTAR go in.
 - See where shots missed, with the real misses shown in the log.
 
@@ -52,7 +52,7 @@ SolversScope is the robot log viewer, field visualizer, and simulator built for 
 
 ## Drive Sim
 
-- Run your own TeleOp code, unchanged, on a simulated robot (needs a controller, your robot project and Android Studio).
+- Run your own TeleOp code, unchanged, on a simulated robot (needs your robot project and Android Studio). Drive with a controller, or the keyboard if none is plugged in.
 - Set up your robot's motors, servos, gears, sensors and battery.
 - Make the parts of your own CAD move with your code.
 - See your telemetry and errors, and test one motor or servo at a time.
@@ -60,7 +60,7 @@ SolversScope is the robot log viewer, field visualizer, and simulator built for 
 ## Drive Competition
 
 - Drive a simulated robot on the field with the keyboard or a gamepad.
-- Intake, shoot, collect FLOWERs, score into HIVEs, and tip them.
+- Intake, shoot, collect FLOWERs, score into HIVEs, and tip them (with confetti).
 - Realistic drivetrain behavior (mecanum, swerve, tank), battery sag, braking, walls, and collisions.
 - Shoot while moving; turret aiming supported.
 - Loose balls bounce, roll, and bump into each other and the robot.

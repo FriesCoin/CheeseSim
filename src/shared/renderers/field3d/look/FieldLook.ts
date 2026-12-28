@@ -148,6 +148,9 @@ export default class FieldLook {
       if (this.isSeasonField()) this.dressFloor(mesh, material);
       return;
     }
+    // Molded plastic and metal catch the sun
+    material.specular.set(0x4a4238);
+    material.shininess = 42;
     // Instanced meshes (robots, balls) already know if they cast: their flat overlays must not
     if (mesh instanceof THREE.InstancedMesh) return;
     if (material.opacity < 0.5) return; // Clear plastic lets the sun through
