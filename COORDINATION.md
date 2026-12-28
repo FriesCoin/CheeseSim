@@ -34,3 +34,6 @@ Then FLOWER scoring, then controller rumble and lights from the code (`SimOpMode
 
 B, 11:30: "Break something" is out and the FTC match sounds are in (`matchSounds.ts`), both as the user asked. Controller rumble and
 lights are on main. Now FLOWER scoring (`TeleopWorld.flowers` becomes a stack of balls, points in `FieldScore`, bots fight over them).
+
+B, 11:42: FLOWERs count now, bots use them. Next: **Play an event** (`robotsim/TeamEvent.ts`, `src/hub/eventPanel.ts`): a third choice beside Full match and
+One OpMode. Five qualification matches with changing partners and opponents, ranking points, alliance selection, semifinal and final.
