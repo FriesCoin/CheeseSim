@@ -8,16 +8,25 @@ package org.cheesescope.sim.shims;
 
 import android.content.res.AssetManager;
 import java.io.*;
+import java.util.*;
 import org.cheesescope.sim.boot.Boot;
 
-/** The app's assets are the project's src/main/assets folder. */
+/** The app's assets are those of the project (src/main/assets) and of its libraries: several folders that act as one. */
 public final class android_content_res_AssetManager {
     public static InputStream open(AssetManager a, String name) throws IOException {
-        return new FileInputStream(new File(Boot.arg("ASSETS"), name));
+        for (String folder : Boot.list("ASSETS")) {
+            File file = new File(folder, name);
+            if (file.isFile()) return new FileInputStream(file);
+        }
+        throw new FileNotFoundException(name);
     }
     public static InputStream open(AssetManager a, String name, int mode) throws IOException { return open(a, name); }
     public static String[] list(AssetManager a, String name) {
-        String[] files = new File(Boot.arg("ASSETS"), name).list();
-        return files == null ? new String[0] : files;
+        TreeSet<String> files = new TreeSet<>();
+        for (String folder : Boot.list("ASSETS")) {
+            String[] found = new File(folder, name).list();
+            if (found != null) files.addAll(Arrays.asList(found));
+        }
+        return files.toArray(new String[0]);
     }
 }

@@ -15,15 +15,20 @@ import org.objectweb.asm.*;
  * Loads the robot code, the FTC SDK and android.jar on a desktop Java.
  *
  * The robot code itself is loaded as compiled. Only what can't exist on a computer is adjusted: android.jar's methods
- * (which are stubs that throw) do nothing instead, or run the version in org.cheesescope.sim.shims; native libraries
- * aren't loaded; and FTC Dashboard's web server is switched off (its telemetry calls do nothing).
+ * (which are stubs that throw) do nothing instead, or run the version in org.cheesescope.sim.shims; so do a few of the
+ * SDK's; native libraries aren't loaded; and web servers (the dashboards') answer this computer only.
  */
 public final class SimClassLoader extends URLClassLoader {
     private static final String SHIMS = "org/cheesescope/sim/shims/";
     /** The SDK's own classes that have a shim. */
-    private static final Set<String> SDK_SHIMS =
-            new HashSet<>(Arrays.asList("com/qualcomm/robotcore/util/ClassUtil", "com/qualcomm/robotcore/util/RobotLog"));
-    private static final String DASHBOARD = "com/acmerobotics/dashboard/FtcDashboard";
+    private static final Set<String> SDK_SHIMS = new HashSet<>(Arrays.asList("com/qualcomm/robotcore/util/ClassUtil",
+            "com/qualcomm/robotcore/util/RobotLog", "com/qualcomm/robotcore/eventloop/opmode/OpModeManagerImpl",
+            "com/qualcomm/ftccommon/FtcEventLoop", "org/firstinspires/ftc/robotcore/internal/opmode/RegisteredOpModes"));
+    /** The dashboards' links to a real Limelight, which would take the simulated one's place: these don't start. */
+    private static final Set<String> SWITCHED_OFF = new HashSet<>(
+            Arrays.asList("com/acmerobotics/dashboard/limelight/LimelightProxyManager", "com/bylazar/limelightproxy/Plugin"));
+    private static final Set<String> SWITCHES = new HashSet<>(Arrays.asList("start", "stop", "onRegister", "onEnablePanels", "onDisablePanels"));
+    private static final String WEB_SERVER = "fi/iki/elonen/NanoHTTPD";
     private final Set<String> bootUrls = new HashSet<>();
     private final Map<String, Set<String>> shims = new HashMap<>();
 
@@ -151,26 +156,16 @@ public final class SimClassLoader extends URLClassLoader {
     private byte[] transform(String owner, byte[] bytes, boolean androidStub) {
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-        boolean dashboard = owner.equals(DASHBOARD);
+        boolean off = SWITCHED_OFF.contains(owner);
         Set<String> shim = androidStub || SDK_SHIMS.contains(owner) ? shimMethods(owner) : Collections.emptySet();
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
             @Override
             public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
                 boolean hasCode = (access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0;
                 boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
-                if (dashboard && hasCode) {
-                    if (name.equals("<clinit>")) return null;
-                    if (!name.equals("<init>")) {
-                        MethodVisitor out = super.visitMethod(access, name, desc, sig, ex);
-                        if (desc.endsWith(")L" + DASHBOARD + ";")) {
-                            callFake(out, "dashboard", DASHBOARD);
-                        } else if (desc.endsWith("/Telemetry;")) {
-                            callFake(out, "telemetry", "org/firstinspires/ftc/robotcore/external/Telemetry");
-                        } else {
-                            emptyBody(out, desc);
-                        }
-                        return null;
-                    }
+                if (off && hasCode && SWITCHES.contains(name)) {
+                    emptyBody(super.visitMethod(access, name, desc, sig, ex), desc);
+                    return null;
                 }
                 if (androidStub || !shim.isEmpty()) {
                     String shimDesc = isStatic ? desc : "(L" + owner + ";" + desc.substring(1);
@@ -210,7 +205,15 @@ public final class SimClassLoader extends URLClassLoader {
                     };
                 }
                 MethodVisitor out = super.visitMethod(access, name, desc, sig, ex);
+                boolean anyAddress = owner.equals(WEB_SERVER) && name.equals("<init>") && desc.equals("(I)V");
                 return new MethodVisitor(Opcodes.ASM9, out) {
+                    @Override
+                    public void visitInsn(int opcode) {
+                        // NanoHTTPD(port) = NanoHTTPD(null, port), which the whole network could reach
+                        if (anyAddress && opcode == Opcodes.ACONST_NULL) super.visitLdcInsn("127.0.0.1");
+                        else super.visitInsn(opcode);
+                    }
+
                     @Override
                     public void visitFieldInsn(int opcode, String o, String n, String d) {
                         // Android resource numbers (R.string.x): only the app's build has them
@@ -237,15 +240,6 @@ public final class SimClassLoader extends URLClassLoader {
             }
         }, 0);
         return writer.toByteArray();
-    }
-
-    private static void callFake(MethodVisitor out, String method, String type) {
-        out.visitCode();
-        out.visitMethodInsn(Opcodes.INVOKESTATIC, "org/cheesescope/sim/rt/Fakes", method, "()Ljava/lang/Object;", false);
-        out.visitTypeInsn(Opcodes.CHECKCAST, type);
-        out.visitInsn(Opcodes.ARETURN);
-        out.visitMaxs(0, 0);
-        out.visitEnd();
     }
 
     private static void emptyBody(MethodVisitor out, String desc) {

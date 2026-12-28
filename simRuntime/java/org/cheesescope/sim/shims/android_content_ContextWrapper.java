@@ -20,6 +20,7 @@ public final class android_content_ContextWrapper {
     public static AssetManager getAssets(ContextWrapper c) { return Fakes.make(AssetManager.class); }
     public static Resources getResources(ContextWrapper c) { return Fakes.make(Resources.class); }
     public static ClassLoader getClassLoader(ContextWrapper c) { return Boot.loader; }
+    public static String getPackageCodePath(ContextWrapper c) { return Fakes.apk().getPath(); }
     public static File getFilesDir(ContextWrapper c) { return Fakes.folder("files"); }
     public static File getCacheDir(ContextWrapper c) { return Fakes.folder("cache"); }
     public static File getExternalFilesDir(ContextWrapper c, String type) { return Fakes.folder("files"); }

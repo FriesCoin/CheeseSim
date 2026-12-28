@@ -42,8 +42,21 @@ public final class SimOpModeHost {
     }
 
     /** The manager some drivers look up (the OctoQuad's, for one). It is only a list of listeners here. */
-    public static void register(OpModeManagerImpl manager) {
+    public static void register(OpModeManagerImpl manager, android.app.Activity activity) {
         OpModeManagerImpl.mapActivityToOpModeManager.put(null, manager);
+        OpModeManagerImpl.mapActivityToOpModeManager.put(activity, manager);
+    }
+
+    /** Between OpModes the app runs one that keeps the robot stopped. Listeners (the dashboards) are told about it too. */
+    public void idle() {
+        OpMode stopped = new OpModeManagerImpl.DefaultOpMode();
+        stopped.gamepad1 = pad1;
+        stopped.gamepad2 = pad2;
+        stopped.hardwareMap = map;
+        manager.setActiveOpMode(stopped, OpModeManagerImpl.DEFAULT_OP_MODE_NAME);
+        List<OpModeManagerNotifier.Notifications> all = listeners();
+        for (OpModeManagerNotifier.Notifications n : all) n.onOpModePreInit(stopped);
+        for (OpModeManagerNotifier.Notifications n : all) n.onOpModePreStart(stopped);
     }
 
     public void setHardwareMap(HardwareMap map) {
@@ -56,7 +69,7 @@ public final class SimOpModeHost {
         latest2 = two;
     }
 
-    public boolean isActive() { return active != null; }
+    public boolean isActive(OpMode opMode) { return active == opMode; }
 
     public void init(OpMode opMode, String name) {
         if (active != null) stop(null);
@@ -143,11 +156,16 @@ public final class SimOpModeHost {
         return false;
     }
 
-    private List<OpModeManagerNotifier.Notifications> notified() {
+    private List<OpModeManagerNotifier.Notifications> listeners() {
         List<OpModeManagerNotifier.Notifications> all = new ArrayList<>();
         synchronized (manager.listeners) {
             for (OpModeManagerNotifier.Notifications n : manager.listeners) all.add(n);
         }
+        return all;
+    }
+
+    private List<OpModeManagerNotifier.Notifications> notified() {
+        List<OpModeManagerNotifier.Notifications> all = listeners();
         for (HardwareDevice d : map.unsafeIterable()) {
             if (d instanceof OpModeManagerNotifier.Notifications) all.add((OpModeManagerNotifier.Notifications) d);
         }
@@ -191,6 +209,7 @@ public final class SimOpModeHost {
         }
         for (OpModeManagerNotifier.Notifications n : notified()) n.onOpModePostStop(stopping);
         for (RobotCoreLynxModule m : map.getAll(RobotCoreLynxModule.class)) m.attemptFailSafeAndIgnoreErrors();
+        idle();
         listener.state("stopped", name, error);
     }
 }

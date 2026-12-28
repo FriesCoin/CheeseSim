@@ -7,11 +7,13 @@
 package org.cheesescope.sim.rt;
 
 import android.content.SharedPreferences;
-import java.io.File;
+import java.io.*;
 import java.lang.reflect.*;
+import java.nio.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import org.firstinspires.ftc.robotcore.external.Telemetry;
+import java.util.zip.*;
 import org.cheesescope.sim.boot.Boot;
 
 /** Stand-ins for the parts of the phone/Control Hub app that don't exist on a computer. */
@@ -19,7 +21,7 @@ public final class Fakes {
     private static final Map<Class<?>, Object> made = new ConcurrentHashMap<>();
     private static final Map<String, Object> saved = new ConcurrentHashMap<>();
     private static final sun.misc.Unsafe UNSAFE;
-    private static Object telemetry;
+    private static boolean apkWritten = false;
 
     static {
         try {
@@ -65,27 +67,44 @@ public final class Fakes {
         return f;
     }
 
-    public static Object dashboard() throws ClassNotFoundException {
-        return make(Class.forName("com.acmerobotics.dashboard.FtcDashboard", false, Boot.loader));
+    public static List<String> classNames() {
+        return ClassScan.classNames;
     }
 
-    /** A Telemetry that shows nothing (FTC Dashboard's). */
-    public static synchronized Object telemetry() {
-        if (telemetry == null) telemetry = silent(Telemetry.class);
-        return telemetry;
-    }
-
-    private static Object silent(Class<?> type) {
-        return Proxy.newProxyInstance(Boot.loader, new Class<?>[] {type}, (proxy, method, args) -> {
-            Class<?> r = method.getReturnType();
-            if (method.getName().equals("equals")) return proxy == args[0];
-            if (r == boolean.class) return true;
-            if (r == int.class) return 0;
-            if (r == String.class) return "";
-            if (r.isInstance(proxy)) return proxy;
-            if (r.isInterface()) return silent(r);
-            return null;
-        });
+    /** An app file that holds nothing but the list of its classes, for libraries that read that from the file (Panels). */
+    public static synchronized File apk() {
+        File file = new File(Boot.arg("STORAGE"), "base.apk");
+        if (apkWritten) return file;
+        List<byte[]> names = new ArrayList<>();
+        for (String name : new TreeSet<>(classNames())) names.add(("L" + name.replace('.', '/') + ";").getBytes(StandardCharsets.UTF_8));
+        int header = 0x70, count = names.size(), at = header + count * 8;
+        ByteArrayOutputStream text = new ByteArrayOutputStream();
+        ByteBuffer dex = ByteBuffer.allocate(at).order(ByteOrder.LITTLE_ENDIAN);
+        dex.position(header);
+        for (byte[] name : names) {
+            dex.putInt(at + text.size());
+            for (int n = name.length; ; n >>>= 7) {
+                text.write(n > 0x7F ? (n & 0x7F) | 0x80 : n);
+                if (n <= 0x7F) break;
+            }
+            text.write(name, 0, name.length);
+            text.write(0);
+        }
+        for (int i = 0; i < count; i++) dex.putInt(i); // Type i is text i
+        dex.position(0);
+        dex.put("dex\n035\0".getBytes(StandardCharsets.UTF_8));
+        dex.putInt(32, at + text.size()).putInt(36, header).putInt(40, 0x12345678);
+        dex.putInt(56, count).putInt(60, header).putInt(64, count).putInt(68, header + count * 4);
+        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(file))) {
+            zip.putNextEntry(new ZipEntry("classes.dex"));
+            zip.write(dex.array());
+            text.writeTo(zip);
+            zip.closeEntry();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        apkWritten = true;
+        return file;
     }
 
     /** Saved settings, kept in memory while the sim runs. */

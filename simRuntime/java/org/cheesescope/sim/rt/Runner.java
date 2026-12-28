@@ -6,6 +6,7 @@
 
 package org.cheesescope.sim.rt;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import com.qualcomm.hardware.*;
@@ -35,13 +36,14 @@ public final class Runner implements SimOpModeHost.Listener {
     private final Application app;
     private final OpModeManagerImpl manager;
     private final SimOpModeHost host;
+    private static Runner current;
 
     public static void main() throws Throwable {
         System.setOut(Link.printStream(4));
         System.setErr(Link.printStream(5));
         Runner runner;
         try {
-            runner = new Runner();
+            runner = current = new Runner();
         } catch (Throwable e) {
             fail("The robot code couldn't be loaded", e);
             return;
@@ -72,6 +74,8 @@ public final class Runner implements SimOpModeHost.Listener {
         Fakes.describeDevice();
         app = new Application();
         AppUtil.onApplicationStart(app);
+        Activity activity = Fakes.make(Activity.class);
+        for (String field : new String[] {"rootActivity", "currentActivity"}) set(AppUtil.class, AppUtil.getInstance(), field, activity);
         ClassScan.run();
         ConfigurationTypeManager types = ConfigurationTypeManager.getInstance();
         types.filterAllClassesStart();
@@ -86,7 +90,7 @@ public final class Runner implements SimOpModeHost.Listener {
         manager = Fakes.allocate(OpModeManagerImpl.class);
         set(OpModeManagerImpl.class, manager, "context", app);
         set(OpModeManagerImpl.class, manager, "listeners", new WeakReferenceSet<OpModeManagerNotifier.Notifications>());
-        SimOpModeHost.register(manager);
+        SimOpModeHost.register(manager, activity);
         host = new SimOpModeHost(manager, this);
     }
 
@@ -171,11 +175,14 @@ public final class Runner implements SimOpModeHost.Listener {
             for (int i = 0; i < 500 && !Sensors.ready(); i++) Thread.sleep(10);
             HardwareMap map = buildHardware();
             host.setHardwareMap(map);
+            Dashboards.create(app);
             JSONArray ops = new JSONArray();
             for (ClassScan.OpModeEntry o : ClassScan.opModes) {
-                ops.put(new JSONObject().put("name", o.name).put("group", o.group).put("auto", o.auto).put("cls", o.className));
+                ops.put(new JSONObject().put("name", o.name).put("group", o.group).put("auto", o.auto).put("cls", o.key));
             }
             Link.send(new JSONObject().put("t", "ready").put("ops", ops).put("devices", new JSONArray(map.getAllNames(HardwareDevice.class))));
+            Dashboards.connect(app, manager);
+            host.idle();
         } catch (Throwable e) {
             fail("The robot configuration couldn't be set up", e);
             return;
@@ -223,13 +230,42 @@ public final class Runner implements SimOpModeHost.Listener {
         Runtime.getRuntime().halt(0);
     }
 
-    private void init(String className, String name) {
+    private void init(String key, String name) {
         try {
-            OpMode opMode = (OpMode) Class.forName(className, true, Boot.loader).getDeclaredConstructor().newInstance();
-            host.init(opMode, name);
+            for (ClassScan.OpModeEntry o : ClassScan.opModes) {
+                if (!o.key.equals(key)) continue;
+                host.init(o.make.call(), name);
+                return;
+            }
+            throw new ClassNotFoundException(key);
         } catch (Throwable e) {
             state("stopped", name, e instanceof InvocationTargetException || e instanceof ExceptionInInitializerError ? e.getCause() : e);
         }
+    }
+
+    public static List<org.firstinspires.ftc.robotcore.internal.opmode.OpModeMeta> opModes() { return OpModeList.describe(); }
+
+    // ---- What a dashboard's own INIT, START and STOP do
+
+    public static void requestInit(String name) {
+        for (ClassScan.OpModeEntry o : ClassScan.opModes) {
+            if (o.name.equals(name)) {
+                work.add(() -> current.init(o.key, o.name));
+                return;
+            }
+        }
+        requestStop(null);
+    }
+
+    public static void requestStart() {
+        work.add(current.host::start);
+    }
+
+    /** @param only Stop only if this OpMode is the one running (null = whichever is). */
+    public static void requestStop(OpMode only) {
+        work.add(() -> {
+            if (only == null || current.host.isActive(only)) current.host.stop(null);
+        });
     }
 
     /** Buttons and axes in the browser's standard gamepad order: [axes x4, buttons 0..17 as numbers, type]. */
