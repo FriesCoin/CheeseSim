@@ -71,12 +71,20 @@ settings.addEventListener("click", () => {
   window.host.send("settings-menu", { x: Math.round(left), y: Math.round(bottom + 4) });
 });
 
-// A robot CAD (.glb) dropped anywhere on the window
+const welcome = (action: string, run: () => void) =>
+  document.querySelector(`#welcome [data-do="${action}"]`)!.addEventListener("click", run);
+welcome("pick", () => sim.chooseProject());
+welcome("guide", () => window.host.send("guide", null));
+
+// A robot CAD (.glb) or a robot project's folder, dropped anywhere on the window
 document.addEventListener("dragover", (event) => event.preventDefault());
 document.addEventListener("drop", (event) => {
   event.preventDefault();
   const file = event.dataTransfer?.files[0];
-  if (file !== undefined) window.host.send("import-cad", window.host.filePath(file));
+  if (file === undefined) return;
+  const path = window.host.filePath(file);
+  if (/\.\w+$/.test(file.name)) window.host.send("import-cad", path);
+  else sim.openProject(path);
 });
 
 function frame() {

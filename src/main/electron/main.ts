@@ -158,6 +158,9 @@ ipcMain.on("to-main", (event, message: Envelope<ToMain>) => {
     case "import-cad":
       importCad(message.data);
       break;
+    case "guide":
+      openGuide();
+      break;
     case "settings-menu":
       Menu.buildFromTemplate(settingsMenu()).popup({ window, ...message.data });
       break;

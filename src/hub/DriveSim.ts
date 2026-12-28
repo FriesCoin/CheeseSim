@@ -230,6 +230,16 @@ export default class DriveSim {
     window.host.send("sim", message);
   }
 
+  chooseProject() {
+    this.post({ t: "pickProject" });
+  }
+
+  /** A project's folder was dropped on the window. */
+  openProject(folder: string) {
+    this.stopOpMode();
+    this.post({ t: "project", folder });
+  }
+
   /** A setup file was opened. */
   openSetup(saved: unknown) {
     this.useSetup(mergeSetup(saved));
@@ -496,7 +506,7 @@ export default class DriveSim {
       })
     );
     const click = (name: string, action: () => void) => this.el[name].addEventListener("click", action);
-    click("pick", () => this.post({ t: "pickProject" }));
+    click("pick", () => this.chooseProject());
     click("build", () => this.build());
     const autoBuild = this.el.autoBuild as HTMLInputElement;
     autoBuild.checked = this.config.autoBuild;
@@ -776,6 +786,7 @@ export default class DriveSim {
     this.side.querySelectorAll<HTMLElement>("[data-body]").forEach((b) => (b.hidden = b.dataset.body !== this.page));
     side.project.textContent = this.projectName === "" ? "No project chosen" : this.projectName;
     side.project.title = this.config.project;
+    document.getElementById("welcome")!.hidden = this.projectName !== "";
     side.status.textContent =
       this.buildDue && this.busy() ? "Your code changed. It builds when this OpMode ends." : this.status.text;
     side.status.className = "status " + COLORS_OF[this.status.s];

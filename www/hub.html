@@ -37,7 +37,7 @@
       <img class="logo" src="symbols/logo.svg" alt="" />
       <span class="name">CheeseScope</span>
       <div id="layout" class="segmented" role="group" aria-label="What to show" hidden>
-        <button type="button" data-layout="field">Field</button>
+        <button type="button" data-layout="field" title="Only the simulator">Sim</button>
         <button type="button" data-layout="both" title="The field and your dashboard side by side">Both</button>
         <button type="button" data-layout="dashboard" title="The dashboard your robot code started">Dashboard</button>
       </div>
@@ -237,6 +237,19 @@
         <div class="field-3d-alert" hidden></div>
         <div class="field-3d-loading"></div>
         <div class="hud"></div>
+        <div id="welcome" hidden>
+          <h1>Drive your own robot code</h1>
+          <ol>
+            <li>Choose the robot project you open in Android Studio, or drop its folder here.</li>
+            <li>Press Build. Your code is compiled as it is, nothing in it changes.</li>
+            <li>Pick your OpModes and play a match with a controller or the keyboard.</li>
+          </ol>
+          <div class="buttons">
+            <button type="button" class="primary" data-do="pick">Choose your robot project…</button>
+            <button type="button" class="quiet" data-do="guide">How it works</button>
+          </div>
+          <p>Android Studio has to be installed on this computer: the sim uses its Java.</p>
+        </div>
       </section>
 
       <section id="dashboards" aria-label="Dashboard" hidden>
