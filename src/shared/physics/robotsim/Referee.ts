@@ -13,7 +13,7 @@
  */
 
 import type { LiveScore } from "../FieldScore";
-import { inLoadingZone, touchingWall } from "../FieldScore";
+import { TELEOP_SECONDS, inLoadingZone, touchingWall } from "../FieldScore";
 import { Alliance, BIOBUZZ } from "../GamePresets";
 import { IN } from "../RobotConstants";
 import { FieldNow, robotCornersAt } from "./fieldNow";
@@ -43,6 +43,8 @@ const RAMMING = 0.9;
 /** A PIN: longer than this (s) without the other robot getting this far away (m, 2 ft). */
 const PIN_ENDS = 3;
 const PIN_AWAY = 0.61;
+/** NECTAR may go into FLOWERs from here on in TELEOP (s): 60 s are left. */
+const NECTAR_FROM = TELEOP_SECONDS - 60;
 /** What counts as moving: a mechanism's travel (deg or in), and a turning wheel (RPM). */
 const MOVED = 2;
 const TURNING = 15;
@@ -58,6 +60,8 @@ export default class Referee {
   private still: RobotSimView["mech"] | null = null;
   private speedBefore = 0;
   private pin: { name: string; x: number; y: number; held: number; last: number } | null = null;
+  /** Shots already noted for G410. */
+  private early = new Set<number>();
   /** The robot a moment ago (at least 0.1 s): what it did before START, not what its code does right after. */
   private before: { time: number; v: RobotSimView }[] = [];
 
@@ -84,6 +88,7 @@ export default class Referee {
     this.times = 0;
     this.still = null;
     this.pin = null;
+    this.early.clear();
   }
 
   /**
@@ -103,6 +108,7 @@ export default class Referee {
     if (period === "AUTONOMOUS" || period === "TELEOP") {
       this.checkHeld(time, field.me, v);
       this.checkFrame(time, field, v);
+      this.checkFlowers(time, period, v);
       this.checkContact(time, period, field, v);
       if (this.last !== null && v.lost > this.last.lost)
         this.add(
@@ -254,6 +260,22 @@ export default class Referee {
         " s. The most allowed is " +
         MOST_HELD +
         ".";
+    }
+  }
+
+  /** G410: no NECTAR in a FLOWER before the last minute. */
+  private checkFlowers(time: number, period: LiveScore["period"], v: RobotSimView) {
+    if (period === "TELEOP" && time - this.since >= NECTAR_FROM) return;
+    const early = v.shots.filter((s) => s.result === "flower" && s.nectar !== undefined && !this.early.has(s.id));
+    for (const { id } of early) {
+      this.early.add(id);
+      this.add(
+        time,
+        "early",
+        "G410",
+        "foul",
+        "NECTAR went into a FLOWER before the last minute. That is a MAJOR FOUL for each one."
+      );
     }
   }
 

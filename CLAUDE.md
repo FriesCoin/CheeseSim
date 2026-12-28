@@ -52,7 +52,8 @@ page, 3D field, sound                        files, dialogs, menus              
   with its calls doing nothing (exit code 5, `NO_DASHBOARD`). Tried with FTC Dashboard 0.4.17, 0.5 and 0.6 and Panels 1.0.x before and after Sinister.
 - **`src/shared/physics/robotsim/`**: `RobotSetup` (the Hardware page's data, configuration XML, `setupProblems`), `RobotSim` (the physics),
   `MotorCatalog`, `TeamRobot` (the default robot), `messages.ts`, then what watches a run: `RunScore`, `MatchRunner`, `Referee`, `HumanPlayer`,
-  `RunStats`, `RunRecorder`, `SoundCues`, `RepeatTest`.
+  `RunStats`, `RunRecorder`, `SoundCues`, `RepeatTest`. `Bots` + `botPaths` are the other robots: ours, not the team's code, so rule 1 isn't about
+  them. They share the field's balls with the robot (`TeleopWorld`) and are drawn by `BotManager`. `ShotFinder` is Find shots.
 - **`src/shared/physics/`**: `PhysicsEngine` (a ball in flight), `TeleopWorld` + `PiecePhysics` (HIVEs, FLOWERs, loose balls), `GamePresets` (the season's
   field), `FieldScore` (points), `FieldSolids`.
 - **`src/hub/`**: `hub.ts` starts the page, `DriveSim.ts` is its logic (panel, Driver Station, project), `FieldView.ts` the 3D field with the readouts,

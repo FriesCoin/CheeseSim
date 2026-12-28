@@ -43,14 +43,18 @@ README in it has the names. The slider in the top bar sets how loud it is.
 
 Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page.
 
-**The scoreboard** shows points that are made (the big number) and points that aren't sure yet (**+ pending**): balls in a CELL or
-GARDEN, LEAVE and PARK. Click it for the details, drag it somewhere else, or hide it.
+**The scoreboard** shows points that are made (the big number) and points that aren't sure yet (**+ pending**): balls in a CELL,
+GARDEN or FLOWER, LEAVE and PARK. Click it for the details, drag it somewhere else, or hide it.
 
 **The referee's notes** point out rules your robot breaks: a bad start spot, moving after INIT, a fifth POLLEN, ramming. They don't change
 the score, because that is a real referee's call.
 
 **NECTAR:** if your robot takes NECTAR (Hardware page, **Balls**), the human player brings it to the LOADING ZONE after each TIP and in the
-last minute.
+last minute. Then it may go into FLOWERs, from the top: the highest NECTAR owns the FLOWER and earns 2 points for every ball in it,
+and the lowest one earns 5. Earlier than that it is a foul.
+
+**Other robots** (on the Drive page) puts a partner, two opponents or a full field next to you. They collect, shoot, get in your way, fight
+over FLOWERs in the last minute and go home to park. **They play** sets how good they are. They need nothing from your code.
 
 **New match** restocks the field, starts the score over and puts the robot back, loaded. **Put robot back** only moves the robot. Your
 code isn't told, like when you pick up the real one. **Start spot** picks the alliance side, or your own spot.
@@ -110,6 +114,9 @@ Camera pictures stay empty, because there is no camera. To drive with the keyboa
 
 **Test an autonomous** (Drive page) runs it 5, 10 or 20 times. The robot is put down a little differently each time and the battery is a
 little emptier, so you see how often it really works.
+
+**Find shots** (Drive page) tries thousands of shots with your robot's own flywheel and hood, and lists the best speed and hood position for each
+distance. **Copy as Java** gives you the table for your code. Check a few of them on the real robot before you trust it.
 
 <a id="hardware"></a>
 

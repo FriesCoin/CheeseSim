@@ -17,7 +17,7 @@ import {
 } from "../../src/shared/physics/FieldScore";
 import { BIOBUZZ, cellMouth } from "../../src/shared/physics/GamePresets";
 import { FRAME, IN } from "../../src/shared/physics/RobotConstants";
-import { TeleopWorld } from "../../src/shared/physics/TeleopWorld";
+import { FLOWER_SITES, TeleopWorld } from "../../src/shared/physics/TeleopWorld";
 import HumanPlayer from "../../src/shared/physics/robotsim/HumanPlayer";
 import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
 import Referee from "../../src/shared/physics/robotsim/Referee";
@@ -89,8 +89,8 @@ console.log("\nScoreboard");
 {
   // Drive Sim: the match the OpModes play
   const balls = (change: Partial<AllianceBalls> = {}): Record<"red" | "blue", AllianceBalls> => ({
-    red: { cell: 3, garden: 4, toTip: 3, swinging: false, ...change },
-    blue: { cell: 3, garden: 4, toTip: 3, swinging: false }
+    red: { cell: 3, garden: 4, flower: 0, toTip: 3, swinging: false, ...change },
+    blue: { cell: 3, garden: 4, flower: 0, toTip: 3, swinging: false }
   });
   const run = new RunScore();
   let now: FieldMoment = {
@@ -174,8 +174,8 @@ console.log("\nFull match (Drive Sim)");
         me: "blue",
         tips: { red: 0, blue: time > 110 ? 1 : 0 },
         balls: {
-          red: { cell: 3, garden: 4, toTip: 3, swinging: false },
-          blue: { cell: 0, garden: 4, toTip: 8, swinging: false }
+          red: { cell: 3, garden: 4, flower: 0, toTip: 3, swinging: false },
+          blue: { cell: 0, garden: 4, flower: 0, toTip: 8, swinging: false }
         },
         offWall: time > 110,
         parked: false,
@@ -344,6 +344,21 @@ console.log("\nReferee");
   ram.go("TELEOP", 1.5);
   check("ramming the HIVE frame is noted (G417)", ram.said().startsWith("G417 warning"), ram.said());
 
+  const flowers = game(BIOBUZZ.starts.blue);
+  const dropped = (id: number, nectar?: "blue"): Partial<RobotSimView> => ({
+    shots: [{ id, t: 0, end: 1, from: [0, 0], yaw: 0, speed: 1, nectar, result: "flower" }]
+  });
+  flowers.go("TELEOP", 1, dropped(1));
+  const pollenOnly = flowers.said();
+  flowers.go("TELEOP", 1, dropped(2, "blue"));
+  flowers.go("TELEOP", 59);
+  flowers.go("TELEOP", 1, dropped(3, "blue"));
+  check(
+    "NECTAR in a FLOWER before the last minute is a foul, after that it isn't (G410)",
+    pollenOnly === "" && flowers.said() === "G410 foul x1",
+    flowers.said()
+  );
+
   const hands = game(BIOBUZZ.starts.blue);
   hands.go("AUTONOMOUS", 2, {}, true);
   check("a stick moved in AUTO is noted once (G401)", hands.said() === "G401 warning x1", hands.said());
@@ -358,7 +373,7 @@ console.log("\nNECTAR");
 {
   const run = new RunScore();
   const came: number[] = [];
-  const human = new HumanPlayer((alliance, spot) => came.push(alliance === "blue" ? spot : NaN));
+  const human = new HumanPlayer("blue", (spot) => came.push(spot));
   const at: number[] = [];
   let tips = 0;
   const go = (from: number, to: number, blocked = false) => {
@@ -368,8 +383,8 @@ console.log("\nNECTAR");
         me: "blue",
         tips: { red: 3, blue: tips },
         balls: {
-          red: { cell: 3, garden: 4, toTip: 3, swinging: false },
-          blue: { cell: 3, garden: 4, toTip: 3, swinging: false }
+          red: { cell: 3, garden: 4, flower: 0, toTip: 3, swinging: false },
+          blue: { cell: 3, garden: 4, flower: 0, toTip: 3, swinging: false }
         },
         offWall: false,
         parked: false,
@@ -577,6 +592,92 @@ console.log("\nRepeat test");
   );
 }
 
+// ---------------------------------------------------------------- FLOWERs
+console.log("\nFLOWERs");
+{
+  const world = new TeleopWorld();
+  const worth = () => {
+    const balls = worldBalls(world);
+    return balls.red.flower + " " + balls.blue.flower;
+  };
+  check("a FLOWER without NECTAR belongs to nobody", worth() === "0 0");
+  // Four POLLEN stand in it, the lowest one under the middle ring. The rest is Figure 10-5's examples
+  world.addToFlower(0, "blue");
+  check("one blue NECTAR on top owns it and is the lowest one too", worth() === "0 13", worth());
+  world.addToFlower(0, "red");
+  check("a red one above takes it over; blue keeps the bottom bonus", worth() === "10 5", worth());
+  world.addToFlower(0, "pollen");
+  check("POLLEN on top changes the count, not the owner", worth() === "12 5", worth());
+  let more = 0;
+  while (world.addToFlower(0, "pollen") && more < 20) more++;
+  check(
+    "it is full when the next ball would rest on the top ring",
+    world.flowers[0].length >= 6 && world.flowers[0].length <= 9,
+    world.flowers[0].join(" ")
+  );
+  const took = [0, 1, 2, 3, 4].map(() => world.takeFromFlower(0));
+  check(
+    "from below only POLLEN come out: a NECTAR blocks the opening",
+    took.join() === "true,true,true,true,false" && world.flowers[0][0] === "blue",
+    took.join()
+  );
+  check("what is left has dropped down, and all three still reach into the FLOWER", worth() === "6 5", worth());
+
+  // A ball that comes down on the top ring goes in; beside it, it bounces off somewhere
+  const setup = teamRobot();
+  const drop = (off: number, nectar?: "red" | "blue") => {
+    const sim = new RobotSim(setup, BIOBUZZ.starts.blue, 1) as any;
+    const site = FLOWER_SITES[1];
+    const shot = { id: 1, t: 0, end: 0, from: [0, 0], yaw: 0, speed: 1, nectar, result: "air" };
+    sim.shots.push(shot);
+    sim.flights.push({
+      shot,
+      nectar,
+      state: {
+        position: [site.x + off * IN, site.y, 1],
+        velocity: [0, 0, 0],
+        angularVelocity: [0, 0, 0],
+        orientation: [1, 0, 0, 0],
+        time: 0
+      }
+    });
+    for (let i = 0; i < 2000 && sim.flights.length > 0; i++) sim.fly(0.001);
+    return { result: sim.view().shots[0].result, stack: sim.world.flowers[1].join(" ") };
+  };
+  const into = drop(0.4, "blue");
+  const beside = drop(3.5, "blue");
+  check(
+    "your shot counts when it drops in through the top",
+    into.result === "flower" && into.stack === "pollen pollen pollen pollen blue" && beside.result === "floor",
+    into.stack + "; beside it: " + beside.result
+  );
+
+  // The end of a match: whatever the FLOWERs are worth becomes points
+  const run = new RunScore();
+  const sim = new RobotSim(setup, BIOBUZZ.starts.blue, 1);
+  sim.world.addToFlower(2, "blue");
+  const at = (time: number) =>
+    run.update({
+      time,
+      me: "blue",
+      tips: { red: 0, blue: 0 },
+      balls: worldBalls(sim.world),
+      offWall: false,
+      parked: false,
+      still: true
+    });
+  at(0);
+  run.start(false);
+  at(5);
+  const during = run.toLiveScore(null)!.blue;
+  at(121);
+  const after = run.toLiveScore(null)!.blue;
+  check(
+    "FLOWER points are pending until the end, then made",
+    during.pending.flower === 13 && during.made.flower === 0 && after.made.flower === 13 && after.pending.flower === 0
+  );
+}
+
 // ---------------------------------------------------------------- Find shots
 console.log("\nFind shots");
 {
@@ -643,10 +744,10 @@ console.log("\nOther robots");
   const pollen = (sim: RobotSim) => {
     const { world } = sim;
     const inside = (sim as any).flights.length + sim.path.length;
-    const carried = sim.view().others.reduce((sum, o) => sum + o.holding, 0);
+    const carried = sim.view().others.reduce((sum, o) => sum + o.holding - o.nectar, 0);
     const hives = world.hives.flatMap((h) => h.pieces).filter((p) => p.kind === "pollen").length;
     const free = world.free.filter((p) => p.nectar === undefined).length;
-    return inside + carried + hives + free + world.flowers.reduce((a, b) => a + b, 0);
+    return inside + carried + hives + free + world.flowers.flat().filter((b) => b === "pollen").length;
   };
   const outside = (o: { pose: [number, number, number] }) =>
     Math.max(Math.abs(o.pose[0]), Math.abs(o.pose[1])) > 72 * IN - 7.5 * IN;
@@ -655,10 +756,16 @@ console.log("\nOther robots");
     sim.setOthers("blue", { count: "all", skill });
     const start = pollen(sim);
     const seen = { crossed: false, out: false, moved: 0, least: start, most: start };
+    let entered = 0;
     const go = (phase: "auto" | "idle" | "teleop", seconds: number) => {
       sim.setPhase(phase, seconds);
       const before = sim.view().others.map((o) => o.pose);
       for (let t = 0; t < seconds; t += 0.1) {
+        // The human players bring in what is left when a minute is left
+        if (phase === "teleop" && seconds - t < 60 && entered < 5 && t * 10 - Math.floor(t) * 10 < 1) {
+          sim.world.enterNectar("red", entered);
+          sim.world.enterNectar("blue", entered++);
+        }
         sim.advance(0.1);
         const { others } = sim.view();
         seen.out ||= others.some(outside);
@@ -710,6 +817,12 @@ console.log("\nOther robots");
     all.every((g) => g.start === 40 && g.seen.most === 40 && g.seen.least >= 34),
     all.map((g) => g.seen.least).join(" ") + " of 40 left"
   );
+  const nectar = all.map((g) => g.sim.world.flowers.flat().filter((b) => b !== "pollen").length);
+  check(
+    "in the last minute they fight over the FLOWERs",
+    nectar.slice(1).every((n) => n >= 1) && nectar[3] >= 3,
+    nectar.join(", ") + " NECTAR in FLOWERs"
+  );
   const home = all.flatMap((g) => g.parked);
   check(
     "most of them make it home at the end",
@@ -757,7 +870,15 @@ console.log("\nOther robots");
   const pinned = {
     ...v,
     against: "Feta Late",
-    others: [{ name: "Feta Late", alliance: "red" as const, pose: [0, 0.5, 0] as [number, number, number], holding: 0 }]
+    others: [
+      {
+        name: "Feta Late",
+        alliance: "red" as const,
+        pose: [0, 0.5, 0] as [number, number, number],
+        holding: 0,
+        nectar: 0
+      }
+    ]
   };
   const hold = (from: number, to: number, view: RobotSimView) => {
     for (let t = from; t < to; t += 0.02) referee.update(t, "TELEOP", fieldNow(view, setup, "blue"), view, false);

@@ -131,6 +131,14 @@ function loadSaved(): Config {
   }
 }
 
+/** The other robots' frame, and where one stands on the field (see fieldNow). */
+const BOT_FRAME = { length: 2 * BOT_HALF, width: 2 * BOT_HALF, ahead: 0 };
+const botStance = ({ pose }: { pose: [number, number, number] }) => ({
+  x: pose[1],
+  y: -pose[0],
+  heading: pose[2] - Math.PI / 2
+});
+
 const COLORS_OF = { ready: "ok", error: "warn", building: "busy", starting: "busy", off: "" } as const;
 
 export default class DriveSim {
@@ -157,7 +165,9 @@ export default class DriveSim {
   private view: RobotSimView | null = null;
   private runScore = new RunScore();
   private referee = new Referee(this.config.setup);
-  private human = new HumanPlayer((alliance, spot) => this.post({ t: "nectar", alliance, spot }));
+  private humans = (["red", "blue"] as const).map(
+    (alliance) => new HumanPlayer(alliance, (spot) => this.post({ t: "nectar", alliance, spot }))
+  );
   private match = new MatchRunner({
     init: (auto) => {
       this.runScore.init(auto);
@@ -175,6 +185,8 @@ export default class DriveSim {
     }
   });
 
+  /** Your robot is in its LOADING ZONE. */
+  private parked = false;
   /** What the other robots were last told the match is at. */
   private othersPhase: BotPhase = "idle";
   /** The code was saved while an OpMode ran: build when it ends. */
@@ -477,7 +489,7 @@ export default class DriveSim {
       if (this.match.isOn()) this.stopOpMode();
       this.runScore.newMatch();
       this.referee = new Referee(this.config.setup);
-      this.human.newMatch();
+      this.humans.forEach((human) => human.newMatch());
     }
     const swung = this.view?.hives.some((h, i) => Math.abs(h.quaternion[2] - v.hives[i].quaternion[2]) > 1e-5) ?? false;
     this.lastViewT = v.t;
@@ -507,18 +519,23 @@ export default class DriveSim {
     const me = this.alliance();
     const now = fieldNow(v, this.config.setup, me);
     const { robot, frame } = now;
+    this.parked = inLoadingZone(robot, frame, me);
     this.runScore.update({
       time: this.clock,
       me,
       tips: { red: v.tips[0], blue: v.tips[1] },
-      balls: countBalls({ red: v.hives[0], blue: v.hives[1] }, v.pollen, [...v.nectarRed, ...v.nectarBlue]),
+      balls: countBalls({ red: v.hives[0], blue: v.hives[1] }, v.pollen, { red: v.nectarRed, blue: v.nectarBlue }),
       offWall: !touchingWall(robot, frame),
-      parked: inLoadingZone(robot, frame, me),
+      parked: this.parked,
       still: Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2,
       others: v.others.map(({ name, alliance, pose }) => {
-        const at = { x: pose[1], y: -pose[0], heading: pose[2] - Math.PI / 2 };
-        const square = { length: 2 * BOT_HALF, width: 2 * BOT_HALF, ahead: 0 };
-        return { name, alliance, offWall: !touchingWall(at, square), parked: inLoadingZone(at, square, alliance) };
+        const at = botStance({ pose });
+        return {
+          name,
+          alliance,
+          offWall: !touchingWall(at, BOT_FRAME),
+          parked: inLoadingZone(at, BOT_FRAME, alliance)
+        };
       })
     });
     const score = this.runScore.toLiveScore(null);
@@ -526,8 +543,20 @@ export default class DriveSim {
     this.tellOthers(score);
     const touched = this.pads.some((pad) => pad.status.active);
     this.referee.update(this.clock, period, now, v, touched);
-    if (this.config.setup.balls.enabled && this.config.setup.balls.nectar)
-      this.human.update(this.clock, this.runScore.toLiveScore(null), inLoadingZone(robot, frame, me));
+    this.callHumans(score, me, v.others);
+  }
+
+  /** Each alliance's human player brings NECTAR in, if one of its robots can use it and none is in the way. */
+  private callHumans(score: LiveScore | null, me: Alliance, others: RobotSimView["others"]) {
+    if (score === null || this.repeat.isOn()) return;
+    const { balls } = this.config.setup;
+    for (const human of this.humans) {
+      const helpers = others.filter((o) => o.alliance === human.alliance);
+      const mine = human.alliance === me;
+      if (helpers.length === 0 && !(mine && balls.enabled && balls.nectar)) continue;
+      const blocked = helpers.some((o) => inLoadingZone(botStance(o), BOT_FRAME, o.alliance));
+      human.update(this.clock, score, blocked || (mine && this.parked));
+    }
   }
 
   /** The other robots play by the same clock: they move while your OpMode's period is on. */
@@ -714,7 +743,7 @@ export default class DriveSim {
   private resetField() {
     this.runScore.newMatch();
     this.referee.newMatch();
-    this.human.newMatch();
+    this.humans.forEach((human) => human.newMatch());
     this.post({ t: "newMatch" });
     this.placeRobot();
   }

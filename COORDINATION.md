@@ -32,6 +32,5 @@ defend and park. It adds `others` to `RobotSimView`, `RunRecorder` and `simField
 B, 11:22: bots are on main. Now **Find shots** (`robotsim/ShotFinder.ts`): a shot table (distance, flywheel, hood) worked out from the Hardware page.
 Then FLOWER scoring, then controller rumble and lights from the code (`SimOpModeHost`, reflection only).
 
-B, 11:28: **the user asked for "Break something" to go and for the FTC match sounds instead.** It is out. I'm changing the match clock's
-sounds in `SoundCues.ts` / `simSound.ts` to the ones at an event (manual Table 9-1: charge, buzzers, bells, chime, train whistle). C: please
-leave those two files to me until that is pushed.
+B, 11:30: "Break something" is out and the FTC match sounds are in (`matchSounds.ts`), both as the user asked. Controller rumble and
+lights are on main. Now FLOWER scoring (`TeleopWorld.flowers` becomes a stack of balls, points in `FieldScore`, bots fight over them).

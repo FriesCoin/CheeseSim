@@ -278,7 +278,7 @@ export default class RunExtras {
     const summary = run?.summary ?? this.stats?.summary();
     const marks: ReplayMark[] = [];
     for (const shot of summary?.shots ?? []) {
-      const made = shot.result === (run?.me ?? this.cuesFor);
+      const made = shot.result === (run?.me ?? this.cuesFor) || shot.result === "flower";
       marks.push({ t: shot.t + this.offset, kind: made ? "made" : "missed", text: made ? "Scored" : "Missed" });
     }
     if (summary !== undefined)

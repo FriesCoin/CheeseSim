@@ -50,6 +50,8 @@ function shotText(shot: ShotRecord, me: Alliance, start: number): string {
   const how =
     shot.result === me
       ? "Scored"
+      : shot.result === "flower"
+      ? "Into a FLOWER"
       : shot.result === "floor" || shot.result === "out"
       ? "Missed"
       : shot.result === "air"
@@ -98,7 +100,7 @@ function shotMap(run: RunSummary, me: Alliance): SVGElement {
     const spread = n === 0 ? 0 : 0.045 * Math.sqrt(n);
     const x = shot.from[1] + spread * Math.cos(n * 2.4);
     const y = shot.from[0] + spread * Math.sin(n * 2.4);
-    const good = shot.result === me;
+    const good = shot.result === me || shot.result === "flower";
     const mark = svg("g", {
       transform: `translate(${x.toFixed(3)} ${y.toFixed(3)})`,
       class: "shot " + (good ? "made" : "missed")

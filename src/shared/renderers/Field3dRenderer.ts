@@ -35,7 +35,7 @@ export type Field3dGhost = { type: "ghost"; pose: Pose3d; frame: { length: numbe
 /** A HIVE bar of the drawn field. (FIRST's field has its own models for them, drawn as robots.) */
 export type Field3dHive = { type: "hive"; alliance: "red" | "blue"; pose: Pose3d };
 /** Another robot in the match. */
-export type Field3dBot = { type: "bot"; name: string; alliance: "red" | "blue"; pose: Pose3d; holding: number };
+export type Field3dBot = { type: "bot"; name: string; alliance: "red" | "blue"; pose: Pose3d; holding: number; nectar: number };
 export type Field3dObject = Field3dRobot | Field3dPieces | Field3dTrail | Field3dGhost | Field3dHive | Field3dBot;
 
 /** The 3D field in a page: makes the engine for the graphics quality chosen, and again when that changes. */

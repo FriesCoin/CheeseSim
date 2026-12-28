@@ -13,9 +13,10 @@
  * shooter that aims well but not perfectly. Pure (npm run test:match). Sim frame, metres; RobotSim steps them with the field.
  */
 
+import { POINTS } from "../FieldScore";
 import { Alliance, BIOBUZZ, HiveCell, cellMouth, simToLogHeading, simToLogTranslation } from "../GamePresets";
 import { DEFAULT_ENVIRONMENT, FTC_FIELD, POLLEN_BALL, PhysicsEngine, Vector3 } from "../PhysicsEngine";
-import { FieldPiece, POLLEN_RADIUS, PhysicsRobot } from "../PiecePhysics";
+import { FieldPiece, PhysicsRobot, pieceRadius } from "../PiecePhysics";
 import { IN } from "../RobotConstants";
 import { FLOWER_SITES, TeleopWorld } from "../TeleopWorld";
 import type { Random } from "../vector";
@@ -33,7 +34,9 @@ export interface OtherRobot {
   name: string;
   alliance: Alliance;
   pose: [number, number, number];
+  /** Balls in it, and how many of them are its own NECTAR. */
   holding: number;
+  nectar: number;
 }
 
 /** Half of a bot's square frame (m), and what it weighs (kg). */
@@ -61,6 +64,8 @@ type Skill = {
   ready: number;
   gap: number;
   take: number;
+  /** How much it wants a NECTAR in the last minute, in POLLEN. */
+  nectar: number;
   /** How often an opponent comes over to block you after emptying its robot. */
   defends: number;
 };
@@ -75,6 +80,7 @@ const SKILLS: Record<BotSkill, Skill> = {
     ready: 1.8,
     gap: 1.1,
     take: 0.5,
+    nectar: 1,
     defends: 0
   },
   medium: {
@@ -86,6 +92,7 @@ const SKILLS: Record<BotSkill, Skill> = {
     ready: 1,
     gap: 0.7,
     take: 0.3,
+    nectar: 3,
     defends: 0.15
   },
   hard: {
@@ -97,6 +104,7 @@ const SKILLS: Record<BotSkill, Skill> = {
     ready: 0.4,
     gap: 0.4,
     take: 0.15,
+    nectar: 6,
     defends: 0.25
   }
 };
@@ -107,6 +115,8 @@ type Job =
   | { kind: "wait" }
   | { kind: "ball"; ball: FieldPiece }
   | { kind: "flower"; site: number }
+  /** Drops its NECTAR into a FLOWER, from the top. */
+  | { kind: "place"; site: number }
   | { kind: "shoot"; cell: HiveCell; mouth: Vector3 }
   | { kind: "block" }
   | { kind: "park" };
@@ -122,7 +132,9 @@ export interface Bot {
   vx: number;
   vy: number;
   omega: number;
+  /** POLLEN and NECTAR in it. */
   held: number;
+  nectar: number;
   job: Job;
   way: Spot[];
   face: number;
@@ -272,6 +284,7 @@ export default class Bots {
       vy: 0,
       omega: 0,
       held: CARRIES,
+      nectar: 0,
       job: { kind: "wait" },
       way: [],
       face: side < 0 ? 0 : Math.PI,
@@ -305,14 +318,15 @@ export default class Bots {
       name: b.name,
       alliance: b.alliance,
       pose: [...simToLogTranslation<[number, number]>([b.x, b.y]), simToLogHeading(b.heading)],
-      holding: b.held
+      holding: b.held + b.nectar,
+      nectar: b.nectar
     }));
   }
 
   /** Their frames, for the balls to bounce off. With room for more, the front lets balls in. */
   bodies(): PhysicsRobot[] {
     return this.list.map((b) => {
-      const front = b.held < CARRIES && this.phase !== "idle" ? 5.5 : 8;
+      const front = b.held + b.nectar < CARRIES && this.phase !== "idle" ? 5.5 : 8;
       return {
         x: b.x,
         y: b.y,
@@ -381,14 +395,48 @@ export default class Bots {
 
   private stillGood(bot: Bot): boolean {
     const { job } = bot;
-    if (job.kind === "ball") return bot.held < CARRIES && this.world.free.includes(job.ball) && this.lies(job.ball);
-    if (job.kind === "flower") return bot.held < CARRIES && this.world.flowers[job.site] > 0;
+    const room = bot.held + bot.nectar < CARRIES;
+    if (job.kind === "ball") return room && this.world.free.includes(job.ball) && this.lies(job.ball, bot);
+    if (job.kind === "flower") return room && this.world.flowers[job.site][0] === "pollen";
+    if (job.kind === "place") return bot.nectar > 0;
     if (job.kind === "shoot") return bot.held > 0 && this.world.upCell(bot.alliance) === job.cell;
     return true;
   }
 
-  private lies(ball: FieldPiece): boolean {
-    return ball.nectar === undefined && ball.z < POLLEN_RADIUS + 0.05 && Math.hypot(ball.vx, ball.vy) < 0.6;
+  /** On the tiles and nearly still, and a robot's to take: POLLEN always, its own NECTAR once FLOWERs are open. */
+  private lies(ball: FieldPiece, bot: Bot): boolean {
+    if (ball.nectar !== undefined && (ball.nectar !== bot.alliance || !this.flowersOpen())) return false;
+    return ball.z < pieceRadius(ball) + 0.05 && Math.hypot(ball.vx, ball.vy) < 0.6;
+  }
+
+  /** NECTAR may go into FLOWERs in the last minute (G410). */
+  private flowersOpen(): boolean {
+    return this.phase === "teleop" && this.left() < 60;
+  }
+
+  /** What a NECTAR on top of this FLOWER would change in the score, for both sides together. */
+  private worth(site: number, alliance: Alliance): number {
+    const stack = this.world.flowers[site];
+    // A POLLEN at the bottom sits under the middle ring: it doesn't count
+    const inside = stack.length - (stack[0] === "pollen" ? 1 : 0);
+    const nectar = stack.filter((b): b is Alliance => b !== "pollen");
+    const owner = nectar[nectar.length - 1];
+    const take = owner === alliance ? POINTS.flower : (inside + 1) * POINTS.flower;
+    const deny = owner !== undefined && owner !== alliance ? inside * POINTS.flower : 0;
+    return take + deny + (nectar.length === 0 ? POINTS.bottomNectar : 0);
+  }
+
+  /** The best FLOWER to put a NECTAR in, near enough to be worth it. */
+  private goPlace(bot: Bot) {
+    let best = -Infinity;
+    let site = 0;
+    FLOWER_SITES.forEach((spot, i) => {
+      const full = this.world.flowers[i].length >= 6;
+      const far = Math.hypot(spot.x - bot.x, spot.y - bot.y);
+      const value = full ? -100 : this.worth(i, bot.alliance) - 3 * far;
+      if (value > best) [best, site] = [value, i];
+    });
+    this.set(bot, { kind: "place", site }, 12);
   }
 
   private choose(bot: Bot, driver: Driver) {
@@ -403,6 +451,7 @@ export default class Bots {
       this.set(bot, { kind: "block" }, 5);
       return;
     }
+    if (bot.nectar > 0) return this.goPlace(bot);
     if (bot.held >= CARRIES || (bot.held > 0 && this.left() < 16)) return this.goShoot(bot);
     const side = bot.alliance === "red" ? -1 : 1;
     const allowed = (x: number, y: number) =>
@@ -416,18 +465,20 @@ export default class Bots {
     const need = CARRIES - bot.held;
     const claimed = this.list.filter((b) => b !== bot).map((b) => b.job);
     for (const ball of this.world.free) {
-      if (!this.lies(ball) || !allowed(ball.x, ball.y)) continue;
+      if (!this.lies(ball, bot) || !allowed(ball.x, ball.y)) continue;
       if (claimed.some((job) => job.kind === "ball" && job.ball === ball)) continue;
       const near = this.world.free.filter(
-        (b) => b !== ball && this.lies(b) && Math.hypot(b.x - ball.x, b.y - ball.y) < 0.35
+        (b) => b !== ball && this.lies(b, bot) && Math.hypot(b.x - ball.x, b.y - ball.y) < 0.35
       );
-      offer((Math.hypot(ball.x - bot.x, ball.y - bot.y) + 0.35) / Math.min(need, 1 + near.length), {
-        kind: "ball",
-        ball
-      });
+      // One NECTAR in the right FLOWER is worth more than a load of POLLEN
+      const gain = ball.nectar !== undefined ? this.skill.nectar : Math.min(need, 1 + near.length);
+      offer((Math.hypot(ball.x - bot.x, ball.y - bot.y) + 0.35) / gain, { kind: "ball", ball });
     }
     FLOWER_SITES.forEach((spot, site) => {
-      const balls = this.world.flowers[site];
+      // As many as come out before a NECTAR blocks the opening
+      const stack = this.world.flowers[site];
+      const stop = stack.findIndex((b) => b !== "pollen");
+      const balls = stop < 0 ? stack.length : stop;
       const [x, y] = [spot.x + spot.outward[0] * 0.35, spot.y + spot.outward[1] * 0.35];
       if (balls === 0 || !allowed(x, y) || claimed.some((job) => job.kind === "flower" && job.site === site)) return;
       if (Math.hypot(driver.x - x, driver.y - y) < 0.5) return;
@@ -471,7 +522,7 @@ export default class Bots {
       else if (Math.hypot(x - bot.x, y - bot.y) > 0.3) bot.face = Math.atan2(y - bot.y, x - bot.x);
       const back = 7 * IN;
       to = [clamp(x - back * Math.cos(bot.face), NEAREST), clamp(y - back * Math.sin(bot.face), NEAREST)];
-    } else if (job.kind === "flower") {
+    } else if (job.kind === "flower" || job.kind === "place") {
       const site = FLOWER_SITES[job.site];
       bot.face = Math.atan2(-site.outward[1], -site.outward[0]);
       to = [site.x + site.outward[0] * 13 * IN, site.y + site.outward[1] * 13 * IN];
@@ -516,13 +567,25 @@ export default class Bots {
 
   private work(bot: Bot, driver: Driver) {
     const { job } = bot;
-    if (job.kind !== "shoot") bot.readyAt = null;
+    if (job.kind !== "shoot" && job.kind !== "place") bot.readyAt = null;
     if (this.now < bot.busyUntil) return;
     const end = bot.way[bot.way.length - 1];
     const there = end !== undefined && Math.hypot(end[0] - bot.x, end[1] - bot.y) < 0.06;
     const facing = Math.abs(wrap(bot.face - bot.heading)) < 3 * DEG;
-    if (job.kind === "flower" && there && facing && bot.held < CARRIES && this.world.flowers[job.site] > 0) {
-      this.world.flowers[job.site]--;
+    if (job.kind === "place" && there && facing && bot.nectar > 0) {
+      bot.readyAt ??= this.now + 0.5 + this.skill.ready;
+      if (this.now < bot.readyAt) return;
+      bot.readyAt = null;
+      if (this.world.addToFlower(job.site, bot.alliance)) bot.nectar--;
+      else this.goPlace(bot);
+      if (bot.nectar === 0) bot.job = { kind: "wait" };
+    } else if (
+      job.kind === "flower" &&
+      there &&
+      facing &&
+      bot.held + bot.nectar < CARRIES &&
+      this.world.takeFromFlower(job.site)
+    ) {
       bot.held++;
       bot.busyUntil = this.now + Math.max(0.3, this.skill.take);
     } else if (job.kind === "shoot" && there && facing && bot.held > 0) {
@@ -552,18 +615,26 @@ export default class Bots {
   }
 
   private takeBalls(bot: Bot) {
-    if (this.phase === "idle" || bot.held >= CARRIES || this.now < bot.busyUntil || bot.job.kind === "shoot") return;
+    const full = bot.held + bot.nectar >= CARRIES;
+    if (this.phase === "idle" || full || this.now < bot.busyUntil) return;
+    if (bot.job.kind === "shoot" || bot.job.kind === "place") return;
     const c = Math.cos(bot.heading);
     const s = Math.sin(bot.heading);
     const at = this.world.free.findIndex((p) => {
-      if (!this.lies(p) && !(p.nectar === undefined && p.z < POLLEN_RADIUS + 0.05)) return false;
+      if (p.z > pieceRadius(p) + 0.05) return false;
+      if (p.nectar !== undefined && (p.nectar !== bot.alliance || !this.flowersOpen())) return false;
       const ahead = (p.x - bot.x) * c + (p.y - bot.y) * s;
       const left = -(p.x - bot.x) * s + (p.y - bot.y) * c;
       return ahead > 5 * IN && ahead < 9.6 * IN && Math.abs(left) < 7 * IN;
     });
     if (at < 0) return;
-    this.world.free.splice(at, 1);
-    bot.held++;
+    const [ball] = this.world.free.splice(at, 1);
+    if (ball.nectar === undefined) bot.held++;
+    else {
+      bot.nectar++;
+      bot.job = { kind: "wait" };
+      bot.thinkAt = this.now;
+    }
     bot.busyUntil = this.now + this.skill.take;
   }
 

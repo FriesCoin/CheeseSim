@@ -40,6 +40,7 @@ import {
   FLOWER_FOOT_DEEP_IN,
   FLOWER_FROM_WALL_IN,
   FLOWER_SITES,
+  FLOWER_TOP_IN,
   TeleopWorld
 } from "../TeleopWorld";
 import { Random } from "../vector";
@@ -52,6 +53,8 @@ const G = 9.80665;
 /** Motors, gears and tires step this often (s). */
 const STEP = 0.00025;
 const POLLEN_DIAMETER_IN = (POLLEN_RADIUS * 2) / IN;
+/** A ball whose middle comes down this close to a FLOWER's axis goes in (in): the opening is 4 in across. */
+const FLOWER_CATCH_IN = 1.2;
 const NECTAR_DIAMETER_IN = (NECTAR_RADIUS * 2) / IN;
 const diameterOf = (ball: { nectar?: Alliance }) =>
   ball.nectar === undefined ? POLLEN_DIAMETER_IN : NECTAR_DIAMETER_IN;
@@ -94,8 +97,10 @@ export interface ShotRecord {
   yaw: number;
   /** Exit speed (m/s). */
   speed: number;
-  /** "air" = still flying; "floor" and "out" are misses. */
-  result: "air" | "red" | "blue" | "floor" | "out";
+  /** A NECTAR of this alliance, not a POLLEN. */
+  nectar?: Alliance;
+  /** "air" = still flying; "red" and "blue" = in that CELL; "flower" = in a FLOWER; "floor" and "out" are misses. */
+  result: "air" | "red" | "blue" | "flower" | "floor" | "out";
 }
 
 export interface RobotSimView {
@@ -1094,7 +1099,7 @@ export class RobotSim {
     const tipX = this.x + c * f.tipAhead * IN;
     const tipY = this.y + s * f.tipAhead * IN;
     FLOWER_SITES.forEach((site, i) => {
-      if (this.world.flowers[i] <= 0 || this.time < this.nextFlower) return;
+      if (this.world.flowers[i][0] !== "pollen" || this.time < this.nextFlower) return;
       const [ox, oy] = site.outward;
       const out = ((tipX - site.x) * ox + (tipY - site.y) * oy) / IN;
       const along = (-(tipX - site.x) * oy + (tipY - site.y) * ox) / IN;
@@ -1107,7 +1112,7 @@ export class RobotSim {
       ) {
         return;
       }
-      this.world.flowers[i]--;
+      this.world.takeFromFlower(i);
       this.nextFlower = this.time + f.secondsPerBall;
       this.onArm.push(this.time + f.secondsPerBall);
     });
@@ -1145,6 +1150,7 @@ export class RobotSim {
       from: simToLogTranslation<[number, number]>([this.x, this.y]),
       yaw: simToLogHeading(yaw),
       speed,
+      nectar,
       result: "air"
     };
     this.shots.push(shot);
@@ -1198,6 +1204,11 @@ export class RobotSim {
         if (flight === newest) this.shotTrailOpen = false;
         continue;
       }
+      if (this.intoFlower(before, after, flight.nectar)) {
+        this.endShot(flight, "flower");
+        if (flight === newest) this.shotTrailOpen = false;
+        continue;
+      }
       state = engine.resolveContacts(state, dt, events as any);
       flight.state = state;
       const [x, y, z] = state.position;
@@ -1223,6 +1234,14 @@ export class RobotSim {
     if (flight.shot === null) return;
     flight.shot.result = result;
     flight.shot.end = this.time;
+  }
+
+  /** The ball just dropped through a FLOWER's top ring (its backstop leads in what comes a little far). */
+  private intoFlower(from: Vector3, to: Vector3, nectar?: Alliance): boolean {
+    const top = FLOWER_TOP_IN * IN;
+    if (from[2] <= top || to[2] > top) return false;
+    const site = FLOWER_SITES.findIndex((s) => Math.hypot(to[0] - s.x, to[1] - s.y) < FLOWER_CATCH_IN * IN);
+    return site >= 0 && this.world.addToFlower(site, nectar ?? "pollen");
   }
 
   /** Whose raised CELL the ball just went into (null = none). */

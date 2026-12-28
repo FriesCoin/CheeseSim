@@ -77,9 +77,9 @@ function pack(v: ReplayMoment): Int16Array {
     placed(p.translation, p.quaternion);
   }
   out.push(v.others.length);
-  for (const { name, alliance, pose, holding } of v.others) {
+  for (const { name, alliance, pose, holding, nectar } of v.others) {
     if (!botNames.includes(name)) botNames.push(name);
-    out.push(botNames.indexOf(name), alliance === "red" ? 0 : 1, holding);
+    out.push(botNames.indexOf(name), alliance === "red" ? 0 : 1, holding, nectar);
     out.push(clip(pose[0] * LENGTH), clip(pose[1] * LENGTH), clip(wrap(pose[2]) * ANGLE));
   }
   return Int16Array.from(out);
@@ -107,7 +107,8 @@ function unpack(t: number, data: Int16Array): ReplayMoment {
     const name = botNames[data[i++]];
     const alliance = data[i++] === 0 ? "red" : "blue";
     const holding = data[i++];
-    return { name, alliance, holding, pose: [data[i++] / LENGTH, data[i++] / LENGTH, data[i++] / ANGLE] };
+    const nectar = data[i++];
+    return { name, alliance, holding, nectar, pose: [data[i++] / LENGTH, data[i++] / LENGTH, data[i++] / ANGLE] };
   });
   return { t, pose, tips, fired, scored, pollen, held, nectarRed, nectarBlue, lastShot, hives, parts, others };
 }

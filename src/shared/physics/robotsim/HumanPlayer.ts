@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * The human player of the Drive Sim: brings the alliance's 5 NECTAR into the LOADING ZONE when the rules allow it (G426):
+ * An alliance's human player in the Drive Sim: brings its 5 NECTAR into the LOADING ZONE when the rules allow it (G426):
  * one for each HIVE TIP, and whatever is left in the last minute. Pure (npm run test:match).
  */
 
@@ -24,7 +24,11 @@ export default class HumanPlayer {
   private allowed = 0;
   private next = 0;
 
-  constructor(private enter: (alliance: Alliance, spot: number) => void) {}
+  /** @param enter Puts one down. `spot` 0 to 4: where in the LOADING ZONE. */
+  constructor(
+    readonly alliance: Alliance,
+    private enter: (spot: number) => void
+  ) {}
 
   /** The field was restocked. */
   newMatch() {
@@ -40,18 +44,18 @@ export default class HumanPlayer {
 
   /**
    * @param time Sim clock (s). It never goes back.
-   * @param blocked The robot is in the LOADING ZONE: hands off until it has gone (G425, G427).
+   * @param blocked One of its robots is in the LOADING ZONE: hands off until it has gone (G425, G427).
    */
   update(time: number, score: LiveScore | null, blocked: boolean) {
     if (score === null || !["AUTONOMOUS", "TRANSITION", "TELEOP"].includes(score.period)) return;
     const lastMinute = score.period === "TELEOP" && score.clock <= ALL_OPEN;
-    const allowed = lastMinute ? NECTAR_WAITING : Math.min(NECTAR_WAITING, score[score.me].tips);
+    const allowed = lastMinute ? NECTAR_WAITING : Math.min(NECTAR_WAITING, score[this.alliance].tips);
     if (allowed > this.allowed) {
       this.allowed = allowed;
       this.next = Math.max(this.next, time + REACTION);
     }
     if (this.entered >= this.allowed || time < this.next || blocked) return;
-    this.enter(score.me, this.entered);
+    this.enter(this.entered);
     this.entered++;
     this.next = time + BETWEEN;
   }
