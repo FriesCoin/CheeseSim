@@ -6,53 +6,39 @@
 // at the root directory of this project.
 
 /**
- * The scoreboard over the 3D field: a low bar at the bottom center, red | clock | blue, that leaves the field in view.
+ * The scoreboard over the 3D field: a low bar at the bottom center, red | period and clock | blue.
  *
- *  - Matches and sim logs (the command has a liveScore): scores, period and clock. Click the clock for the breakdown.
- *  - Practice (HIVEs but no score): how many balls each raised CELL holds.
- *  - Both: how many more POLLEN tip each HIVE, status pills above the bar, and a callout with confetti when one tips.
+ *  - The big numbers are the points made. Under them, how many more POLLEN tip that alliance's HIVE.
+ *  - The pills above it are about your alliance: the NECTAR your drive team may bring in, and the points still pending.
+ *  - Click the clock for the breakdown. A HIVE that tips gets a callout with confetti.
  *
+ * What the points are is worked out elsewhere (LiveScore in FieldScore.ts); this only draws them.
  * Drag it to move it; double-click to put it back. Styles: www/match-hud.css.
  */
 
-import type { BoardSide, LiveScore } from "../../hub/liveScore";
+import { LiveScore, Points, ScoreSide, totalPoints } from "../physics/FieldScore";
+import type { Alliance } from "../physics/GamePresets";
 import { TEAM } from "../team";
-import type { Field3dRendererCommand } from "./Field3dRenderer";
-import { HiveLoad, getHiveLoads } from "./hiveLoad";
 
-type Alliance = "red" | "blue";
-type Side = { big: number; note: string; ready: boolean; names: string[]; me: boolean };
-type HudModel = {
-  period: string;
-  clock: string;
-  urgent: boolean;
-  winner: Alliance | "tie" | null;
-  red: Side;
-  blue: Side;
-  pills: { text: string; tone: "plain" | "special" | Alliance }[];
-  breakdown: { red: BoardSide; blue: BoardSide } | null;
-  /** Which end of each HIVE is up (null without HIVEs). */
-  raised: { red: number; blue: number } | null;
-};
+type Pill = { text: string; tone: "plain" | "lit" | "special" | Alliance; title?: string };
 
+const ALLIANCES = ["red", "blue"] as const;
 /** How long the "HIVE tipped" callout stays (ms), and its confetti pieces. */
 const TIP_CALLOUT_MS = 2800;
 const CONFETTI = 36;
 const HIDDEN_KEY = "solversScoreboardHidden";
-/** MatchBoard titles as they read on the bar. */
-const PERIODS: Record<string, string> = {
-  "Waiting for players": "Pre-match",
-  "AUTO Complete": "Transition",
-  "Match Complete": "Final"
-};
-const ROWS: [keyof BoardSide, string][] = [
+/** NECTAR each drive team starts with, and how much is left on the clock when it may bring in all of it (G426). */
+const NECTAR = 5;
+const NECTAR_OPEN_SECONDS = 60;
+const ENDGAME_PILL_SECONDS = 30;
+const URGENT_SECONDS = 10;
+const ROWS: [keyof Points, string][] = [
   ["leavePark", "LEAVE + PARK"],
   ["hive", "HIVE"],
   ["flower", "FLOWER"],
   ["garden", "GARDEN"],
   ["foul", "FOUL"]
 ];
-const NO_POINTS: BoardSide = { leavePark: 0, hive: 0, flower: 0, garden: 0, foul: 0, total: 0 };
 
 function escapeHtml(text: string): string {
   return text.replace(
@@ -61,138 +47,99 @@ function escapeHtml(text: string): string {
   );
 }
 
-function tipNote(load: HiveLoad | undefined): string {
-  if (load === undefined) return "";
-  return load.toTip === 0 ? "Tipping" : load.toTip + " more to tip";
+function formatClock({ clock, period }: LiveScore): string {
+  // A countdown shows 0:30 until that second is used up; practice counts up
+  const seconds = period === "PRACTICE" ? Math.floor(clock) : Math.ceil(clock - 1e-9);
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
 
-function formatClock(seconds: number): string {
-  const whole = Math.ceil(Math.max(0, seconds) - 1e-9);
-  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+function timed(score: LiveScore): boolean {
+  return score.period === "AUTONOMOUS" || score.period === "TELEOP";
 }
 
-/** Everything the bar shows for this frame, or null when there is nothing to show. */
-export function getHudModel(command: Field3dRendererCommand): HudModel | null {
-  const score: LiveScore | null = command.liveScore ?? null;
-  const loads = getHiveLoads(command);
-  const raised = loads === null ? null : { red: loads.red.raised, blue: loads.blue.raised };
-  if (score === null) {
-    if (loads === null) return null;
-    const side = (load: HiveLoad): Side => ({
-      big: load.pollen + load.nectar,
-      note: tipNote(load),
-      ready: load.toTip === 0,
-      names: [],
-      me: false
+function winnerOf(score: LiveScore): Alliance | "tie" | null {
+  // Alone on the field nobody wins
+  if (score.period !== "FINAL" || score.red.names.length === 0 || score.blue.names.length === 0) return null;
+  const lead = totalPoints(score.red.made) - totalPoints(score.blue.made);
+  return lead === 0 ? "tie" : lead > 0 ? "red" : "blue";
+}
+
+export function getPills(score: LiveScore): Pill[] {
+  const winner = winnerOf(score);
+  if (winner !== null) {
+    return [winner === "tie" ? { text: "Tie", tone: "special" } : { text: winner + " wins", tone: winner }];
+  }
+  if (score.period === "FINAL" || score.period === "PRE-MATCH") return [];
+  const mine = score[score.me];
+  const pills: Pill[] = [];
+  const allNectar = score.period === "TELEOP" && score.clock <= NECTAR_OPEN_SECONDS;
+  const title = "Each HIVE TIP lets your drive team bring in 1 NECTAR. In the last minute they may bring in all of it.";
+  if (allNectar) pills.push({ text: "Nectar unlocked", tone: "lit", title });
+  else if (mine.tips > 0) pills.push({ text: Math.min(mine.tips, NECTAR) + " nectar unlocked", tone: "lit", title });
+  else pills.push({ text: "Nectar locked", tone: "plain", title });
+  const pending = totalPoints(mine.pending);
+  if (pending > 0) {
+    pills.push({
+      text: "+" + pending + " pending",
+      tone: "plain",
+      title: "What your alliance would add if it ended now: balls in your CELL and GARDEN, LEAVE and PARK."
     });
-    return {
-      period: "Balls in CELL",
-      clock: "Practice",
-      urgent: false,
-      winner: null,
-      red: side(loads.red),
-      blue: side(loads.blue),
-      pills: [],
-      breakdown: null,
-      raised
-    };
   }
-
-  const board = score.board;
-  // One robot in a sim log: its alliance carries the points
-  const ours: BoardSide = {
-    ...NO_POINTS,
-    leavePark: (score.leave ? 3 : 0) + (score.park ? 5 : 0),
-    hive: score.tipPoints,
-    total: score.total
-  };
-  const points = {
-    red: board !== undefined ? board.red : score.alliance === "red" ? ours : NO_POINTS,
-    blue: board !== undefined ? board.blue : score.alliance === "blue" ? ours : NO_POINTS
-  };
-  const final = board !== undefined ? board.final : score.final;
-  const seconds = board !== undefined ? board.clockSeconds : Math.min(30, 30 - score.elapsed);
-  const title = board !== undefined ? board.title : score.final ? "AUTO Complete" : "AUTO";
-  const period = PERIODS[title] ?? title.toUpperCase();
-  const teleop = period === "TELEOP";
-
-  const pills: HudModel["pills"] = [];
-  const winner = !final
-    ? null
-    : points.red.total === points.blue.total
-    ? "tie"
-    : points.red.total > points.blue.total
-    ? "red"
-    : "blue";
-  if (board !== undefined && winner !== null) {
-    pills.push(
-      winner === "tie"
-        ? { text: "Tie", tone: "special" }
-        : { text: (winner === "red" ? "Red" : "Blue") + " wins", tone: winner }
-    );
-  } else if (!final && !teleop && loads !== null) {
-    // Balls in a CELL (the staged NECTAR included) only count once TELEOP starts
-    const load = loads[score.alliance];
-    if (load.nectar > 0) pills.push({ text: "Nectar locked", tone: "plain" });
-    if (load.pollen + load.nectar > 0)
-      pills.push({ text: "+" + (load.pollen + load.nectar) + " pending", tone: "plain" });
-  } else if (teleop && seconds <= 30) {
+  if (score.period === "TELEOP" && score.clock <= ENDGAME_PILL_SECONDS)
     pills.push({ text: "Endgame", tone: "special" });
-  }
-
-  const side = (alliance: Alliance): Side => ({
-    big: points[alliance].total,
-    note: final ? "" : tipNote(loads?.[alliance]),
-    ready: !final && loads?.[alliance].toTip === 0,
-    names: board?.teams[alliance] ?? (score.alliance === alliance ? [TEAM.number] : []),
-    me: score.alliance === alliance
-  });
-  return {
-    period,
-    clock: formatClock(seconds),
-    urgent: !final && period !== "Pre-match" && seconds <= 10,
-    winner,
-    red: side("red"),
-    blue: side("blue"),
-    pills,
-    breakdown: points,
-    raised
-  };
+  return pills;
 }
 
-function sideHtml(alliance: Alliance, side: Side, winner: HudModel["winner"]): string {
-  const state = (side.me ? " me" : "") + (winner === alliance ? " won" : "") + (side.ready ? " ready" : "");
+function noteOf(score: LiveScore, side: ScoreSide): string {
+  if (score.period === "FINAL") return side.tips === 1 ? "1 TIP" : side.tips + " TIPS";
+  if (side.toTip === null) return "";
+  return side.toTip === 0 ? "TIPPING" : side.toTip + " MORE TO TIP";
+}
+
+function sideHtml(score: LiveScore, alliance: Alliance): string {
+  const side = score[alliance];
+  const points = totalPoints(side.made);
+  const state =
+    (score.me === alliance ? " me" : "") +
+    (winnerOf(score) === alliance ? " won" : "") +
+    (side.toTip === 0 && score.period !== "FINAL" ? " ready" : "");
   return (
     `<div class="side ${alliance}${state}">` +
-    (side.me ? `<span class="you">You</span>` : "") +
-    `<span class="big">${side.big}</span>` +
-    `<span class="note">${escapeHtml(side.note || side.names.join(" + "))}</span></div>`
+    (score.me === alliance ? `<span class="you">YOU</span>` : "") +
+    `<span class="big${points > 99 ? " long" : ""}">${points}</span>` +
+    `<span class="note">${noteOf(score, side)}</span></div>`
   );
 }
 
-function hudHtml(hud: HudModel, open: boolean): string {
-  const { breakdown } = hud;
-  const table =
-    !open || breakdown === null
-      ? ""
-      : `<div class="detail"><div class="names"><span>${escapeHtml(hud.red.names.join(" + "))}</span>` +
-        `<span>${escapeHtml(hud.blue.names.join(" + "))}</span></div>` +
-        ROWS.map(
-          ([key, label]) =>
-            `<div class="line"><b>${breakdown.red[key]}</b><span>${label}</span><b>${breakdown.blue[key]}</b></div>`
-        ).join("") +
-        "</div>";
+function detailHtml({ red, blue }: LiveScore): string {
+  const names = (side: ScoreSide) => `<span>${escapeHtml(side.names.join(" + "))}</span>`;
+  const pending = (side: ScoreSide, row: keyof Points) => (side.pending[row] > 0 ? `<i>+${side.pending[row]}</i>` : "");
   return (
-    `<div class="pills">${hud.pills
-      .map((pill) => `<span class="pill ${pill.tone}">${escapeHtml(pill.text)}</span>`)
+    `<div class="detail"><div class="names">${names(red)}${names(blue)}</div>` +
+    ROWS.map(
+      ([row, label]) =>
+        `<div class="line"><b>${red.made[row]}${pending(red, row)}</b><span>${label}</span>` +
+        `<b>${pending(blue, row)}${blue.made[row]}</b></div>`
+    ).join("") +
+    "</div>"
+  );
+}
+
+function hudHtml(score: LiveScore, pills: Pill[], open: boolean): string {
+  const urgent = timed(score) && score.clock > 0 && score.clock <= URGENT_SECONDS;
+  return (
+    `<div class="pills">${pills
+      .map(
+        ({ text, tone, title }) =>
+          `<span class="pill ${tone}"${title === undefined ? "" : ` title="${escapeHtml(title)}"`}>` +
+          `${escapeHtml(text)}</span>`
+      )
       .join("")}</div>` +
-    table +
-    `<div class="bar">${sideHtml("red", hud.red, hud.winner)}` +
-    `<div class="mid${hud.urgent ? " urgent" : ""}"${
-      breakdown === null ? "" : ' title="Click for the score breakdown"'
-    }>` +
-    `<span class="period">${escapeHtml(hud.period)}</span><span class="clock">${hud.clock}</span></div>` +
-    `${sideHtml("blue", hud.blue, hud.winner)}</div>`
+    (open ? detailHtml(score) : "") +
+    `<div class="bar">${sideHtml(score, "red")}` +
+    `<div class="mid${urgent ? " urgent" : ""}" title="Click for the score breakdown">` +
+    `<span class="period">${score.period}</span><span class="clock">${formatClock(score)}</span></div>` +
+    `${sideHtml(score, "blue")}</div>`
   );
 }
 
@@ -200,8 +147,8 @@ function hudHtml(hud: HudModel, open: boolean): string {
 function confettiHtml(alliance: Alliance): string {
   const colors = [alliance === "red" ? "#ff8379" : "#7fb0ff", TEAM.green, TEAM.purple, "#fff"];
   return Array.from({ length: CONFETTI }, (_, i) => {
-    const x = (Math.random() - 0.5) * 420;
-    const y = -120 - Math.random() * 260;
+    const x = (Math.random() - 0.5) * 310;
+    const y = -90 - Math.random() * 190;
     return (
       `<i style="--x:${x.toFixed(0)};--y:${y.toFixed(0)};--r:${(Math.random() * 1440 - 720).toFixed(0)}deg;` +
       `background:${colors[i % colors.length]};animation-delay:${(Math.random() * 0.12).toFixed(2)}s"></i>`
@@ -219,18 +166,17 @@ export default class MatchHud {
   private toggle: HTMLButtonElement | null = null;
   private lastHtml = "";
   private open = false;
-  private lastUpdate = 0;
-  private lastRaised: HudModel["raised"] = null;
+  /** The score drawn last, and when: how a new TIP shows up. */
+  private last: { score: LiveScore; at: number } | null = null;
   private tippedAt = { red: -Infinity, blue: -Infinity };
 
   constructor(private container: HTMLElement) {}
 
-  update(command: Field3dRendererCommand) {
-    const model = getHudModel(command);
+  update(score: LiveScore | null) {
     const now = performance.now();
     const owner = MatchHud.owner;
     const taken = owner !== null && owner.hud !== this && now - owner.lastSeen < 750;
-    if (model === null || taken) {
+    if (score === null || taken) {
       if (this.root !== null) this.root.hidden = true;
       if (this.toggle !== null) this.toggle.hidden = true;
       return;
@@ -241,21 +187,19 @@ export default class MatchHud {
     toggle.textContent = MatchHud.hidden ? "Show scoreboard" : "Hide scoreboard";
     toggle.classList.toggle("needs-show", MatchHud.hidden === true);
     root.hidden = MatchHud.hidden === true;
-    this.watchTips(model, now);
-    const html = hudHtml(model, this.open);
+    const html = hudHtml(score, [...this.tipCallouts(score, now), ...getPills(score)], this.open);
     if (html === this.lastHtml) return;
     this.lastHtml = html;
     this.content.innerHTML = html;
   }
 
-  /** Calls out a HIVE that has just tipped. A jump on the timeline is not a tip, only a change between frames. */
-  private watchTips(model: HudModel, now: number) {
-    const last = this.lastRaised;
-    const live = now - this.lastUpdate < 500;
-    this.lastRaised = model.raised;
-    this.lastUpdate = now;
-    for (const alliance of ["red", "blue"] as const) {
-      if (live && last !== null && model.raised !== null && last[alliance] !== model.raised[alliance]) {
+  /** Calls out a TIP as its points come in. A jump on the timeline is not a TIP, only a change between two frames. */
+  private tipCallouts(score: LiveScore, now: number): Pill[] {
+    const last = this.last;
+    this.last = { score, at: now };
+    const live = last !== null && now - last.at < 500 && Math.abs(score.clock - last.score.clock) < 1;
+    return ALLIANCES.flatMap((alliance) => {
+      if (live && score[alliance].tips > last.score[alliance].tips) {
         this.tippedAt[alliance] = now;
         const burst = document.createElement("div");
         burst.className = "burst " + alliance;
@@ -263,10 +207,9 @@ export default class MatchHud {
         this.root?.append(burst);
         setTimeout(() => burst.remove(), TIP_CALLOUT_MS);
       }
-      if (now - this.tippedAt[alliance] < TIP_CALLOUT_MS) {
-        model.pills.unshift({ text: (alliance === "red" ? "Red" : "Blue") + " HIVE tipped!", tone: alliance });
-      }
-    }
+      const showing = now - this.tippedAt[alliance] < TIP_CALLOUT_MS;
+      return showing ? [{ text: alliance + " HIVE tipped!", tone: alliance }] : [];
+    });
   }
 
   private build(): { root: HTMLElement; toggle: HTMLButtonElement } {

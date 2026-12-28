@@ -29,6 +29,7 @@ import {
   advanceDrive,
   makeDriveState
 } from "../../shared/physics/DriveSim";
+import { LiveScore, NO_POINTS, POINTS, ScoreSide, ballPoints, worldBalls } from "../../shared/physics/FieldScore";
 import {
   Alliance,
   GamePreset,
@@ -37,7 +38,7 @@ import {
   simToLogHeading,
   simToLogTranslation
 } from "../../shared/physics/GamePresets";
-import { MatchInput, MatchRobot, MatchScore } from "../../shared/physics/MatchWorld";
+import { MatchInput, MatchPhase, MatchRobot } from "../../shared/physics/MatchWorld";
 import { FTC_FIELD } from "../../shared/physics/PhysicsEngine";
 import { PartPose, hoodForDistance, robotParts } from "../../shared/physics/RobotModelParts";
 import { ShotLabConfig, applyGamePreset } from "../../shared/physics/ShotLab";
@@ -45,9 +46,9 @@ import { HOLD_LIMIT, TIP_GRAMS, TeleopWorld } from "../../shared/physics/TeleopW
 import { Random } from "../../shared/physics/vector";
 import { DriveSimRendererCommand, DriveSimView, GamepadStatus } from "../../shared/renderers/DriveSimRenderer";
 import TabType from "../../shared/TabType";
+import { TEAM } from "../../shared/team";
 import { createUUID } from "../../shared/util";
 import { Leaderboard } from "../leaderboard/Leaderboard";
-import type { LiveScore, MatchBoard } from "../liveScore";
 import { MultiplayerSession } from "../multiplayer/MultiplayerSession";
 import { OnlineService, isCountedOnline, setCountedOnline } from "../multiplayer/Online";
 import { PoseSmoother, SmoothPose } from "../multiplayer/PoseSmoother";
@@ -437,6 +438,8 @@ export default class DriveSimController implements TabController {
   private lastPadInputMs = 0;
   private gamepadButtons: boolean[] = [];
 
+  /** Seconds of solo practice since the field was last restocked. */
+  private practiceSeconds = 0;
   /** Solo = free practice on your own field; multi = a match in a lobby (online, or you and bots). Not saved: always starts solo. */
   private playMode: "solo" | "multi" = "solo";
   private session: MultiplayerSession | null = null;
@@ -590,6 +593,7 @@ export default class DriveSimController implements TabController {
     this.clearMode = "none";
     this.lastShotTrail = [];
     this.world.reset();
+    this.practiceSeconds = 0;
   }
 
   /** Intake: floor POLLEN under the intake mouth, FLOWER POLLEN under the pollinator wedge (see TeleopWorld). */
@@ -994,6 +998,7 @@ export default class DriveSimController implements TabController {
     const now = performance.now();
     const dt = this.lastFrameMs === null ? 0 : Math.min(0.05, Math.max(0, (now - this.lastFrameMs) / 1000));
     this.lastFrameMs = now;
+    this.practiceSeconds += dt;
     this.refreshShotConfig();
 
     const input = this.readInput();
@@ -1515,34 +1520,54 @@ export default class DriveSimController implements TabController {
   private lastTickMs: number | null = null;
   private lastShotConfigMs = 0;
 
-  /** The match display's numbers for the scoreboard. */
-  private makeBoard(score: MatchScore): MatchBoard {
-    const session = this.session!;
-    const titles: Record<string, string> = {
-      pregame: "Waiting for players",
-      auto: "AUTO",
-      transition: "AUTO Complete",
-      teleop: "TELEOP",
-      post: "Match Complete"
+  /** The scoreboard in solo practice: there is no end, so what lies on the field stays pending and the clock counts up. */
+  private practiceScore(): LiveScore | null {
+    if (this.preset() === null) return null;
+    const me = this.myAlliance();
+    const balls = worldBalls(this.world);
+    const side = (alliance: Alliance): ScoreSide => {
+      const { tips } = this.world.hive(alliance);
+      return {
+        made: { ...NO_POINTS, hive: tips * POINTS.tip },
+        pending: ballPoints(balls[alliance]),
+        tips,
+        toTip: balls[alliance].toTip,
+        names: alliance === me ? [TEAM.number] : []
+      };
     };
-    const names = (alliance: Alliance) =>
-      session.match.robots.filter((r) => r.alliance === alliance).map((r) => (r.bot ? "🤖 " : "") + r.name);
-    const side = (a: MatchScore["red"]) => ({
-      leavePark: a.leavePark,
-      hive: a.hive,
-      flower: a.flower,
-      garden: a.garden,
-      foul: a.foul,
-      total: a.total
-    });
-    const wait = session.view().waitLeft;
+    return { me, period: "PRACTICE", clock: this.practiceSeconds, red: side("red"), blue: side("blue") };
+  }
+
+  /** The scoreboard in a match. */
+  private matchScore(): LiveScore {
+    const session = this.session!;
+    const { match } = session;
+    const score = match.score();
+    const balls = worldBalls(match.world);
+    const periods: Record<MatchPhase, LiveScore["period"]> = {
+      pregame: "PRE-MATCH",
+      auto: "AUTONOMOUS",
+      transition: "TRANSITION",
+      teleop: "TELEOP",
+      post: "FINAL"
+    };
+    const side = (alliance: Alliance): ScoreSide => {
+      const { leavePark, hive, flower, garden, foul, pending, tips } = score[alliance];
+      const robots = match.robots.filter((r) => r.alliance === alliance);
+      return {
+        made: { leavePark, hive, flower, garden, foul },
+        pending,
+        tips,
+        toTip: balls[alliance].toTip,
+        names: robots.map((r) => (r.bot ? "🤖 " : "") + r.name)
+      };
+    };
     return {
-      title: titles[score.phase] ?? "",
-      clockSeconds: score.phase === "pregame" ? wait ?? 0 : score.clock,
-      final: score.final,
-      red: side(score.red),
-      blue: side(score.blue),
-      teams: { red: names("red"), blue: names("blue") }
+      me: this.myAlliance(),
+      period: periods[match.phase],
+      clock: match.phase === "pregame" ? session.view().waitLeft ?? 0 : score.clock,
+      red: side("red"),
+      blue: side("blue")
     };
   }
 
@@ -1618,24 +1643,10 @@ export default class DriveSimController implements TabController {
     const alliance = this.myAlliance();
     const config = match.shotConfig(alliance);
     const solution = mine?.solution ?? { valid: false, exitSpeed: 0, turretYawDeg: 0, distance: 0 };
-    const score = match.score();
-    const board = this.makeBoard(score);
+    const score = this.matchScore();
     const radius = config.piece.diameterM / 2;
     let field3d = this.display3d() ? this.field3d.getCommand() : null;
     if (field3d !== null) {
-      const liveScore: LiveScore = {
-        board,
-        elapsed: match.elapsed(),
-        tips: 0,
-        tipPoints: 0,
-        leave: false,
-        park: false,
-        final: score.final,
-        total: 0,
-        cellBalls: 0,
-        shots: 0,
-        alliance
-      };
       // RED / BLUE over every robot instead of names
       const tags = [
         ...(mine !== undefined
@@ -1647,7 +1658,7 @@ export default class DriveSimController implements TabController {
           me: false
         }))
       ];
-      field3d = { ...field3d, liveScore, tags };
+      field3d = { ...field3d, liveScore: score, tags };
     }
     const view = session.view();
     return {
@@ -1681,8 +1692,8 @@ export default class DriveSimController implements TabController {
       })),
       match: {
         status: view.status,
-        phase: score.phase,
-        board,
+        phase: match.phase,
+        score,
         me: alliance,
         roster: view.roster
       },
@@ -1878,7 +1889,7 @@ export default class DriveSimController implements TabController {
       feed: this.feed.map((f) => ({ text: f.text, hit: f.hit, age: s.time - f.time })),
       others: [],
       match: null,
-      field3d: this.display3d() ? this.field3d.getCommand() : null,
+      field3d: this.display3d() ? { ...this.field3d.getCommand(), liveScore: this.practiceScore() } : null,
       world: {
         tips: { red: this.world.hives[0].tips, blue: this.world.hives[1].tips },
         upCellGrams: this.world.cellLoad(alliance, this.world.upCell(alliance)).grams,

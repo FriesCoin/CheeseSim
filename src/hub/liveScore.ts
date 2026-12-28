@@ -7,24 +7,31 @@
 /**
  * Live match score for a BioBuzz robot-code sim run, recomputed at the playhead and drawn over the 3D field.
  *
- * AUTO points from the Competition Manual (Table 10-2), which the robot repo's game.md also lists:
- *   LEAVE 3 (no longer touching the perimeter wall), PARK 5 (touching your LOADING ZONE), HIVE TIP 20.
- * Balls in a CELL (2 each) and FLOWER/GARDEN points only count in TELEOP, so they are shown as a count
- * but add no points to an AUTO score.
+ * In AUTO only HIVE TIPs are made at once. LEAVE (no longer touching the perimeter wall) and PARK (touching your LOADING
+ * ZONE) are judged from the robot's actual pose when AUTO ends, so before then they are pending: what they would be if AUTO
+ * ended now. Balls in the CELL and the GARDEN stay pending: they only count at the end of the match.
  *
- * Tips count both HIVEs' counters, like the Multisim compare panel. LEAVE and PARK are assessed at the
- * end of AUTO from the robot's actual pose, so before then they are PROVISIONAL: what they would be if AUTO ended now
- * (they can turn off again if the robot goes back to the wall or out of the zone).
+ * Tips count both HIVEs' counters, like the Multisim compare panel.
  */
 
+import { grabPose3d, grabTranslation3dArray } from "../shared/geometry";
 import LoggableType from "../shared/log/LoggableType";
 import { applyKeyPrefix } from "../shared/log/LogKeyUtils";
-import { BIOBUZZ } from "../shared/physics/GamePresets";
+import {
+  AUTO_SECONDS,
+  HivePose,
+  LiveScore,
+  NO_POINTS,
+  POINTS,
+  ScoreSide,
+  ballPoints,
+  countBalls
+} from "../shared/physics/FieldScore";
+import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
+import { TEAM } from "../shared/team";
 import { getMultisimSummary } from "./multisimStats";
 
 const IN = 0.0254;
-
-export const POINTS = { leave: 3, park: 5, tip: 20 };
 
 /** Inner wall face from the field CAD (game.md): 70.674 in from center, not the nominal 72. */
 const WALL_HALF = 70.674 * IN;
@@ -32,57 +39,18 @@ const WALL_HALF = 70.674 * IN;
 const WALL_TOUCH = 1.5 * IN;
 /** The robot starts in an 18 in cube (R102). */
 const ROBOT_HALF = 9 * IN;
-const AUTO_SECONDS = 30;
 
 const K = {
   robotX: "RealOutputs/Field/Robot/translation/x",
   robotY: "RealOutputs/Field/Robot/translation/y",
   robotRot: "RealOutputs/Field/Robot/rotation/value",
   redTips: "RealOutputs/Sim/Hive/redTips",
-  blueTips: "RealOutputs/Sim/Hive/blueTips"
-};
-
-/** One alliance's row values on the match display. */
-export type BoardSide = {
-  leavePark: number;
-  hive: number;
-  flower: number;
-  garden: number;
-  foul: number;
-  total: number;
-};
-
-/**
- * A full match's scoreboard (Drive Competition multiplayer / bot matches): both alliances, their teams, the period and clock.
- * When a LiveScore carries one, the scoreboard shows it instead of the single-robot AUTO score.
- */
-export type MatchBoard = {
-  /** "AUTO", "TELEOP", "AUTO Complete", "Match Complete", ... */
-  title: string;
-  clockSeconds: number;
-  final: boolean;
-  red: BoardSide;
-  blue: BoardSide;
-  /** Up to two names per alliance (plain text, escaped when drawn). */
-  teams: { red: string[]; blue: string[] };
-};
-
-export type LiveScore = {
-  board?: MatchBoard;
-  /** Seconds since AUTO started (can be negative before it). */
-  elapsed: number;
-  tips: number;
-  tipPoints: number;
-  leave: boolean;
-  park: boolean;
-  /** True once AUTO is over, so LEAVE and PARK are final. */
-  final: boolean;
-  /** Points banked (tips) + LEAVE and PARK if true right now. */
-  total: number;
-  /** Balls scored through a CELL mouth so far (worth 1 each only at the end of TELEOP). */
-  cellBalls: number;
-  shots: number;
-  alliance: "red" | "blue";
+  blueTips: "RealOutputs/Sim/Hive/blueTips",
+  hiveRed: "RealOutputs/Field/HiveRed",
+  hiveBlue: "RealOutputs/Field/HiveBlue",
+  pollen: "RealOutputs/Field/Pollen",
+  nectarRed: "RealOutputs/Field/NectarRed",
+  nectarBlue: "RealOutputs/Field/NectarBlue"
 };
 
 /** Times (absolute) each step of a counter happened. */
@@ -111,7 +79,7 @@ function tipTimes(prefix: string): number[] {
 }
 
 type PoseState = { t: number; touchingWall: boolean; inLoadingZone: boolean };
-type PoseSeries = { alliance: "red" | "blue"; states: PoseState[] };
+type PoseSeries = { alliance: Alliance; states: PoseState[] };
 const poseCache = new Map<string, { keyCount: number; sampleCount: number; series: PoseSeries }>();
 
 /**
@@ -179,6 +147,23 @@ function stateAt(series: PoseSeries, time: number): PoseState | null {
   return found < 0 ? null : series.states[found];
 }
 
+/** The balls in each CELL and GARDEN at `time`, or null when the log doesn't have the HIVEs' poses. */
+function ballsAt(prefix: string, time: number) {
+  const hive = (key: string): HivePose | null => {
+    const full = applyKeyPrefix(prefix, key);
+    if (window.log.getType(full + "/translation/x") !== LoggableType.Number) return null;
+    const { translation, rotation } = grabPose3d(window.log, full, time)[0].pose;
+    // All zeros: the log's first pose comes later
+    return rotation.some((v) => v !== 0) ? { translation, quaternion: rotation } : null;
+  };
+  const balls = (key: string) =>
+    grabTranslation3dArray(window.log, applyKeyPrefix(prefix, key), time).map((ball) => ball.pose.translation);
+  const red = hive(K.hiveRed);
+  const blue = hive(K.hiveBlue);
+  if (red === null || blue === null) return null;
+  return countBalls({ red, blue }, balls(K.pollen), [...balls(K.nectarRed), ...balls(K.nectarBlue)]);
+}
+
 /** Live score at `time` for the run under `prefix`, or null when it isn't a robot-code sim log. */
 export function getLiveScore(prefix: string, time: number): LiveScore | null {
   const summary = getMultisimSummary(prefix);
@@ -189,22 +174,29 @@ export function getLiveScore(prefix: string, time: number): LiveScore | null {
   const series = getPoseSeries(prefix, summary.start);
   // Judged where the robot is now; after AUTO ends, where it was when AUTO ended
   const state = stateAt(series, Math.min(time, summary.start + AUTO_SECONDS));
-  const leave = state !== null && !state.touchingWall;
-  const park = state !== null && state.inLoadingZone;
-
+  const leavePark =
+    state === null ? 0 : (state.touchingWall ? 0 : POINTS.leave) + (state.inLoadingZone ? POINTS.park : 0);
+  const judged = elapsed >= AUTO_SECONDS;
   const tips = tipTimes(prefix).filter((t) => t <= time + 1e-9 && t - summary.start <= AUTO_SECONDS + 1e-6).length;
-  const tipPoints = tips * POINTS.tip;
-  const total = tipPoints + (leave ? POINTS.leave : 0) + (park ? POINTS.park : 0);
+  const balls = ballsAt(prefix, time);
+
+  // One robot in a sim log: its alliance makes the points
+  const side = (alliance: Alliance): ScoreSide => {
+    const ours = alliance === series.alliance;
+    const field = balls?.[alliance];
+    return {
+      made: { ...NO_POINTS, leavePark: ours && judged ? leavePark : 0, hive: ours ? tips * POINTS.tip : 0 },
+      pending: { ...ballPoints(field), leavePark: ours && !judged ? leavePark : 0 },
+      tips: ours ? tips : 0,
+      toTip: field?.toTip ?? null,
+      names: ours ? [TEAM.number] : []
+    };
+  };
   return {
-    elapsed,
-    tips,
-    tipPoints,
-    leave,
-    park,
-    final: elapsed >= AUTO_SECONDS,
-    total,
-    cellBalls: summary.scoreTimes.filter((t) => t <= time + 1e-9).length,
-    shots: summary.launchTimes.filter((t) => t <= time + 1e-9).length,
-    alliance: series.alliance
+    me: series.alliance,
+    period: "AUTONOMOUS",
+    clock: Math.max(0, Math.min(AUTO_SECONDS, AUTO_SECONDS - elapsed)),
+    red: side("red"),
+    blue: side("blue")
   };
 }

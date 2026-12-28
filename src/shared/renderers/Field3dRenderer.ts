@@ -4,10 +4,10 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-import type { LiveScore } from "../../hub/liveScore";
 import { CoordinateSystem } from "../CheeseScopeAssets";
 import { AnnotatedPose3d, ModuleVelocity } from "../geometry";
 import { MechanismState } from "../log/LogMechanismState";
+import type { LiveScore } from "../physics/FieldScore";
 import Field3dRendererImpl from "./Field3dRendererImpl";
 import MatchHud from "./MatchHud";
 import TabRenderer from "./TabRenderer";
@@ -141,7 +141,7 @@ export default class Field3dRenderer implements TabRenderer {
     this.updateImplementation();
     this.look?.update();
     this.implementation?.render(command);
-    this.matchHud.update(command);
+    this.matchHud.update(command.liveScore ?? null);
   }
 }
 
@@ -155,7 +155,7 @@ export type Field3dRendererCommand = {
   cameraOverride: AnnotatedPose3d | null;
   autoDriverStation: number;
   allRobotModels: string[];
-  /** Live BioBuzz match score at the playhead (null when the log is not a robot-code sim run). */
+  /** The BIOBUZZ scoreboard (null = none: not a sim, or nothing to score). */
   liveScore?: LiveScore | null;
   /** Camera POV tab: a camera mounted on the primary robot (robot frame, +X forward, +Y left, +Z up). */
   povCamera?: Field3dRendererCommand_PovCamera | null;

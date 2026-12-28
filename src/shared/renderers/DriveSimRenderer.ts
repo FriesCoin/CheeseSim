@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-import type { MatchBoard } from "../../hub/liveScore";
+import { LiveScore, totalPoints } from "../physics/FieldScore";
 import { themeColor, uiFont, withAlpha } from "../themeColors";
 import TabRenderer from "./TabRenderer";
 
@@ -75,7 +75,7 @@ export type DriveSimRendererCommand = {
   match: {
     status: string;
     phase: "pregame" | "auto" | "transition" | "teleop" | "post";
-    board: MatchBoard;
+    score: LiveScore;
     me: "red" | "blue";
     roster: { slot: number; name: string; alliance: "red" | "blue"; bot: boolean; me: boolean }[];
   } | null;
@@ -417,14 +417,14 @@ export default class DriveSimRenderer implements TabRenderer {
           match.phase +
           '">' +
           '<span class="ms blue">' +
-          match.board.blue.total +
+          totalPoints(match.score.blue.made) +
           "</span>" +
           '<span class="mt">' +
           esc(match.status) +
           (match.phase === "auto" ? " · your robot is driving itself" : "") +
           "</span>" +
           '<span class="ms red">' +
-          match.board.red.total +
+          totalPoints(match.score.red.made) +
           "</span>" +
           '<span class="you ' +
           match.me +
@@ -621,9 +621,9 @@ export default class DriveSimRenderer implements TabRenderer {
   ) {
     const match = command.match;
     if (match === null) return;
-    const seconds = Math.ceil(Math.max(0, match.board.clockSeconds) - 1e-9);
+    const seconds = Math.ceil(match.score.clock - 1e-9);
     const clock = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-    const text = match.board.title + " " + clock;
+    const text = match.score.period + " " + clock;
     ctx.font = uiFont(13, 700);
     const mid = Math.max(ctx.measureText(text).width, 90) + 24;
     const box = 54;
@@ -641,8 +641,8 @@ export default class DriveSimRenderer implements TabRenderer {
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#fff";
     ctx.font = uiFont(17, 700);
-    ctx.fillText(String(match.board.blue.total), x0 + box / 2, y0 + 15);
-    ctx.fillText(String(match.board.red.total), x0 + box + mid + box / 2, y0 + 15);
+    ctx.fillText(String(totalPoints(match.score.blue.made)), x0 + box / 2, y0 + 15);
+    ctx.fillText(String(totalPoints(match.score.red.made)), x0 + box + mid + box / 2, y0 + 15);
     ctx.fillStyle = colors.text;
     ctx.font = uiFont(13, 700);
     ctx.fillText(text, x0 + box + mid / 2, y0 + 15);

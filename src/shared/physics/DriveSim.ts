@@ -200,7 +200,7 @@ function clampMagnitude(x: number, y: number, max: number): [number, number] {
 /** Robot footprint corners in the field frame. */
 export function robotCorners(
   state: { x: number; y: number; heading: number },
-  config: DrivetrainConfig
+  config: Pick<DrivetrainConfig, "length" | "width" | "frameOffset">
 ): [number, number][] {
   const c = Math.cos(state.heading);
   const s = Math.sin(state.heading);

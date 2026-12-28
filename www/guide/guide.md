@@ -85,14 +85,18 @@ What you're seeing: our robot (the team CAD model, or the one you imported), the
 shot.
 
 **Live score:** the bar at the bottom of the 3D Field is the scoreboard: red on the left, blue on the right, and the period
-and clock in the middle. It adds up the points as the run plays: HIVE TIP +20 each, LEAVE +3, PARK +5.
+and clock in the middle. Your alliance has a white border and says **YOU**. You see the same bar in the Drive Sim and the
+Drive Competition.
 
+- **The big number is the points made.** Nothing can take these away any more: 20 for each HIVE TIP, and everything else
+  once it has been judged.
 - **More to tip:** under each score, how many more POLLEN tip that HIVE. When one tips, the bar says so.
-- **Breakdown:** click the clock to see the points for LEAVE + PARK, HIVE, FLOWER, GARDEN and FOUL. FLOWER, GARDEN and FOUL
-  stay 0 in an auto run: they only score in TELEOP.
+- **Pending:** what your alliance would add if it ended now. Balls in your raised CELL (2 each) and your GARDEN (1 each)
+  only count at the end of the match, LEAVE (3) and PARK (5) at the end of AUTO, and PARK again at the end of the match.
+- **NECTAR:** locked until your first TIP. Each TIP lets your drive team bring in 1, and in the last minute all of it.
+- **Breakdown:** click the clock to see where the points come from, with what is still pending next to them.
 - **Move or hide it:** drag it anywhere, double-click to put it back, or press **Hide scoreboard** at the bottom right.
 
-LEAVE and PARK are really judged at the end of AUTO, so before then they show what the robot would get if AUTO ended now.
 The score follows the timeline, so scrubbing back lowers it too.
 
 <a id="compare"></a>
@@ -251,7 +255,11 @@ happens, just like on the real robot.
 **Two controllers:** press **Start + A** for gamepad1 or **Start + B** for gamepad2, like on the Driver Station. With one
 controller, use this to try the second driver's buttons.
 
-**New match** restocks the field, reloads the robot and puts it on its start spot. **Put robot back** only moves the
+**The scoreboard** follows your OpMode. **▶ START** begins a match at 0 points with the clock at 0:30 for an autonomous or
+2:00 for a TeleOp. Start a TeleOp after an autonomous and it carries on from those points, like a real match. **■ STOP**
+holds the clock. When TeleOp's two minutes are up the score is final.
+
+**New match** restocks the field, starts the score over, reloads the robot and puts it on its start spot. **Put robot back** only moves the
 robot. Your code isn't told, like when you pick up the real one. **Start spot** picks the alliance side, or your own spot.
 
 ### Set up your robot (Hardware page)

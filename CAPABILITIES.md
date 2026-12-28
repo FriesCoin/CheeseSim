@@ -29,7 +29,7 @@ CheeseScope is the robot log viewer, field visualizer, and simulator built for *
 
 - Open logs from the BioBuzz-2026 robot-code sim (AutoMax / AutoMaxBlue) and they load automatically.
 - Sim tabs set themselves up for you; playback starts at the auto's start.
-- **Live score** scoreboard during playback (HIVE tips, leave, park), with how many more POLLEN tip each HIVE.
+- **Live scoreboard** in playback, the Drive Sim and the Drive Competition: points made, points still pending, the period and clock, and how many more POLLEN tip each HIVE.
 - FLOWER pickup animations and HIVEs that tip as POLLEN and NECTAR go in.
 - See where shots missed, with the real misses shown in the log.
 

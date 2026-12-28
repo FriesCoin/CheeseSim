@@ -41,9 +41,9 @@ import {
   resolveObstacles,
   resolveWalls,
   backToPose,
-  robotCorners,
   stepDrive
 } from "./DriveSim";
+import { ENDGAME_SECONDS, NO_POINTS, Points, inLoadingZone, totalPoints, touchingWall } from "./FieldScore";
 import { Alliance, BIOBUZZ, HiveCell, cellMouth, simToLogTranslation } from "./GamePresets";
 import { FTC_FIELD } from "./PhysicsEngine";
 import { POLLEN_RADIUS } from "./PiecePhysics";
@@ -63,17 +63,17 @@ export const TRANSITION_SECONDS = 0;
 export const TELEOP_SECONDS = 90;
 /** Results stay up this long before the next match. */
 export const POST_SECONDS = 12;
-/** End-of-match PARK is shown (provisionally) in the last this-many seconds, like the endgame cue. */
-const ENDGAME_SECONDS = 20;
 
-/** Table 10-2. MINOR_FOUL is not in game.md: 5 is the usual FTC minor foul, check the manual before trusting it. */
+/**
+ * Table 10-2, except that a ball left in a CELL is worth 1 here and 2 in the manual (FieldScore.POINTS). Matches and their
+ * leaderboard are shared with SolversScope players, and every app in a match has to show the same score: change it only
+ * together with them. MINOR_FOUL is not in game.md: 5 is the usual FTC minor foul, check the manual before trusting it.
+ */
 export const MATCH_POINTS = { leave: 3, park: 5, tip: 20, cellBall: 1, garden: 1, minorFoul: 5 };
 /** G421: an opponent held against the field for this long is a PIN. */
 const PIN_SECONDS = 3;
 const MAX_ROBOTS = 4;
 const SUBSTEP = 0.005;
-/** Closer to the wall than this counts as touching it (same as liveScore). */
-const WALL_TOUCH = 1.5 * IN;
 const PRECISE_CLEAR_RATE = 2.5;
 const FAST_CLEAR_RATE = 6;
 const FIRE_RATE = 3;
@@ -168,13 +168,11 @@ export interface MatchEvent {
   time: number;
 }
 
-export interface AllianceScore {
-  leavePark: number;
-  hive: number;
-  flower: number;
-  garden: number;
-  foul: number;
+/** Points made so far (at the end of the match: the final score). */
+export interface AllianceScore extends Points {
   total: number;
+  /** What the period or the match ending now would add. Nothing once it's over. */
+  pending: Points;
   tips: number;
   cellBalls: number;
 }
@@ -243,25 +241,6 @@ export function startPose(alliance: Alliance, index: number, config: DrivetrainC
 /** Which slot of its alliance a robot is (0 or 1), from the roster order. */
 function allianceIndex(robots: MatchRobot[], robot: MatchRobot): number {
   return robots.filter((r) => r.alliance === robot.alliance && r.slot < robot.slot).length;
-}
-
-function touchingWall(state: { x: number; y: number; heading: number }, config: DrivetrainConfig): boolean {
-  const limit = FTC_FIELD.halfX - WALL_TOUCH;
-  return robotCorners(state, config).some((p) => Math.abs(p[0]) >= limit || Math.abs(p[1]) >= limit);
-}
-
-function inLoadingZone(state: { x: number; y: number; heading: number }, config: DrivetrainConfig, alliance: Alliance) {
-  const zone = BIOBUZZ.zones.find((z) => z.kind === "loading" && z.alliance === alliance);
-  if (zone === undefined) return false;
-  const corners = robotCorners(state, config);
-  const xs = corners.map((p) => p[0]);
-  const ys = corners.map((p) => p[1]);
-  return (
-    Math.max(...xs) >= zone.minX &&
-    Math.min(...xs) <= zone.maxX &&
-    Math.max(...ys) >= zone.minY &&
-    Math.min(...ys) <= zone.maxY
-  );
 }
 
 export function shotPathPosition(shot: FlyingShot, age: number): [number, number, number] | null {
@@ -861,43 +840,37 @@ export class MatchWorld {
   }
 
   /**
-   * The score as the match display shows it now. Like the AUTO scoreboard, LEAVE / PARK are provisional (what they'd be
-   * if the period ended now) until assessed; CELL and GARDEN balls count what is there now until the match ends.
+   * The score as the match display shows it now. LEAVE and PARK are pending until assessed (what they'd be if the period
+   * ended now), and so are the balls in the CELLs and GARDENs until the match is over.
    */
   score(): MatchScore {
     const e = this.elapsed();
     const inMatch = this.phase !== "pregame";
+    const auto = this.phase === "auto";
     const endgame = this.phase === "teleop" && this.teleopRemaining() <= ENDGAME_SECONDS;
     const side = (alliance: Alliance, index: 0 | 1): AllianceScore => {
-      let leavePark = 0;
-      if (inMatch) {
-        for (const robot of this.robots.filter((r) => r.alliance === alliance)) {
-          const leave = robot.leave ?? (this.phase === "auto" ? !touchingWall(robot.state, robot.drivetrain) : false);
-          const autoPark =
-            robot.autoPark ?? (this.phase === "auto" ? inLoadingZone(robot.state, robot.drivetrain, alliance) : false);
-          const endPark = robot.endPark ?? (endgame ? inLoadingZone(robot.state, robot.drivetrain, alliance) : false);
-          leavePark +=
-            (leave ? MATCH_POINTS.leave : 0) + (autoPark ? MATCH_POINTS.park : 0) + (endPark ? MATCH_POINTS.park : 0);
-        }
-      }
+      const made: Points = { ...NO_POINTS };
+      const pending: Points = { ...NO_POINTS };
       const tips = inMatch ? this.world.hive(alliance).tips : 0;
       const cellBalls = !inMatch ? 0 : this.finals !== null ? this.finals[index] : this.world.upCellCount(alliance);
       const gardenBalls = !inMatch ? 0 : this.finals !== null ? this.finals[2 + index] : this.gardenCount(alliance);
-      // The 3 staged NECTAR start in the up CELL: they only count once TELEOP has started
-      const cellPoints = this.phase === "auto" || this.phase === "transition" ? 0 : cellBalls * MATCH_POINTS.cellBall;
-      const gardenPoints = this.phase === "auto" || this.phase === "transition" ? 0 : gardenBalls * MATCH_POINTS.garden;
-      const hive = tips * MATCH_POINTS.tip + cellPoints;
-      const foul = this.fouls[index];
-      return {
-        leavePark,
-        hive,
-        flower: 0,
-        garden: gardenPoints,
-        foul,
-        total: leavePark + hive + gardenPoints + foul,
-        tips,
-        cellBalls
-      };
+      const robots = inMatch ? this.robots.filter((r) => r.alliance === alliance) : [];
+      for (const { state, drivetrain, leave, autoPark, endPark } of robots) {
+        // `now` = what it would be if the period ended now, for as long as it hasn't been assessed
+        const add = (assessed: boolean | null, now: boolean, points: number) => {
+          if (assessed ?? now) (assessed === null ? pending : made).leavePark += points;
+        };
+        const parked = (auto || endgame) && inLoadingZone(state, drivetrain, alliance);
+        add(leave, auto && !touchingWall(state, drivetrain), MATCH_POINTS.leave);
+        add(autoPark, auto && parked, MATCH_POINTS.park);
+        add(endPark, endgame && parked, MATCH_POINTS.park);
+      }
+      const balls = this.finals !== null ? made : pending;
+      balls.hive = cellBalls * MATCH_POINTS.cellBall;
+      balls.garden = gardenBalls * MATCH_POINTS.garden;
+      made.hive += tips * MATCH_POINTS.tip;
+      made.foul = this.fouls[index];
+      return { ...made, total: totalPoints(made), pending, tips, cellBalls };
     };
     let clock = 0;
     if (this.phase === "auto") clock = AUTO_SECONDS - e;
