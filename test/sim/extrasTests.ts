@@ -1,0 +1,233 @@
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/** Checks the Drive Sim's extras: shot records, run statistics, replay and ghost (`npm run test:extras`). */
+
+import { BIOBUZZ, cellMouth, simToLogTranslation } from "../../src/shared/physics/GamePresets";
+import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
+import RunRecorder, { GhostWriter, ghostPose, readGhost } from "../../src/shared/physics/robotsim/RunRecorder";
+import RunStats, { advice } from "../../src/shared/physics/robotsim/RunStats";
+import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
+
+let failed = 0;
+function check(name: string, ok: boolean, detail = "") {
+  if (!ok) failed++;
+  console.log((ok ? "PASS " : "FAIL ") + name + (detail === "" ? "" : "  " + detail));
+}
+const near = (a: number, b: number, slack: number) => Math.abs(a - b) <= slack;
+
+// A robot that drives a while, then shoots its preloads
+const setup = teamRobot();
+const sim = new RobotSim(setup, BIOBUZZ.starts.blue, 7);
+const views: RobotSimView[] = [];
+const devices = (kind: string) =>
+  setup.mechanisms.filter((m) => m.kind === kind).flatMap((m) => m.drives.map((d) => d.device));
+const run = (seconds: number) => {
+  for (let t = 0; t < seconds; t += 0.015) {
+    sim.advance(0.015);
+    views.push(sim.view());
+  }
+};
+run(0.2);
+const wheels = setup.mechanisms.filter((m) => m.kind === "wheel").flatMap((m) => m.drives);
+for (const w of wheels) sim.jog(w.device, w.flip ? -0.6 : 0.6);
+run(1.2);
+for (const w of wheels) sim.jog(w.device, 0);
+run(0.8);
+for (const d of devices("flywheel")) sim.jog(d, 0);
+const flywheel = setup.mechanisms.find((m) => m.kind === "flywheel")!;
+for (const d of flywheel.drives) sim.jog(d.device, d.flip ? -0.9 : 0.9);
+run(2.5);
+const wheelSpeed = views[views.length - 1].mech[flywheel.id][1];
+if (wheelSpeed < 0) for (const d of flywheel.drives) sim.jog(d.device, d.flip ? 0.9 : -0.9);
+run(2.5);
+const gate = setup.mechanisms.find((m) => m.kind === "gate");
+const gateRule = setup.balls.gates[0];
+if (gate !== undefined && gateRule !== undefined) {
+  const middle = (gateRule.openFrom + gateRule.openTo) / 2;
+  for (const d of gate.drives)
+    sim.jog(d.device, d.atUs + (((middle - d.atPos) * (d.flip ? -1 : 1) * d.ratio) / 300) * 2000);
+}
+const roller = setup.mechanisms.find((m) => m.kind === "roller")!;
+for (const d of roller.drives) sim.jog(d.device, d.flip ? -1 : 1);
+run(1.5);
+if (views[views.length - 1].fired === 0) {
+  for (const d of roller.drives) sim.jog(d.device, d.flip ? 1 : -1);
+  run(1.5);
+}
+run(3);
+const end = views[views.length - 1];
+
+check("the robot shot its preloads", end.fired > 0, end.fired + " fired");
+check("every shot has a record", end.shots.length === Math.min(16, end.fired));
+check(
+  "every shot's record says how it ended",
+  end.shots.every((s) => s.result !== "air" && s.end > s.t),
+  end.shots.map((s) => s.result).join(" ")
+);
+const scoredShots = end.shots.filter((s) => s.result === "red" || s.result === "blue").length;
+check("records agree with the scored counter", scoredShots === end.scored, scoredShots + " / " + end.scored);
+check(
+  "a view's records don't change afterwards",
+  views.some((v) => v.shots.some((s) => s.result === "air"))
+);
+
+// A shot measured on the real robot (robotSimTests.ts has them all): it scores, and its record says for whom
+{
+  const mouth = cellMouth("blue", "rear").center;
+  const spot = { x: mouth[0] + 0.763, y: mouth[1] + 1.1, headingDeg: (Math.atan2(-1.1, -0.763) * 180) / Math.PI };
+  const good = new RobotSim(setup, spot, 3);
+  const inside = good as any;
+  inside.byId.get(setup.balls.shooter.turret).q = 0;
+  inside.byId.get(setup.balls.shooter.hood).q = ((0.61 - 0.452) * 85 * Math.PI) / 180;
+  inside.byId.get(setup.balls.shooter.flywheel).w = ((1975 / 28) * 2 * Math.PI) / 0.769;
+  inside.launch();
+  for (let i = 0; i < 2500 && inside.flights.length > 0; i++) inside.fly(0.001);
+  const [shot] = good.view().shots;
+  check("a shot into blue's CELL is blue's", good.view().scored === 1 && shot.result === "blue", shot.result);
+  const [x, y] = simToLogTranslation([spot.x, spot.y]);
+  check("it says where it was taken from", near(shot.from[0], x, 1e-9) && near(shot.from[1], y, 1e-9));
+  good.newMatch();
+  inside.byId.get(setup.balls.shooter.flywheel).w = 400;
+  inside.launch();
+  check("shot numbers carry on after a restock", good.view().shots.length === 1 && good.view().shots[0].id === 2);
+}
+
+// Statistics
+{
+  const stats = new RunStats("blue");
+  for (const v of views) stats.update(v);
+  const s = stats.summary();
+  const first = views[0].pose;
+  check("time adds up", near(s.seconds, end.t - views[0].t, 0.03), s.seconds.toFixed(2) + " s");
+  check(
+    "it drove",
+    s.distance > 0.1 && s.topSpeed > 0.2,
+    s.distance.toFixed(2) + " m, " + s.topSpeed.toFixed(2) + " m/s"
+  );
+  check(
+    "the distance is at least the straight line",
+    s.distance >= Math.hypot(end.pose[0] - first[0], end.pose[1] - first[1]) - 0.01
+  );
+  check("shots are all counted", s.made + s.gifted + s.missed === end.fired);
+  check("one volley", s.cycle === null && near(s.volley ?? 0, end.fired, 0));
+  check("the battery sagged", s.lowestVolts < setup.battery.volts && s.peakAmps > 5, s.lowestVolts.toFixed(1) + " V");
+  // The same views twice, as after a restart of the page's own clock: nothing counts double
+  for (const v of views.slice(-20)) stats.update({ ...v });
+  check("going back in time adds nothing", near(stats.summary().seconds, s.seconds, 0.31));
+}
+{
+  // A made-up run with every problem in it
+  const stats = new RunStats("red");
+  const base = views[0];
+  const shot = (id: number, t: number, result: "red" | "blue" | "floor") => ({
+    id,
+    t,
+    end: t + 0.8,
+    from: [id * 0.1, 0] as [number, number],
+    yaw: 0,
+    speed: 8,
+    result
+  });
+  const shots = [
+    shot(101, 2, "red"),
+    shot(102, 2.2, "floor"),
+    shot(103, 20, "floor"),
+    shot(104, 20.3, "floor"),
+    shot(105, 20.5, "blue")
+  ];
+  for (let i = 0; i <= 3000; i++) {
+    const t = i / 100;
+    stats.update({
+      ...base,
+      t,
+      speed: [0, 0, 0],
+      volts: t > 10 && t < 11 ? 6.4 : 12.5,
+      brownout: t > 10 && t < 11,
+      motors: { intake: [1, 9, t < 5 ? 0 : 300] },
+      tips: [t >= 21 ? base.tips[0] + 1 : base.tips[0], base.tips[1]],
+      shots: shots.filter((s) => s.t <= t)
+    });
+  }
+  const s = stats.summary();
+  check("hits, misses and gifts are told apart", s.made === 1 && s.missed === 3 && s.gifted === 1);
+  check("the cycle is from the end of a volley to the next", near(s.cycle ?? 0, 17.8, 0.01), String(s.cycle));
+  check("the TIP's time is known", s.tips === 1 && near(s.tipTimes[0], 21, 0.02));
+  check("stalls are found", s.stalls.length === 1 && s.stalls[0][0] === "intake" && near(s.stalls[0][1], 5, 0.05));
+  const said = advice(s, "red", 10);
+  check("advice starts with the brownout", said[0].includes("6.4 V") && said[0].includes("1.0 s"), said[0]);
+  check(
+    "advice names the wrong HIVE",
+    said.some((a) => a.includes("blue HIVE"))
+  );
+  check(
+    "advice names the stalled motor",
+    said.some((a) => a.startsWith("intake"))
+  );
+  check("advice keeps to its limit", advice(s, "red").length === 3);
+  check("no advice about a run that hardly started", advice({ ...s, seconds: 3 }, "red").length === 0);
+}
+
+// Replay
+{
+  const recorder = new RunRecorder(200);
+  check("an empty recorder has nothing to show", recorder.isEmpty() && recorder.at(1) === null);
+  views.forEach((v) => recorder.add(v.t, v));
+  let worst = 0;
+  let same = true;
+  for (const v of views) {
+    const back = recorder.at(v.t)!;
+    for (const key of ["pollen", "held", "nectarRed", "nectarBlue", "lastShot"] as const) {
+      same &&= back[key].length === v[key].length;
+      v[key].forEach((p, i) => p.forEach((n, k) => (worst = Math.max(worst, Math.abs(n - back[key][i][k])))));
+    }
+    same &&= back.fired === v.fired && back.tips[0] === v.tips[0] && back.parts.length === v.parts.length;
+    worst = Math.max(worst, Math.abs(back.pose[0] - v.pose[0]), Math.abs(back.pose[1] - v.pose[1]));
+  }
+  check("a replay shows the same field", same && worst < 1e-4, (worst * 1000).toFixed(3) + " mm off at most");
+  check(
+    "a moment is small",
+    recorder.bytes() / views.length < 1500,
+    (recorder.bytes() / views.length).toFixed(0) + " bytes"
+  );
+  const middle = recorder.at((views[40].t + views[41].t) / 2)!;
+  const x = (views[40].pose[0] + views[41].pose[0]) / 2;
+  check("slow motion glides between moments", near(middle.pose[0], x, 2e-4));
+  check("before the start is the start", near(recorder.at(-5)!.t, views[0].t, 1e-9));
+  check("after the end is the end", near(recorder.at(1e6)!.t, end.t, 1e-9));
+  const short = new RunRecorder(2);
+  views.forEach((v) => short.add(v.t, v));
+  check("old moments are dropped", near(short.end() - short.start(), 2, 0.05));
+}
+
+// Ghost
+{
+  const writer = new GhostWriter();
+  // Turning through half a turn, where the heading's sign flips
+  for (let t = 0; t <= 10; t += 0.015) writer.add(t, [t / 10, -t / 10, 3 + t * 0.1]);
+  const ghost = readGhost(JSON.parse(JSON.stringify(writer.finish(120, "2026-12-28"))));
+  check("a ghost survives being saved", ghost !== null && ghost.score === 120);
+  const at = ghostPose(ghost!, 5)!;
+  check("the ghost is where the robot was", near(at[0], 0.5, 0.005) && near(at[1], -0.5, 0.005));
+  let smooth = true;
+  let last = ghostPose(ghost!, 0)!;
+  for (let t = 0.01; t < 9.8; t += 0.01) {
+    const now = ghostPose(ghost!, t)!;
+    const turn = now[2] - last[2];
+    smooth &&= Math.abs(turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI))) < 0.05;
+    last = now;
+  }
+  check("the ghost doesn't spin when its heading wraps", smooth);
+  check(
+    "there is no ghost before START or after the end",
+    ghostPose(ghost!, -1) === null && ghostPose(ghost!, 60) === null
+  );
+  check("junk isn't a ghost", readGhost({ score: 1, xyh: [1, 2] }) === null && readGhost("x") === null);
+}
+check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1);
+
+console.log(failed === 0 ? "\nAll passed" : "\n" + failed + " FAILED");
+if (failed > 0) process.exit(1);

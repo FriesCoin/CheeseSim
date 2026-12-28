@@ -77,6 +77,22 @@ export interface SensorFrame {
 type Quaternion = [number, number, number, number];
 
 /** What the tab shows and logs, positions already in the FTC log frame. */
+/** One POLLEN shot: where the robot was and what became of it. */
+export interface ShotRecord {
+  /** Counts up from 1 for as long as this robot exists (restocking the field doesn't start it over). */
+  id: number;
+  /** Sim clock when it left the flywheel, and when it scored or came down (s). */
+  t: number;
+  end: number;
+  /** Where the robot stood (FTC log frame, m) and which way the shot went (rad, log frame). */
+  from: [number, number];
+  yaw: number;
+  /** Exit speed (m/s). */
+  speed: number;
+  /** "air" = still flying; "floor" and "out" are misses. */
+  result: "air" | "red" | "blue" | "floor" | "out";
+}
+
 export interface RobotSimView {
   t: number;
   pose: [number, number, number];
@@ -102,6 +118,8 @@ export interface RobotSimView {
   scored: number;
   lost: number;
   exitSpeed: number;
+  /** The last few shots, oldest first. */
+  shots: ShotRecord[];
   touching: boolean;
   slipping: boolean;
   brownout: boolean;
@@ -169,7 +187,11 @@ interface PathBall {
 
 interface Flight {
   state: BallState;
+  shot: ShotRecord;
 }
+
+/** How many shots a view carries: more than can be in the air, so nobody misses how one ended. */
+const SHOTS_KEPT = 16;
 
 const MOTOR_OFF = [0, 0, 0, 0, 0, 0, 9200, 0, 655360, 196608, 0, 0, 655360, 3277, 0, 0];
 
@@ -217,6 +239,8 @@ export class RobotSim {
   private scored = 0;
   private lost = 0;
   private exitSpeed = 0;
+  private shots: ShotRecord[] = [];
+  private shotCount = 0;
   private touching = false;
   private slipping = false;
   private rng: Random;
@@ -383,6 +407,7 @@ export class RobotSim {
   newMatch() {
     this.world.reset();
     this.flights = [];
+    this.shots = [];
     this.lastShot = [];
     this.onArm = [];
     this.fired = this.scored = this.lost = 0;
@@ -1046,7 +1071,19 @@ export class RobotSim {
     const s = Math.sin(this.heading);
     const [vx, vy] = this.velocityAt(lx, ly);
     const spin = (side * surface * g.efficiency) / (2 * POLLEN_RADIUS);
+    const shot: ShotRecord = {
+      id: ++this.shotCount,
+      t: this.time,
+      end: this.time,
+      from: simToLogTranslation<[number, number]>([this.x, this.y]),
+      yaw: simToLogHeading(yaw),
+      speed,
+      result: "air"
+    };
+    this.shots.push(shot);
+    if (this.shots.length > SHOTS_KEPT) this.shots.shift();
     this.flights.push({
+      shot,
       state: {
         position: [this.x + lx * c - ly * s, this.y + lx * s + ly * c, height],
         velocity: [
@@ -1082,7 +1119,9 @@ export class RobotSim {
       const events: { surface: string }[] = [];
       let state = this.engine.integrateFlight(flight.state, dt, [0, 0, 0]);
       const after = state.position;
-      if (this.score(before, after)) {
+      const scoredFor = this.score(before, after);
+      if (scoredFor !== null) {
+        this.endShot(flight, scoredFor);
         if (flight === this.flights[this.flights.length - 1]) this.shotTrailOpen = false;
         continue;
       }
@@ -1091,12 +1130,14 @@ export class RobotSim {
       const [x, y, z] = state.position;
       if (Math.abs(x) > FTC_FIELD.halfX + 0.15 || Math.abs(y) > FTC_FIELD.halfY + 0.15) {
         this.lost++;
+        this.endShot(flight, "out");
         continue;
       }
       if (z <= POLLEN_RADIUS + 0.002) {
         // Down on the tiles: from here it is one of the loose balls robots push around
         const [vx, vy, vz] = state.velocity;
         this.world.free.push({ x, y, z: Math.max(z, POLLEN_RADIUS), vx, vy, vz });
+        this.endShot(flight, "floor");
         if (flight === this.flights[this.flights.length - 1]) this.shotTrailOpen = false;
         continue;
       }
@@ -1105,8 +1146,14 @@ export class RobotSim {
     this.flights = keep;
   }
 
-  private score(from: Vector3, to: Vector3): boolean {
-    if (to[2] < 0.8) return false;
+  private endShot(flight: Flight, result: ShotRecord["result"]) {
+    flight.shot.result = result;
+    flight.shot.end = this.time;
+  }
+
+  /** Whose raised CELL the ball just went into (null = none). */
+  private score(from: Vector3, to: Vector3): Alliance | null {
+    if (to[2] < 0.8) return null;
     for (const alliance of ["red", "blue"] as Alliance[]) {
       const cell: HiveCell = this.world.upCell(alliance);
       if (Math.abs(this.world.hive(alliance).angle) < 25 * DEG) continue; // Swinging
@@ -1115,9 +1162,9 @@ export class RobotSim {
       if (hit === null || Math.abs(hit.u) > mouth.halfU || Math.abs(hit.v) > mouth.halfV) continue;
       if (!this.world.addToCell(alliance, cell, "pollen", [...hit.point])) continue;
       this.scored++;
-      return true;
+      return alliance;
     }
-    return false;
+    return null;
   }
 
   // -------------------------------------------------------------------------------------------- Sensors
@@ -1356,6 +1403,7 @@ export class RobotSim {
       scored: this.scored,
       lost: this.lost,
       exitSpeed: this.exitSpeed,
+      shots: this.shots.map((shot) => ({ ...shot })),
       touching: this.touching,
       slipping: this.slipping,
       brownout: this.brownout
