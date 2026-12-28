@@ -35,6 +35,7 @@ import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
 import RunScore, { FieldMoment } from "../../src/shared/physics/robotsim/RunScore";
 import type { Vector3 } from "../../src/shared/physics/vector";
 import { buildCacheTests } from "./buildCacheTests";
+import { testCodeDrawing } from "./codeDrawingTests";
 import { codeErrorsTests } from "./codeErrorsTests";
 import { robotSimTests } from "./robotSimTests";
 
@@ -689,6 +690,7 @@ robotSimTests(check);
 
 console.log("\nErrors in the team's code");
 codeErrorsTests(check);
+testCodeDrawing(check);
 
 console.log("\nSkipping builds");
 buildCacheTests(check);

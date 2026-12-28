@@ -12,6 +12,7 @@ import type { LiveScore } from "../shared/physics/FieldScore";
 import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import Field3dRenderer from "../shared/renderers/Field3dRenderer";
+import type CodeDrawing from "./CodeDrawing";
 import { padIconSvg, padMessage } from "./gamepadLight";
 import type { Pad } from "./gamepads";
 import { drawField } from "./simField";
@@ -43,7 +44,10 @@ export default class FieldView {
   /** What the last frame was drawn from: an unchanged robot isn't worked out again. */
   private last: { inputs: unknown[]; command: ReturnType<typeof drawField> } | null = null;
 
-  constructor(private root: HTMLElement) {
+  constructor(
+    private root: HTMLElement,
+    private drawing: CodeDrawing
+  ) {
     this.field = new Field3dRenderer(root);
     this.hud = root.getElementsByClassName("hud")[0] as HTMLElement;
     this.savedCamera();
@@ -100,6 +104,7 @@ export default class FieldView {
     this.last.command.score = score;
     // Behind a dashboard, or minimized: nobody sees it
     if (this.hidden || this.root.clientWidth === 0) return;
+    this.field.setFloor(this.drawing.get(), this.drawing.version);
     this.field.render(this.last.command);
     this.showHud(hud);
   }

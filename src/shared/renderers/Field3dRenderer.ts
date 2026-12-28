@@ -88,6 +88,11 @@ export default class Field3dRenderer {
     this.engine?.setFov(fov);
   }
 
+  /** A picture to lay on the floor of the field (null = none). */
+  setFloor(canvas: HTMLCanvasElement | null, version: number) {
+    this.engine?.setFloor(canvas, version);
+  }
+
   /** Changing the quality needs a new WebGL canvas. */
   private useMode(mode: GraphicsMode) {
     if (mode === this.mode) return;

@@ -109,6 +109,10 @@ export default class Field3dRendererImpl {
     active: boolean;
   }[] = [];
 
+  /** Something drawn on the floor (the robot code's own drawing), and which version of it. */
+  private floor: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
+  private floorVersion = -1;
+
   private shouldRender = false;
   private cameraIndex: CameraIndex = CameraIndexEnum.OrbitField;
   private orbitFov = 50;
@@ -361,6 +365,32 @@ export default class Field3dRendererImpl {
 
   getCamera(): number {
     return this.cameraIndex;
+  }
+
+  /** Lays a picture of the whole field, 144 in square, on the floor (null = none). `version` changes when the picture does. */
+  setFloor(canvas: HTMLCanvasElement | null, version: number) {
+    if (canvas === null) {
+      if (this.floor?.visible) this.shouldRender = true;
+      if (this.floor !== null) this.floor.visible = false;
+      return;
+    }
+    if (this.floor === null) {
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      this.floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(144 * 0.0254, 144 * 0.0254),
+        new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false })
+      );
+      this.floor.position.z = 0.012; // Clear of the tape lines
+      this.floor.renderOrder = 1;
+      this.wpilibFieldCoordinateGroup.add(this.floor);
+    }
+    if (this.floor.visible && version === this.floorVersion) return;
+    this.floor.visible = true;
+    this.floorVersion = version;
+    this.floor.material.map!.needsUpdate = true;
+    this.shouldRender = true;
   }
 
   /** Updates the orbit FOV. */

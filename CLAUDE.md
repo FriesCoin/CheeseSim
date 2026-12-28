@@ -61,7 +61,7 @@ page, 3D field, sound                        files, dialogs, menus              
   field), `FieldScore` (points), `FieldSolids`.
 - **`src/hub/`**: `hub.ts` starts the page, `DriveSim.ts` is its logic (panel, Driver Station, project), `FieldView.ts` the 3D field with the readouts,
   `simField.ts` turns a `RobotSimView` into what is drawn, `robotHardware.ts` the Hardware page, `gamepads.ts` controllers and keyboard, `RunExtras.ts`
-  replay, ghost, report and sound. `matchSounds.ts` has the match clock's sounds (manual Table 9-1), all synthesized: FIRST's recordings are FIRST's, so
+  replay, ghost, report and sound. `CodeDrawing.ts` listens to the dashboards' web sockets and draws the code's field overlay on the 3D floor. `matchSounds.ts` has the match clock's sounds (manual Table 9-1), all synthesized: FIRST's recordings are FIRST's, so
   never commit them. A team's own copies go in `<userData>/matchSounds`. In `www/hub.html` an element with `data-el="x"` is `this.el.x` in DriveSim.
 - **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `field3d/` (field, robots, balls, backdrop, cameras), `MatchHud` (scoreboard).
 

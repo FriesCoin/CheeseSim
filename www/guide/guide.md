@@ -101,6 +101,8 @@ top bar:
 - Everything works: telemetry, graphs, drawings on its field, and INIT, START and STOP.
 - **Change your numbers while the robot drives.** Values marked `@Config` (FTC Dashboard) or `@Configurable` (Panels) act at once. Copy the
   ones you like into your code: they are gone after the next Build, like on the robot.
+- **What your code draws on the dashboard's field also appears on the floor of the 3D field:** a planned path, or where your code thinks the
+  robot is. If that drifts away from the real robot, you see it at once. **Drawing** in the top bar turns it off and on.
 - With both libraries in your code, switch between them at the top. **Open in browser** gives a dashboard its own window.
 
 Camera pictures stay empty, because there is no camera. To drive with the keyboard, click the field again: a dashboard you clicked in keeps the keys.
