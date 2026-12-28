@@ -20,6 +20,8 @@ import org.objectweb.asm.*;
  */
 public final class SimClassLoader extends URLClassLoader {
     private static final String SHIMS = "org/cheesescope/sim/shims/";
+    private static final String FAKES = "org/cheesescope/sim/rt/Fakes";
+    private static final String GUARDED = "cheesescopeRegister";
     /** The SDK's own classes that have a shim. */
     private static final Set<String> SDK_SHIMS = new HashSet<>(Arrays.asList("com/qualcomm/robotcore/util/ClassUtil",
             "com/qualcomm/robotcore/util/RobotLog", "com/qualcomm/robotcore/eventloop/opmode/OpModeManagerImpl",
@@ -38,6 +40,10 @@ public final class SimClassLoader extends URLClassLoader {
      * isn't started here: this list is given our OpModes.
      */
     private static final String SINISTER_OP_MODES = "dev/frozenmilk/sinister/sdk/opmodes/SinisterRegisteredOpModes";
+    /** Panels stops altogether when one of its plugins can't start, or misses a picture. Here only that part is left out. */
+    private static final String PANELS_PLUGINS = "com/bylazar/panels/plugins/PluginsManager";
+    private static final String PANELS_PLUGIN = "com/bylazar/panels/plugins/Plugin";
+    private static final String PANELS_PICTURES = "com/bylazar/field/FieldImages";
     private static final String WEB_SERVER = "fi/iki/elonen/NanoHTTPD";
     private final Set<String> bootUrls = new HashSet<>();
     private final Map<String, Set<String>> shims = new HashMap<>();
@@ -53,7 +59,7 @@ public final class SimClassLoader extends URLClassLoader {
 
     private static URL[] urls() throws IOException {
         List<URL> result = new ArrayList<>();
-        for (String key : new String[] {"RT", "EXTRA", "CLASSES", "JAR", "BOOT"}) {
+        for (String key : new String[] {"RT", "EXTRA", "CLASSES", "JAR", "BOOT", "RES"}) {
             for (String path : Boot.list(key)) result.add(new File(path).toURI().toURL());
         }
         return result.toArray(new URL[0]);
@@ -170,6 +176,21 @@ public final class SimClassLoader extends URLClassLoader {
         boolean mute = owner.equals(DASHBOARD) && Boot.arg("NO_DASHBOARD") != null;
         Set<String> shim = androidStub || SDK_SHIMS.contains(owner) ? shimMethods(owner) : Collections.emptySet();
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+            /** The method of PANELS_PLUGIN that is called through guard(). */
+            private String guarded = null, guardedDesc = "";
+
+            @Override
+            public void visitEnd() {
+                if (guarded != null) {
+                    guard(super.visitMethod(Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE, GUARDED, guardDesc(), null, null), guarded, guardedDesc);
+                }
+                super.visitEnd();
+            }
+
+            private String guardDesc() {
+                return "(L" + PANELS_PLUGIN + ";" + guardedDesc.substring(1);
+            }
+
             @Override
             public void visit(int version, int access, String name, String sig, String parent, String[] interfaces) {
                 super.visit(version, name.equals(PACKAGES) ? access & ~Opcodes.ACC_ABSTRACT : access, name, sig, parent, interfaces);
@@ -184,7 +205,7 @@ public final class SimClassLoader extends URLClassLoader {
                     MethodVisitor out = super.visitMethod(access, name, desc, sig, ex);
                     out.visitCode();
                     out.visitLdcInsn(Type.getObjectType(owner));
-                    out.visitMethodInsn(Opcodes.INVOKESTATIC, "org/cheesescope/sim/rt/Fakes", "make", "(Ljava/lang/Class;)Ljava/lang/Object;", false);
+                    out.visitMethodInsn(Opcodes.INVOKESTATIC, FAKES, "make", "(Ljava/lang/Class;)Ljava/lang/Object;", false);
                     out.visitTypeInsn(Opcodes.CHECKCAST, owner);
                     out.visitFieldInsn(Opcodes.PUTSTATIC, owner, "INSTANCE", "L" + owner + ";");
                     out.visitInsn(Opcodes.RETURN);
@@ -280,6 +301,12 @@ public final class SimClassLoader extends URLClassLoader {
                         if (opcode == Opcodes.INVOKESTATIC && o.equals("java/lang/System")
                                 && (n.equals("loadLibrary") || n.equals("load"))) {
                             super.visitInsn(Opcodes.POP);
+                        } else if (owner.equals(PANELS_PICTURES) && o.equals("java/lang/ClassLoader") && n.equals("getResource")) {
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, FAKES, "picture", "(Ljava/lang/ClassLoader;Ljava/lang/String;)Ljava/net/URL;", false);
+                        } else if (owner.equals(PANELS_PLUGINS) && o.equals(PANELS_PLUGIN) && n.startsWith("registerInternal") && d.endsWith(")V")) {
+                            guarded = n;
+                            guardedDesc = d;
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, owner, GUARDED, guardDesc(), false);
                         } else {
                             super.visitMethodInsn(opcode, o, n, d, itf);
                         }
@@ -290,9 +317,34 @@ public final class SimClassLoader extends URLClassLoader {
         return writer.toByteArray();
     }
 
+    /** Calls the plugin's method; if that throws, says so and carries on. */
+    private static void guard(MethodVisitor out, String method, String desc) {
+        Label from = new Label(), to = new Label(), failed = new Label();
+        out.visitCode();
+        out.visitTryCatchBlock(from, to, failed, "java/lang/Throwable");
+        out.visitLabel(from);
+        out.visitVarInsn(Opcodes.ALOAD, 0);
+        int slot = 1;
+        for (Type t : Type.getArgumentTypes(desc)) {
+            out.visitVarInsn(t.getOpcode(Opcodes.ILOAD), slot);
+            slot += t.getSize();
+        }
+        out.visitMethodInsn(Opcodes.INVOKEVIRTUAL, PANELS_PLUGIN, method, desc, false);
+        out.visitLabel(to);
+        out.visitInsn(Opcodes.RETURN);
+        out.visitLabel(failed);
+        out.visitFrame(Opcodes.F_SAME1, 0, null, 1, new Object[] {"java/lang/Throwable"});
+        out.visitVarInsn(Opcodes.ALOAD, 0);
+        out.visitInsn(Opcodes.SWAP);
+        out.visitMethodInsn(Opcodes.INVOKESTATIC, FAKES, "pluginFailed", "(Ljava/lang/Object;Ljava/lang/Throwable;)V", false);
+        out.visitInsn(Opcodes.RETURN);
+        out.visitMaxs(0, 0);
+        out.visitEnd();
+    }
+
     private static void callFake(MethodVisitor out, String method, String type) {
         out.visitCode();
-        out.visitMethodInsn(Opcodes.INVOKESTATIC, "org/cheesescope/sim/rt/Fakes", method, "()Ljava/lang/Object;", false);
+        out.visitMethodInsn(Opcodes.INVOKESTATIC, FAKES, method, "()Ljava/lang/Object;", false);
         out.visitTypeInsn(Opcodes.CHECKCAST, type);
         out.visitInsn(Opcodes.ARETURN);
         out.visitMaxs(0, 0);

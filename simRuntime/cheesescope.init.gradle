@@ -27,6 +27,13 @@ allprojects { p ->
         }
         files.each { if (it.parentFile?.name == 'jars') assets << new File(it.parentFile.parentFile, 'assets') }
         assets.findAll { it.directory }.each { say('ASSETS', it) }
+        // Loose files that some libraries keep next to their classes (Panels' field pictures): they can be in a jar of their own
+        try {
+          def loose = cfg.incoming.artifactView { v -> v.lenient(true); v.attributes { it.attribute(at, 'android-java-res') } }.files.files
+          (loose - files).findAll { it.exists() }.each { say('RES', it) }
+        } catch (Exception e) {
+          // Another Android plugin version: Fakes.picture() has a stand-in
+        }
         println 'SSCP DONE'
       }
     }

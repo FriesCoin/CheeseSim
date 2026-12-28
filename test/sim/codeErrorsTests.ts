@@ -6,7 +6,10 @@
 
 /** Checks that an error leads to the team's own line (part of `npm run test:sim`). */
 
-import { buildLine, crashLine, shortError } from "../../src/shared/codeErrors";
+import { buildLine, crashLine, missingDevice, shortError } from "../../src/shared/codeErrors";
+import { readRobotConfig, writeRobotConfig } from "../../src/shared/physics/robotsim/RobotSetup";
+import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
+import { cornerOf, linkWheels } from "../../src/shared/physics/robotsim/wheelNames";
 
 export function codeErrorsTests(check: (name: string, ok: boolean, info?: string) => void) {
   const crash = `java.lang.NullPointerException: Cannot invoke "DcMotorEx.setPower(double)" because "this.arm" is null
@@ -42,5 +45,45 @@ export function codeErrorsTests(check: (name: string, ok: boolean, info?: string
       windows?.file === "C:\\robot\\TeamCode\\src\\A.java" &&
       windows.line === 5,
     JSON.stringify([java, kotlin, windows])
+  );
+  check(
+    "an error about missing hardware gives its name",
+    missingDevice(
+      'IllegalArgumentException: Unable to find a hardware device with name "leftFront" and type DcMotorEx'
+    ) === "leftFront" && missingDevice("NullPointerException") === null
+  );
+
+  const corners = {
+    "front left": ["FL", "leftFront", "front_left_drive", "frontleft", "motorFL", "FLMotor", "lf"],
+    "front right": ["rightFrontDrive", "fr", "RF", "drive-front-right"],
+    "back left": ["backLeft", "leftRear", "rl", "BLDrive", "leftBack"],
+    "back right": ["rearRight", "br", "rr", "rightBackMotor"]
+  };
+  const wrong = Object.entries(corners).flatMap(([corner, names]) => names.filter((n) => cornerOf(n) !== corner));
+  const silent = ["intake", "leftSlide", "armMotor", "launchMotor2", "par0", "frontIntake"].filter(
+    (n) => cornerOf(n) !== null
+  );
+  check(
+    "wheel motors are known by the names teams give them",
+    wrong.length + silent.length === 0,
+    [...wrong, ...silent].join()
+  );
+
+  // Another robot's configuration: its motors end up on the right wheels
+  const other = teamRobot();
+  const names: Record<string, string> = { FL: "leftFront", FR: "rightFront", BL: "leftBack", BR: "rightBack" };
+  for (const device of other.devices) device.name = names[device.name] ?? device.name;
+  const setup = teamRobot();
+  Object.assign(setup, readRobotConfig(writeRobotConfig(other), setup));
+  const linked = linkWheels(setup);
+  const wheelOf = (name: string) => setup.mechanisms.find((m) => m.drives[0]?.device === name)?.wheels[0];
+  check(
+    "after taking over a configuration each wheel has its own motor",
+    linked.length === 4 &&
+      wheelOf("leftFront")!.x > 0 &&
+      wheelOf("leftFront")!.y > 0 &&
+      wheelOf("rightBack")!.x < 0 &&
+      wheelOf("rightBack")!.y < 0,
+    linked.join("; ")
   );
 }

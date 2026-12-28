@@ -34,6 +34,8 @@ final class Dashboards {
         {"com.bylazar.panels.Panels", "Panels", "8001", "/"}
     };
     private static final Map<String, WebHandler> pages = new ConcurrentHashMap<>();
+    /** What ended a dashboard's thread before its page was up, by package. */
+    private static final Map<String, Throwable> stopped = new ConcurrentHashMap<>();
 
     private Dashboards() {}
 
@@ -97,6 +99,13 @@ final class Dashboards {
         }
     }
 
+    static void threadStopped(Throwable e) {
+        for (String[] known : KNOWN) {
+            String code = known[0].substring(0, known[0].lastIndexOf('.') + 1);
+            for (StackTraceElement at : e.getStackTrace()) if (at.getClassName().startsWith(code)) stopped.putIfAbsent(known[0], e);
+        }
+    }
+
     private static void warn(String what, Throwable e) {
         Link.log(5, "Drive Sim", what + ": " + e);
         Link.log(3, "Drive Sim", Runner.trace(e));
@@ -151,8 +160,10 @@ final class Dashboards {
             if (!ClassScan.classNames.contains(known[0])) continue;
             String port = known[2] == null ? String.valueOf(web) : known[2];
             String url = "http://127.0.0.1:" + port + known[3];
-            if (port.equals("0") || !answers(url)) {
-                Link.log(5, "Drive Sim", known[1] + " is in your code but its page didn't start. Is port " + port + " used by another program?");
+            if (port.equals("0") || !answers(url, known[0])) {
+                Throwable reason = stopped.get(known[0]);
+                Link.log(5, "Drive Sim", known[1] + " is in your code but its page didn't start. " + (reason == null
+                        ? "Is port " + port + " used by another program?" : "It stopped with " + reason + " (more in the lines above)."));
                 continue;
             }
             ready.put(new JSONObject().put("name", known[1]).put("url", url));
@@ -160,8 +171,8 @@ final class Dashboards {
         }
     }
 
-    private static boolean answers(String url) {
-        for (int i = 0; i < 100; i++) {
+    private static boolean answers(String url, String dashboard) {
+        for (int i = 0; i < 100 && !stopped.containsKey(dashboard); i++) {
             try {
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection(java.net.Proxy.NO_PROXY);
                 c.setConnectTimeout(1000);

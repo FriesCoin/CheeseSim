@@ -41,6 +41,11 @@ public final class Runner implements SimOpModeHost.Listener {
     public static void main() throws Throwable {
         System.setOut(Link.printStream(4));
         System.setErr(Link.printStream(5));
+        System.setProperty("java.awt.headless", "true"); // Pictures are made without a window (or a Dock icon)
+        Thread.setDefaultUncaughtExceptionHandler((thread, e) -> {
+            System.err.print("Exception in thread \"" + thread.getName() + "\" " + trace(e));
+            Dashboards.threadStopped(e);
+        });
         Runner runner;
         try {
             runner = current = new Runner();

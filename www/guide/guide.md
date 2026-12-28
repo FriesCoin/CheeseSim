@@ -195,15 +195,15 @@ If it says the CAD is one solid piece, export it from your CAD program again as 
 
 ## Something looks wrong
 
-| What you see                             | What to do                                                                                                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| "Android Studio wasn't found"            | Install Android Studio, start it once, then press Build again.                                                           |
-| "Your robot code didn't build"           | The error is below the message, and Android Studio shows the same one. Fix it and press Build.                           |
-| Your code can't find a motor or servo    | The names and ports on the **Hardware** page have to match your code. Copy them from a configuration in your project.    |
-| A motor doesn't turn                     | Pick its model under **Ports**, and check that something in **Motors, gears and moving parts** is driven by it.          |
-| Keys do nothing                          | Click the field. Is an OpMode running? Does your code use that button?                                                   |
-| The controller does nothing              | Click the window and press a button on it. It works only while the window is in front.                                   |
-| No dashboard after Build                 | See the **Log** page. Another program may be using its port (8080 and 8000 for FTC Dashboard, 8001 and 8002 for Panels). |
-| The field looks simpler than in pictures | FIRST's field model isn't on this computer. See `BUILDING.md`.                                                           |
-| It stutters                              | Gear → **Graphics** → **Low power**.                                                                                     |
-| Something else                           | Ask in the software channel, with a screenshot and the text of the Log page.                                             |
+| What you see                             | What to do                                                                                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Android Studio wasn't found"            | Install Android Studio, start it once, then press Build again.                                                                                        |
+| "Your robot code didn't build"           | The error is below the message, and Android Studio shows the same one. Fix it and press Build.                                                        |
+| Your code can't find a motor or servo    | The names and ports on the **Hardware** page have to match your code. Press **Use …** under the error to take them from your project's configuration. |
+| A motor doesn't turn                     | Pick its model under **Ports**, and check that something in **Motors, gears and moving parts** is driven by it.                                       |
+| Keys do nothing                          | Click the field. Is an OpMode running? Does your code use that button?                                                                                |
+| The controller does nothing              | Click the window and press a button on it. It works only while the window is in front.                                                                |
+| No dashboard after Build                 | See the **Log** page. Another program may be using its port (8080 and 8000 for FTC Dashboard, 8001 and 8002 for Panels).                              |
+| The field looks simpler than in pictures | FIRST's field model isn't on this computer. See `BUILDING.md`.                                                                                        |
+| It stutters                              | Gear → **Graphics** → **Low power**.                                                                                                                  |
+| Something else                           | Ask in the software channel, with a screenshot and the text of the Log page.                                                                          |

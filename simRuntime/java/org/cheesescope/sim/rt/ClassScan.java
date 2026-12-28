@@ -66,7 +66,7 @@ final class ClassScan {
             if (Arrays.stream(SKIP).anyMatch(file::startsWith) || !new File(jar).exists()) continue;
             try (ZipFile zip = new ZipFile(jar)) {
                 for (ZipEntry e : Collections.list(zip.entries())) {
-                    if (e.getName().endsWith(".class")) {
+                    if (e.getName().endsWith(".class") && !e.getName().startsWith("META-INF/")) {
                         try (InputStream in = zip.getInputStream(e)) {
                             look(in.readAllBytes());
                         }
@@ -116,7 +116,8 @@ final class ClassScan {
                 };
             }
         }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-        if (!sdk) classNames.add(name);
+        // Libraries that look through the names also start the classes: Sinister's would take over (and they aren't needed here)
+        if (!sdk && !name.endsWith("module-info") && !name.startsWith("dev.frozenmilk.sinister.")) classNames.add(name);
         if (is[2]) deviceTypes.add(name);
         if (is[0] && !is[1]) {
             entry.key = name;

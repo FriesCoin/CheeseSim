@@ -31,6 +31,11 @@ export function shortError(error: string): string {
   return error.split("\n")[0].replace(/^(?:[a-z_][\w]*\.)+(?=[A-Z])/, "");
 }
 
+/** The hardware the code asked for that isn't in the configuration (null = the error is about something else). */
+export function missingDevice(error: string): string | null {
+  return /hardware device with (?:the )?name "([^"]+)"/.exec(error)?.[1] ?? null;
+}
+
 /** The first file and line that a failed build complains about (`file` is its whole path). */
 export function buildLine(output: string): CodeLine | null {
   const java = /^(.+\.java):(\d+): error:/m.exec(output);

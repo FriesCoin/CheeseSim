@@ -7,13 +7,16 @@
 package org.cheesescope.sim.rt;
 
 import android.content.SharedPreferences;
+import java.awt.image.BufferedImage;
 import java.io.*;
 import java.lang.reflect.*;
+import java.net.URL;
 import java.nio.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.*;
+import javax.imageio.ImageIO;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.cheesescope.sim.boot.Boot;
 
@@ -106,6 +109,35 @@ public final class Fakes {
         }
         apkWritten = true;
         return file;
+    }
+
+    /** One of Panels' field pictures: its own, or a plain field of tiles if the library's file isn't here. */
+    public static URL picture(ClassLoader loader, String name) {
+        URL found = loader.getResource(name);
+        if (found != null) return found;
+        Link.log(5, "Drive Sim", "Panels' picture " + name + " isn't in your build, so its field shows plain tiles.");
+        boolean light = name.contains("light");
+        int size = 720, tile = size / 6;
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                boolean seam = x % tile < 2 || y % tile < 2 || x >= size - 2 || y >= size - 2;
+                image.setRGB(x, y, seam ? (light ? 0x9A9A9A : 0x5A5A5A) : (light ? 0xD5D5D5 : 0x2B2B2B));
+            }
+        }
+        try {
+            File file = new File(folder("pictures"), light ? "tiles-light.png" : "tiles-dark.png");
+            ImageIO.write(image, "png", file);
+            return file.toURI().toURL();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** A plugin of Panels threw while it started: the rest goes on without it. */
+    public static void pluginFailed(Object plugin, Throwable e) {
+        Link.log(5, "Drive Sim", "Panels runs without its plugin " + plugin.getClass().getPackageName() + ", which couldn't start: " + e);
+        Link.log(3, "Drive Sim", Runner.trace(e));
     }
 
     public static Object dashboard() throws ClassNotFoundException {

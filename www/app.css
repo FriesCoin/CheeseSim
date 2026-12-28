@@ -350,6 +350,14 @@ main {
   }
 }
 
+.offer {
+  margin: 8px 0;
+}
+
+.offer .buttons {
+  margin: 8px 0 2px;
+}
+
 .project-name {
   font-weight: 500;
   overflow-wrap: anywhere;

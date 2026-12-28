@@ -14,7 +14,7 @@
 
 import type { Config3dRobot } from "../shared/CheeseScopeAssets";
 import type { HostRequest, ToMain } from "../shared/WindowMessages";
-import { CodeLine, buildLine, fileName, shortError } from "../shared/codeErrors";
+import { CodeLine, buildLine, fileName, missingDevice, shortError } from "../shared/codeErrors";
 import { LiveScore, TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shared/physics/FieldScore";
 import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
 import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
@@ -36,6 +36,7 @@ import RunScore from "../shared/physics/robotsim/RunScore";
 import { teamRobot } from "../shared/physics/robotsim/TeamRobot";
 import { fieldNow } from "../shared/physics/robotsim/fieldNow";
 import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/robotsim/messages";
+import { linkWheels } from "../shared/physics/robotsim/wheelNames";
 import FieldView, { Hud } from "./FieldView";
 import RunExtras from "./RunExtras";
 import { openCadPartPicker } from "./cadPartPicker";
@@ -62,6 +63,8 @@ type Config = {
   startAt: StartChoice;
   start: StartPose;
   project: string;
+  /** The Hardware page was filled in, or left as it is on purpose. */
+  ownHardware: boolean;
   /** The project whose code last loaded. */
   loaded: string;
   /** Build by itself when the project's code is saved, and when the app opens. */
@@ -86,6 +89,7 @@ function newConfig(): Config {
     startAt: "blue",
     start: { x: -1.2, y: -1.2, headingDeg: 0 },
     project: "",
+    ownHardware: false,
     loaded: "",
     autoBuild: true,
     others: { ...NO_BOTS },
@@ -98,6 +102,16 @@ function newConfig(): Config {
   };
 }
 
+/** Whether these are the devices the app starts with. */
+function isReadyMade(setup: RobotSetup): boolean {
+  const names = (s: RobotSetup) =>
+    s.devices
+      .map((d) => d.name)
+      .sort()
+      .join();
+  return names(setup) === names(teamRobot());
+}
+
 function mergeConfig(saved: any): Config {
   const base = newConfig();
   if (typeof saved !== "object" || saved === null) return base;
@@ -107,6 +121,7 @@ function mergeConfig(saved: any): Config {
     startAt: saved.startAt === "red" || saved.startAt === "custom" ? saved.startAt : "blue",
     start: { ...base.start, ...saved.start },
     project: typeof saved.project === "string" ? saved.project : "",
+    ownHardware: saved.ownHardware === true || !isReadyMade(mergeSetup(saved.setup)),
     loaded: typeof saved.loaded === "string" ? saved.loaded : "",
     autoBuild: saved.autoBuild !== false,
     others: {
@@ -306,8 +321,12 @@ export default class DriveSim {
           this.addLog("No devices found in " + m.name + ".xml", true);
           break;
         }
-        this.useSetup({ ...this.config.setup, ...read });
-        this.addLog("Read " + read.devices.length + " devices from " + m.name + ".xml", false);
+        const setup = { ...this.config.setup, ...read };
+        const wheels = linkWheels(setup);
+        this.useSetup(setup);
+        this.addLog(["Read " + read.devices.length + " devices from " + m.name + ".xml", ...wheels].join("\n"), false);
+        this.opState = null;
+        this.page = "hardware"; // What is still to do is at the top there
         break;
       }
       case "status":
@@ -415,6 +434,7 @@ export default class DriveSim {
 
   /** The robot changed: save it, and send it once typing pauses. */
   private edited() {
+    this.config.ownHardware = true;
     if (this.saveTimer !== null) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
@@ -919,6 +939,7 @@ export default class DriveSim {
     const detail = this.opState?.error ?? this.status.detail ?? "";
     side.detail.textContent = detail;
     side.detail.hidden = detail === "";
+    this.showOffer();
     const broken = this.opState?.at ?? (this.status.s === "error" ? buildLine(detail) : null);
     side.openCode.hidden = broken === null;
     if (broken !== null) {
@@ -1008,6 +1029,54 @@ export default class DriveSim {
     if (this.el.why.textContent === text) return;
     this.el.why.textContent = text;
     this.el.why.hidden = text === "";
+  }
+
+  /** The robot on the Hardware page isn't the one the code is for: take it over from the project. */
+  private showOffer() {
+    const missing = missingDevice(this.opState?.error ?? "");
+    const files = this.configs.slice(0, 3);
+    const box = this.el.offer;
+    const hidden = missing === null && (this.config.ownHardware || files.length === 0);
+    const key = [missing, hidden, ...files.map((c) => c.path)].join();
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.hidden = hidden;
+    const button = (text: string, action: () => void, kind = "") => {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.className = kind;
+      element.textContent = text;
+      element.addEventListener("click", action);
+      return element;
+    };
+    const text = document.createElement("div");
+    text.textContent =
+      (missing === null
+        ? "The Hardware page has a ready-made robot. Is yours in your project's configuration?"
+        : 'Your code asks for "' + missing + "\", which isn't on the Hardware page.") +
+      (missing !== null && files.length > 0
+        ? " Take the ports from your project's configuration, or add it there."
+        : "");
+    const row = document.createElement("div");
+    row.className = "buttons";
+    row.append(
+      ...files.map((c) => button("Use " + c.name, () => this.post({ t: "readConfig", path: c.path }))),
+      missing === null
+        ? button(
+            "Keep this one",
+            () => {
+              this.config.ownHardware = true;
+              this.save();
+              this.refreshSide();
+            },
+            "quiet"
+          )
+        : button("Open the Hardware page", () => {
+            this.page = "hardware";
+            this.refreshSide();
+          })
+    );
+    box.replaceChildren(text, row);
   }
 
   private statusText(): string {
