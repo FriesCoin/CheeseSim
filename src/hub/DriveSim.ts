@@ -14,9 +14,10 @@
 
 import type { Config3dRobot } from "../shared/CheeseScopeAssets";
 import type { HostRequest, ToMain } from "../shared/WindowMessages";
-import { TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shared/physics/FieldScore";
+import { LiveScore, TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shared/physics/FieldScore";
 import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
 import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
+import { BOT_HALF, BotCount, BotPhase, BotPlan, BotSkill, NO_BOTS } from "../shared/physics/robotsim/Bots";
 import HumanPlayer from "../shared/physics/robotsim/HumanPlayer";
 import MatchRunner from "../shared/physics/robotsim/MatchRunner";
 import Referee from "../shared/physics/robotsim/Referee";
@@ -62,6 +63,8 @@ type Config = {
   project: string;
   /** Build again when the project's code is saved. */
   autoBuild: boolean;
+  /** Other robots on the field. */
+  others: BotPlan;
   /** The Driver Station plays a full match, or one OpMode at a time. */
   playing: "match" | "single";
   /** The OpModes picked, by class name: for one at a time, and the match's autonomous and TeleOp. */
@@ -81,6 +84,7 @@ function newConfig(): Config {
     start: { x: -1.2, y: -1.2, headingDeg: 0 },
     project: "",
     autoBuild: true,
+    others: { ...NO_BOTS },
     playing: "match",
     opMode: "",
     matchAuto: "",
@@ -100,6 +104,10 @@ function mergeConfig(saved: any): Config {
     start: { ...base.start, ...saved.start },
     project: typeof saved.project === "string" ? saved.project : "",
     autoBuild: saved.autoBuild !== false,
+    others: {
+      count: ["partner", "opponents", "all"].includes(saved.others?.count) ? saved.others.count : "none",
+      skill: ["easy", "hard"].includes(saved.others?.skill) ? saved.others.skill : "medium"
+    },
     playing: saved.playing === "single" ? "single" : "match",
     opMode: typeof saved.opMode === "string" ? saved.opMode : "",
     matchAuto: typeof saved.matchAuto === "string" ? saved.matchAuto : "",
@@ -159,6 +167,8 @@ export default class DriveSim {
     }
   });
 
+  /** What the other robots were last told the match is at. */
+  private othersPhase: BotPhase = "idle";
   /** The code was saved while an OpMode ran: build when it ends. */
   private buildDue = false;
   private repeat = new RepeatTest({
@@ -214,9 +224,11 @@ export default class DriveSim {
     );
     this.repeatPanel = new RepeatPanel(this.el.repeat, this.repeat, (count) => {
       this.repeat.begin(count, this.startPose());
+      this.sendOthers();
       this.refreshSide();
     });
     this.sendSetup();
+    this.sendOthers();
     this.post({ t: "run", on: true });
     if (this.config.project !== "") this.post({ t: "project", folder: this.config.project });
     else this.post({ t: "findProject" });
@@ -411,7 +423,10 @@ export default class DriveSim {
 
   /** Ends the match being played, if any (its clock and points stay as they are), or the repeat test. */
   private endMatch() {
-    this.repeat.cancel();
+    if (this.repeat.isOn()) {
+      this.repeat.cancel();
+      this.sendOthers();
+    }
     if (!this.match.isOn()) return;
     this.match.cancel();
     this.runScore.stop();
@@ -450,7 +465,10 @@ export default class DriveSim {
       const still = Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2;
       const resting = still && !swung && v.shots.every((shot) => shot.result !== "air");
       this.repeat.update(this.clock, this.runScore.toLiveScore(null), v, resting);
-      if (!this.repeat.isOn()) this.refreshSide();
+      if (!this.repeat.isOn()) {
+        this.sendOthers();
+        this.refreshSide();
+      }
     }
     this.extras.onView(v, {
       clock: this.clock,
@@ -473,13 +491,43 @@ export default class DriveSim {
       balls: countBalls({ red: v.hives[0], blue: v.hives[1] }, v.pollen, [...v.nectarRed, ...v.nectarBlue]),
       offWall: !touchingWall(robot, frame),
       parked: inLoadingZone(robot, frame, me),
-      still: Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2
+      still: Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2,
+      others: v.others.map(({ name, alliance, pose }) => {
+        const at = { x: pose[1], y: -pose[0], heading: pose[2] - Math.PI / 2 };
+        const square = { length: 2 * BOT_HALF, width: 2 * BOT_HALF, ahead: 0 };
+        return { name, alliance, offWall: !touchingWall(at, square), parked: inLoadingZone(at, square, alliance) };
+      })
     });
-    const period = this.runScore.toLiveScore(null)?.period ?? "PRE-MATCH";
+    const score = this.runScore.toLiveScore(null);
+    const period = score?.period ?? "PRE-MATCH";
+    this.tellOthers(score);
     const touched = this.pads.some((pad) => pad.status.active);
     this.referee.update(this.clock, period, now, v, touched);
     if (this.config.setup.balls.enabled && this.config.setup.balls.nectar)
       this.human.update(this.clock, this.runScore.toLiveScore(null), inLoadingZone(robot, frame, me));
+  }
+
+  /** The other robots play by the same clock: they move while your OpMode's period is on. */
+  private tellOthers(score: LiveScore | null) {
+    const playing = this.match.isOn() || this.opState?.state === "running";
+    const phase: BotPhase =
+      !playing || this.repeat.isOn() || score === null
+        ? "idle"
+        : score.period === "AUTONOMOUS"
+        ? "auto"
+        : score.period === "TELEOP"
+        ? "teleop"
+        : "idle";
+    if (phase === this.othersPhase) return;
+    this.othersPhase = phase;
+    this.post({ t: "phase", phase, left: score?.clock ?? 0 });
+  }
+
+  /** Who else is on the field. A repeated autonomous has it to itself. */
+  private sendOthers() {
+    const plan = this.repeat.isOn() ? NO_BOTS : this.config.others;
+    this.othersPhase = "idle";
+    this.post({ t: "others", me: this.alliance(), plan });
   }
 
   private model(): Config3dRobot | undefined {
@@ -572,11 +620,22 @@ export default class DriveSim {
       this.newAssets();
     });
     pick("from", (value) => this.startFrom(value));
+    pick("othersCount", (value) => {
+      this.config.others.count = value as BotCount;
+      this.sendOthers();
+    });
+    pick("othersSkill", (value) => {
+      this.config.others.skill = value as BotSkill;
+      this.sendOthers();
+    });
     this.side.querySelectorAll<HTMLElement>("[data-start]").forEach((b) =>
       b.addEventListener("click", () => {
         const before = this.alliance();
         this.config.startAt = b.dataset.start as StartChoice;
-        if (this.alliance() !== before) this.runScore.newMatch();
+        if (this.alliance() !== before) {
+          this.runScore.newMatch();
+          this.sendOthers();
+        }
         this.placeRobot();
         this.save();
         this.refreshSide();
@@ -585,7 +644,9 @@ export default class DriveSim {
     this.el.custom.querySelectorAll("input").forEach((input) =>
       input.addEventListener("change", () => {
         const value = Number(input.value);
+        const before = this.alliance();
         if (input.value.trim() !== "" && isFinite(value)) this.config.start[input.name as keyof StartPose] = value;
+        if (this.alliance() !== before) this.sendOthers();
         this.placeRobot();
         this.save();
         this.refreshSide();
@@ -831,6 +892,15 @@ export default class DriveSim {
     set("build", this.projectName !== "" && this.status.s !== "building");
     set("match", !match);
     for (const name of ["ops", "matchAuto", "matchTeleOp"]) (side[name] as HTMLSelectElement).disabled = active;
+    for (const [name, value] of [
+      ["othersCount", this.config.others.count],
+      ["othersSkill", this.config.others.skill]
+    ]) {
+      const select = side[name] as HTMLSelectElement;
+      select.value = value;
+      select.disabled = active;
+    }
+    side.skillRow.hidden = this.config.others.count === "none";
     (side.cad as HTMLSelectElement).disabled = match;
     this.showWhy(active ? "" : why ?? "");
     (side.fieldset as HTMLFieldSetElement).disabled = active;

@@ -113,6 +113,7 @@ export class RobotSimHost {
   private setup: RobotSetup = mergeSetup(null);
   private start = { x: 0, y: 0, headingDeg: 0 };
   private faults: Fault[] = [];
+  private others: Extract<ToSim, { t: "others" }> | null = null;
   private project: ReturnType<typeof readProject> | null = null;
   private classpath: string[] = [];
   private runtime: string | null = null;
@@ -172,6 +173,13 @@ export class RobotSimHost {
         break;
       case "jog":
         this.sim?.jog(m.device, m.value);
+        break;
+      case "others":
+        this.others = m;
+        this.sim?.setOthers(m.me, m.plan);
+        break;
+      case "phase":
+        this.sim?.setPhase(m.phase, m.left);
         break;
       case "used":
         this.sim?.setBatteryUsed(m.share);
@@ -513,6 +521,7 @@ export class RobotSimHost {
     this.sim = new RobotSim(setup, start, Date.now() & 0x7fffffff);
     this.sim.setOutputs(this.outputs);
     this.sim.setFaults(this.faults);
+    if (this.others !== null) this.sim.setOthers(this.others.me, this.others.plan);
   }
 
   private startClock() {

@@ -43,6 +43,7 @@ import {
   TeleopWorld
 } from "../TeleopWorld";
 import { Random } from "../vector";
+import Bots, { BOT_MASS, BotPhase, BotPlan, OtherRobot, squareCorners, touch } from "./Bots";
 import type { Fault } from "./Faults";
 import { MotorSpec, ROTOR_INERTIA, ServoSpec } from "./MotorCatalog";
 import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, servoSpec } from "./RobotSetup";
@@ -127,6 +128,8 @@ export interface RobotSimView {
   scored: number;
   lost: number;
   exitSpeed: number;
+  /** The other robots on the field. */
+  others: OtherRobot[];
   /** The last few shots, oldest first. */
   shots: ShotRecord[];
   touching: boolean;
@@ -199,7 +202,8 @@ interface PathBall {
 interface Flight {
   state: BallState;
   nectar?: Alliance;
-  shot: ShotRecord;
+  /** Null: another robot's shot, which doesn't count for yours. */
+  shot: ShotRecord | null;
 }
 
 /** How many shots a view carries: more than can be in the air, so nobody misses how one ended. */
@@ -244,6 +248,8 @@ export class RobotSim {
 
   path: PathBall[] = [];
   private pathLength = 0;
+  private bots: Bots | null = null;
+  private alliance: Alliance = "blue";
   private nextFlower = 0;
   /** A ball on its way up the FLOWER arm: when it gets to the intake. */
   private onArm: number[] = [];
@@ -435,6 +441,24 @@ export class RobotSim {
     this.flatBattery = has("battery");
   }
 
+  /** Puts other robots on the field, or takes them off. `me` is your alliance. */
+  setOthers(me: Alliance, plan: BotPlan) {
+    this.alliance = me;
+    this.bots = null;
+    if (plan.count === "none") return;
+    this.bots = new Bots(me, plan, this.world, this.rng, (_, position, velocity) =>
+      this.flights.push({
+        shot: null,
+        state: { position, velocity, angularVelocity: [0, 0, 0], orientation: [1, 0, 0, 0], time: 0 }
+      })
+    );
+  }
+
+  /** What the match is at, for the other robots. */
+  setPhase(phase: BotPhase, left: number) {
+    this.bots?.setPhase(phase, left);
+  }
+
   placeRobot(start: { x: number; y: number; headingDeg: number }) {
     this.x = start.x;
     this.y = start.y;
@@ -451,6 +475,7 @@ export class RobotSim {
     this.onArm = [];
     this.fired = this.scored = this.lost = 0;
     this.usedAmpHours = 0;
+    this.bots?.newMatch();
     this.loadBalls();
   }
 
@@ -816,10 +841,11 @@ export class RobotSim {
       boxes
     };
     if (open) this.pickUp();
-    this.world.update(dt, [robot]);
+    this.bots?.step(dt, { x: this.x, y: this.y, alliance: this.alliance });
+    this.world.update(dt, [robot, ...(this.bots?.bodies() ?? [])]);
     if (this.time >= this.nextTrail) {
       this.nextTrail = this.time + 0.02;
-      const last = this.flights[this.flights.length - 1];
+      const last = this.flights.filter((f) => f.shot !== null).at(-1);
       if (last !== undefined && this.shotTrailOpen) this.lastShot.push(simToLogTranslation([...last.state.position]));
     }
   }
@@ -915,9 +941,25 @@ export class RobotSim {
       for (const p of points) this.bump(p[0], p[1], n[0], n[1]);
       if (points.length === 0) this.bump((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, n[0], n[1]);
     }
+    for (const bot of this.bots?.list ?? []) {
+      if (Math.hypot(bot.x - this.x, bot.y - this.y) > 0.9) continue;
+      const hit = touch(this.corners(), squareCorners(bot.x, bot.y, bot.heading));
+      if (hit === null) continue;
+      // Each gives way by the other's share of the weight, and they push each other along
+      const [nx, ny] = hit.normal;
+      const share = BOT_MASS / (BOT_MASS + this.mass);
+      this.push(nx * hit.depth * share, ny * hit.depth * share);
+      const before = [this.vx, this.vy];
+      this.bump(hit.at[0], hit.at[1], nx, ny, { vx: bot.vx, vy: bot.vy, mass: BOT_MASS });
+      bot.x -= nx * hit.depth * (1 - share);
+      bot.y -= ny * hit.depth * (1 - share);
+      bot.vx -= ((this.vx - before[0]) * this.mass) / BOT_MASS;
+      bot.vy -= ((this.vy - before[1]) * this.mass) / BOT_MASS;
+    }
   }
 
-  private bump(x: number, y: number, nx: number, ny: number) {
+  /** `other`: what was hit can move too. */
+  private bump(x: number, y: number, nx: number, ny: number, other = { vx: 0, vy: 0, mass: Infinity }) {
     this.touching = true;
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
@@ -928,13 +970,14 @@ export class RobotSim {
       this.vy += (dy * j) / this.mass;
       this.omega += ((rx * dy - ry * dx) * j) / this.turnInertia;
     };
-    const give = (dx: number, dy: number) => 1 / this.mass + (rx * dy - ry * dx) ** 2 / this.turnInertia;
-    const vn = (this.vx - this.omega * ry) * nx + (this.vy + this.omega * rx) * ny;
+    const give = (dx: number, dy: number) =>
+      1 / this.mass + 1 / other.mass + (rx * dy - ry * dx) ** 2 / this.turnInertia;
+    const vn = (this.vx - this.omega * ry - other.vx) * nx + (this.vy + this.omega * rx - other.vy) * ny;
     if (vn >= 0) return;
     const bounce = vn < -0.2 ? EMULATOR.frameBounce : 0;
     const j = (-(1 + bounce) * vn) / give(nx, ny);
     push(nx, ny, j);
-    const vt = -(this.vx - this.omega * ry) * ny + (this.vy + this.omega * rx) * nx;
+    const vt = -(this.vx - this.omega * ry - other.vx) * ny + (this.vy + this.omega * rx - other.vy) * nx;
     const limit = EMULATOR.frameFriction * j;
     push(-ny, nx, Math.max(-limit, Math.min(limit, -vt / give(-ny, nx))));
   }
@@ -1158,6 +1201,7 @@ export class RobotSim {
       this.engine.field = this.nectarEngine.field = { ...FTC_FIELD, solids: hiveSolids(angles) };
     }
     const keep: Flight[] = [];
+    const newest = this.flights.filter((f) => f.shot !== null).at(-1);
     for (const flight of this.flights) {
       const before = flight.state.position;
       const events: { surface: string }[] = [];
@@ -1167,15 +1211,16 @@ export class RobotSim {
       const after = state.position;
       const scoredFor = this.score(before, after, flight.nectar);
       if (scoredFor !== null) {
+        if (flight.shot !== null) this.scored++;
         this.endShot(flight, scoredFor);
-        if (flight === this.flights[this.flights.length - 1]) this.shotTrailOpen = false;
+        if (flight === newest) this.shotTrailOpen = false;
         continue;
       }
       state = engine.resolveContacts(state, dt, events as any);
       flight.state = state;
       const [x, y, z] = state.position;
       if (Math.abs(x) > FTC_FIELD.halfX + 0.15 || Math.abs(y) > FTC_FIELD.halfY + 0.15) {
-        this.lost++;
+        if (flight.shot !== null) this.lost++;
         this.endShot(flight, "out");
         continue;
       }
@@ -1184,7 +1229,7 @@ export class RobotSim {
         const [vx, vy, vz] = state.velocity;
         this.world.free.push({ x, y, z: Math.max(z, radius), vx, vy, vz, nectar: flight.nectar });
         this.endShot(flight, "floor");
-        if (flight === this.flights[this.flights.length - 1]) this.shotTrailOpen = false;
+        if (flight === newest) this.shotTrailOpen = false;
         continue;
       }
       keep.push(flight);
@@ -1193,6 +1238,7 @@ export class RobotSim {
   }
 
   private endShot(flight: Flight, result: ShotRecord["result"]) {
+    if (flight.shot === null) return;
     flight.shot.result = result;
     flight.shot.end = this.time;
   }
@@ -1207,7 +1253,6 @@ export class RobotSim {
       const hit = mouthCrossing(from, to, mouth);
       if (hit === null || Math.abs(hit.u) > mouth.halfU || Math.abs(hit.v) > mouth.halfV) continue;
       if (!this.world.addToCell(alliance, cell, nectar === undefined ? "pollen" : "nectar", [...hit.point])) continue;
-      this.scored++;
       return alliance;
     }
     return null;
@@ -1483,6 +1528,7 @@ export class RobotSim {
       scored: this.scored,
       lost: this.lost,
       exitSpeed: this.exitSpeed,
+      others: this.bots?.view() ?? [],
       shots: this.shots.map((shot) => ({ ...shot })),
       touching: this.touching,
       slipping: this.slipping,

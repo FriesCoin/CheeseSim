@@ -13,6 +13,7 @@
  */
 
 import type { Vector3 } from "../vector";
+import type { OtherRobot } from "./Bots";
 import type { RobotSimView } from "./RobotSim";
 
 type Quaternion = [number, number, number, number];
@@ -25,6 +26,7 @@ export type ReplayMoment = Pick<
   | "parts"
   | "pollen"
   | "held"
+  | "others"
   | "nectarRed"
   | "nectarBlue"
   | "hives"
@@ -44,6 +46,13 @@ const SAME_BALL = 0.35;
 
 function wrap(angle: number): number {
   return angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
+}
+
+/** The other robots' names, packed as their place in this list. */
+const botNames: string[] = [];
+
+function mixPose(a: ReplayMoment["pose"], b: ReplayMoment["pose"], f: number): ReplayMoment["pose"] {
+  return [mix(a[0], b[0], f), mix(a[1], b[1], f), a[2] + wrap(b[2] - a[2]) * f];
 }
 
 function pack(v: ReplayMoment): Int16Array {
@@ -67,6 +76,12 @@ function pack(v: ReplayMoment): Int16Array {
     out.push(p.part);
     placed(p.translation, p.quaternion);
   }
+  out.push(v.others.length);
+  for (const { name, alliance, pose, holding } of v.others) {
+    if (!botNames.includes(name)) botNames.push(name);
+    out.push(botNames.indexOf(name), alliance === "red" ? 0 : 1, holding);
+    out.push(clip(pose[0] * LENGTH), clip(pose[1] * LENGTH), clip(wrap(pose[2]) * ANGLE));
+  }
   return Int16Array.from(out);
 }
 
@@ -88,7 +103,13 @@ function unpack(t: number, data: Int16Array): ReplayMoment {
   const [pollen, held, nectarRed, nectarBlue, lastShot] = [points(), points(), points(), points(), points()];
   const hives = Array.from({ length: data[i++] }, placed);
   const parts = Array.from({ length: data[i++] }, () => ({ part: data[i++], ...placed() }));
-  return { t, pose, tips, fired, scored, pollen, held, nectarRed, nectarBlue, lastShot, hives, parts };
+  const others = Array.from({ length: data[i++] }, (): OtherRobot => {
+    const name = botNames[data[i++]];
+    const alliance = data[i++] === 0 ? "red" : "blue";
+    const holding = data[i++];
+    return { name, alliance, holding, pose: [data[i++] / LENGTH, data[i++] / LENGTH, data[i++] / ANGLE] };
+  });
+  return { t, pose, tips, fired, scored, pollen, held, nectarRed, nectarBlue, lastShot, hives, parts, others };
 }
 
 const mix = (a: number, b: number, f: number) => a + (b - a) * f;
@@ -122,6 +143,9 @@ export function between(a: ReplayMoment, b: ReplayMoment, f: number): ReplayMome
     pose: jumped
       ? near.pose
       : [mix(a.pose[0], b.pose[0], f), mix(a.pose[1], b.pose[1], f), a.pose[2] + wrap(b.pose[2] - a.pose[2]) * f],
+    others: jumped
+      ? near.others
+      : a.others.map((o, i) => ({ ...o, pose: mixPose(o.pose, b.others[i]?.pose ?? o.pose, f) })),
     pollen: mixPoints(a.pollen, b.pollen, f),
     held: jumped ? near.held : mixPoints(a.held, b.held, f),
     nectarRed: mixPoints(a.nectarRed, b.nectarRed, f),
