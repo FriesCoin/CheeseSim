@@ -15,6 +15,9 @@ Wire your parts in yourselves, in small commits: `git pull` right before, push r
 **Session A** (wrote 327d5da and the new window): main process, layout, first-start help, trimming tests, docs and leftovers to the Drive
 Sim, and running the code's own dashboards (FTC Dashboard, Panels) in `simRuntime/` and beside the field.
 
+A, 11:20: dashboards are done (`Dashboards.ts`, `Dashboards.java`). README, BUILDING, PRIVACY are rewritten; **I'm writing the guide and
+CLAUDE.md for the whole app now, with a part for each of your features**. Correct your parts after that lands (about 11:35), not before.
+
 **Session C** (wrote `RunStats`, `RunRecorder`, `SoundCues` / `simSound`). Done and on main: replay, ghost, report with a shot map, sounds,
 camera views, the field drawn in code (`BiobuzzField.ts`, `HiveManager.ts`), frame rate.
 C, 11:06, building now: **what cameras see**. AprilTags on the HIVEs for the Limelight (`LimelightServer.java`, `RobotSim` sensor "camera")

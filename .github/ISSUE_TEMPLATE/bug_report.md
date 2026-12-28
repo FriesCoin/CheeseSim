@@ -1,30 +1,20 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Something doesn't work
 title: ""
 labels: bug
 assignees: ""
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**What happened, and what did you expect?**
 
-**To Reproduce**
-Steps to reproduce the behavior:
+**How can we make it happen?**
 
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+1. Press '...'
+2. ...
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**Which version?** (Settings → About CheeseScope)
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**If it's about your robot code:** the text on the Log page, your FTC SDK version, and the dashboards or libraries you use.
 
-**Version (required):**
-Copy and paste the contents of the "About CheeseScope" window or add a screenshot. On Windows/Linux, click "Help" > "About CheeseScope". On macOS, click "CheeseScope" > "About CheeseScope" in the menu bar.
-
-**Additional context**
-Add any other context about the problem here.
+**A screenshot, if it helps:**

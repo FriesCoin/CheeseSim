@@ -1,20 +1,20 @@
 # CheeseScope
 
-**See what your robot actually did.** CheeseScope is the desktop app **FTC Team 11997 Chopped Cheese in Space** uses to replay robot logs, graph live data and practice driving in simulation. It works for any FTC or FRC team.
+**Drive your robot before it's built.** CheeseScope runs your FTC team's own robot code, unchanged, on a simulated robot. It is made by **FTC Team 11997 Chopped Cheese in Space** and works with any team's code.
 
-[Get it running](#get-it-running) · [User guide](www/guide/guide.md) · [All features](CAPABILITIES.md) · [Build and release](BUILDING.md)
+[Get it running](#get-it-running) · [User guide](www/guide/guide.md) · [Build and release](BUILDING.md) · [Privacy](PRIVACY.md)
 
 ## What it does
 
-- **Review a match:** open WPILOG, Hoot, REVLOG, Road Runner, CSV, NI DS or RLOG files, with graphs, 2D and 3D fields, synced video and log statistics.
-- **Watch it live:** stream over NT4, Phoenix, RLOG or FTC Dashboard.
-- **Practice without a robot:** Drive Sim runs your own TeleOp code on a simulated robot. Drive Competition is a driving game with bots and online matches (**WASD** move, **← →** turn, **Space** shoot, **Shift** or **X** intake).
-- **Ask questions:** an AI model on your computer answers questions about the open log or FTC rules, with no internet needed.
-- **Dig deeper:** Shot Lab, Auto Check, Telemetry reports, Multisim run comparison, Camera POV and export to CSV or WPILOG.
+- **Runs your real OpModes.** It builds your Android Studio project and runs it against the real FTC SDK, with an emulated Control Hub, motors, servos, encoders, odometry, IMU and more.
+- **Plays full matches.** Your autonomous, then your TeleOp, on the match clock, on this season's field: HIVEs that tip by weight, FLOWERs, POLLEN, NECTAR, a live scoreboard and a referee.
+- **Shows your dashboards.** FTC Dashboard and Panels start with your code, beside the field, with live telemetry, graphs and settings you can change while it drives.
+- **Helps you improve.** Replay in slow motion, race the ghost of your best match, read a report with a shot map, and see how steady an autonomous is.
+- **Uses a controller or the keyboard,** and your own robot's CAD.
 
 ## Get it running
 
-There are no CheeseScope installers yet, so run it from source. You need [Node.js](https://nodejs.org) (LTS) and [Git](https://git-scm.com).
+You need [Node.js](https://nodejs.org) (LTS), [Git](https://git-scm.com), and Android Studio with your robot project.
 
 ```bash
 git clone https://github.com/FriesCoin/SolversScope.git CheeseScope
@@ -24,29 +24,20 @@ npm run compile
 npm start
 ```
 
-**Add the fields and HIVEs once.** They are FIRST's CAD, so they are not in this repository. Copy the `lite/static/bundledAssets` folder from a teammate, or [take it from an installed SolversScope](BUILDING.md#the-fields-and-hives).
+Then choose your robot project, press **Build**, pick your OpModes and press **Play match**.
 
 **To update:** `git pull`, `npm run compile`, `npm start`.
 
-**Coming from SolversScope?** The first time CheeseScope opens, it brings over your settings, tabs, added robots and leaderboard account. SolversScope keeps its own copy.
+**For FIRST's own field model,** copy the `lite/static/bundledAssets` folder from a teammate, or [take it from an installed SolversScope](BUILDING.md#firsts-field-model). It is FIRST's CAD, so it isn't in this repository. Without it CheeseScope draws the field itself.
 
-You do not need a robot. Open a log file, or drive in Drive Competition. A few features need more:
+## More
 
-- **Drive Competition multiplayer and the leaderboard:** an internet connection.
-- **Drive Sim (your own TeleOp code):** your robot-code project and Android Studio on that computer. A controller is optional: without one, the keyboard drives (WASD, arrows to turn).
-- **Multisim and running autos from the app:** the robot-code repository checked out on that computer.
-- **Ask:** a 3.3 GB model file, and 8 GB of memory or more ([how to add it](BUILDING.md#run-from-source)).
+- [User guide](www/guide/guide.md): also in the app, under **Help → How to Use CheeseScope** or **F1**
+- [`BUILDING.md`](BUILDING.md): the field model, tests and installers
+- [`CLAUDE.md`](CLAUDE.md): how the code is laid out, for developers
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`PRIVACY.md`](PRIVACY.md)
 
-## Documentation
-
-- [`CAPABILITIES.md`](CAPABILITIES.md): a plain list of everything CheeseScope can do
-- [`www/guide/guide.md`](www/guide/guide.md): the user guide for new members (in the app: **Help, How to Use CheeseScope**, or **F1**)
-- [`setup.md`](setup.md): add your robot's CAD, run your code's sim, fix common problems
-- [`MCP_CINEMATIC_SHOTS.md`](MCP_CINEMATIC_SHOTS.md) and [`tools/cheesescope-mcp/README.md`](tools/cheesescope-mcp/README.md): render cinematic clips of replays with the CheeseScope MCP server
-- [`PRIVACY.md`](PRIVACY.md): what is (and isn't) sent online
-- [`BUILDING.md`](BUILDING.md): run from source, build installers and publish updates
-- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to contribute
-- [`CLAUDE.md`](CLAUDE.md): developer guide to the code layout and conventions
+CheeseScope used to do more: log graphs, Shot Lab, a driving game with online matches, and Ask. That version is in the history at commit [`27cd264`](https://github.com/FriesCoin/SolversScope/tree/27cd264).
 
 ## Credits and license
 

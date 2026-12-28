@@ -1,30 +1,12 @@
-# Contributing to CheeseScope
+# Contributing
 
-Thank you for your interest in contributing to **CheeseScope**! This project is developed for **FTC Team 11997 Chopped Cheese in Space**, on top of SolversScope by FTC Team 23511 Seattle Solvers. To ensure that CheeseScope remains reliable for all team members and simulations, we have established a set of guidelines for contributions.
+Thank you for helping! Please act with **Gracious Professionalism**.
 
-Please remember to behave with **Gracious Professionalism** in all interactions.
+1. Get it running: see the [README](README.md#get-it-running).
+2. Read [`CLAUDE.md`](CLAUDE.md): it is short and says where things are and which rules matter.
+3. Make your change. If it changes what a user sees, change the [guide](www/guide/guide.md) too.
+4. Run `npm test` and `npm run format`.
 
-## General Contribution Rules
+Two rules have no exceptions: never commit FIRST's CAD or manual, and keep the copyright notices at the top of files.
 
-- **Reliability is Paramount:** CheeseScope is a critical diagnostic and simulation tool. Changes must not break existing visualization capabilities or log parsing.
-- **Backward Compatibility:** Changes should support existing log formats and configurations where possible.
-- **Platform Parity:** CheeseScope runs as a desktop application on Windows and macOS.
-- **Documentation:** Most code changes require corresponding updates.
-
-## Development Setup
-
-CheeseScope is a Node.js application using Electron and TypeScript, featuring a 6-DoF physics engine and the Drive Competition driving game (WASD to move, arrow keys to turn), and a Drive Sim that runs your own TeleOp code.
-
-1. **Node.js Version:** Ensure you have Node.js installed (LTS version recommended).
-2. **Clone the Repository:**
-```bash
-git clone https://github.com/FriesCoin/SolversScope.git CheeseScope
-cd CheeseScope
-```
-3. **Install Dependencies & Start:**
-```bash
-npm install
-npm run ask:engine
-npm run compile
-npm start
-```
+Found a bug? [Open an issue](https://github.com/FriesCoin/SolversScope/issues) with what you pressed, what happened, and the text on the **Log** page.
