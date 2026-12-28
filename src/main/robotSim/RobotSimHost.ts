@@ -295,7 +295,6 @@ export class RobotSimHost {
         "--console=plain",
         "--no-configuration-cache",
         "-Dorg.gradle.daemon.idletimeout=600000",
-        "-q",
         ":" + this.project.module + ":cheeseScopeClasspath"
       ];
       // .bat files need a shell; quote anything it could trip over (spaces, "&" or "(" in a folder name)
@@ -305,7 +304,11 @@ export class RobotSimHost {
         windows ? quoted : [script, ...args],
         this.project.root,
         { ...process.env, JAVA_HOME: java },
-        windows
+        windows,
+        (line) => {
+          const text = buildStep(line);
+          if (text !== null && run === this.run) this.status("building", text);
+        }
       );
       if (run !== this.run) return;
       if (gradle.code !== 0 || !gradle.out.includes("SSCP DONE")) {
@@ -330,7 +333,14 @@ export class RobotSimHost {
     }
   }
 
-  private exec(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, shell = false) {
+  private exec(
+    command: string,
+    args: string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+    shell = false,
+    onLine: (line: string) => void = () => {}
+  ) {
     return new Promise<{ code: number; out: string; err: string }>((resolve, reject) => {
       const child = spawn(command, args, { cwd, env, shell, windowsHide: true });
       this.busy = child;
@@ -338,6 +348,7 @@ export class RobotSimHost {
       let err = "";
       child.stdout.on("data", (d) => (out += d));
       child.stderr.on("data", (d) => (err += d));
+      readline.createInterface({ input: child.stdout }).on("line", onLine);
       child.on("error", reject);
       child.on("close", (code) => {
         if (this.busy === child) this.busy = null;
@@ -554,6 +565,14 @@ export class RobotSimHost {
       this.send({ t: "view", v: view });
     }
   }
+}
+
+/** What a line of Gradle's means for someone waiting (null = nothing). */
+function buildStep(line: string): string | null {
+  if (/^Downloading |^Download https?:/.test(line)) return "Downloading what your project needs (first time only)…";
+  if (/^> Task .*compile\w*(Java|Kotlin)/.test(line)) return "Compiling your robot code…";
+  if (/^> (Task|Configure)/.test(line)) return "Building your robot code…";
+  return null;
 }
 
 /** The useful part of a failed Gradle build: javac's errors, or Gradle's "What went wrong". */

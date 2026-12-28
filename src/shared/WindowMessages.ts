@@ -25,6 +25,8 @@ export type ToMain = {
   /** A dropped .glb file (null = ask for one). */
   "import-cad": string | null;
   guide: null;
+  /** Shows one of the team's own files in the program they edit code in. */
+  "open-code": string;
   "settings-menu": { x: number; y: number };
   "camera-menu": { cameras: string[]; position: [number, number]; selected: number; fov: number };
   alert: { title: string; text: string };

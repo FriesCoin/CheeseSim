@@ -34,6 +34,7 @@ import { TIP_GRAMS, TeleopWorld } from "../../src/shared/physics/TeleopWorld";
 import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
 import RunScore, { FieldMoment } from "../../src/shared/physics/robotsim/RunScore";
 import type { Vector3 } from "../../src/shared/physics/vector";
+import { codeErrorsTests } from "./codeErrorsTests";
 import { robotSimTests } from "./robotSimTests";
 
 let failures = 0;
@@ -684,6 +685,9 @@ console.log("\nFull match (Drive Sim)");
 
 console.log("\nDrive Sim robot");
 robotSimTests(check);
+
+console.log("\nErrors in the team's code");
+codeErrorsTests(check);
 
 console.log("\n" + passes + " passed, " + failures + " failed");
 if (failures > 0) process.exit(1);

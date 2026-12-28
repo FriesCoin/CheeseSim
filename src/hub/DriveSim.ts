@@ -38,6 +38,7 @@ import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/ro
 import FieldView, { Hud } from "./FieldView";
 import RunExtras from "./RunExtras";
 import { openCadPartPicker } from "./cadPartPicker";
+import { buildLine, crashLine, shortError } from "./codeErrors";
 import FaultPanel from "./faultPanel";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
 import { showNotes } from "./refereeNotes";
@@ -138,6 +139,8 @@ export default class DriveSim {
   private page: "drive" | "hardware" | "log" = "drive";
 
   private status: Extract<FromSim, { t: "status" }> = { t: "status", s: "off", text: "Robot code not loaded" };
+  /** When building began (ms). */
+  private busySince = 0;
   private projectName = "";
   private configs: { name: string; path: string }[] = [];
   private ops: OpModeInfo[] = [];
@@ -288,6 +291,7 @@ export default class DriveSim {
         break;
       }
       case "status":
+        if (COLORS_OF[m.s] === "busy" && COLORS_OF[this.status.s] !== "busy") this.busySince = Date.now();
         this.status = m;
         if (m.s === "building" || m.s === "error" || m.s === "off") {
           this.endMatch();
@@ -316,7 +320,10 @@ export default class DriveSim {
           if (op !== undefined) this.config.opMode = op.cls;
         }
         if (m.name !== "" || this.opState !== null) {
-          this.opState = { name: m.name || this.opState?.name || "", state: m.s, error: m.err };
+          const line = m.stack === undefined ? null : crashLine(m.stack);
+          const at = line === null ? "" : " (" + line.file + ", line " + line.line + ")";
+          this.opState = { name: m.name || this.opState?.name || "", state: m.s };
+          if (m.err !== undefined) this.opState.error = shortError(m.err) + at;
         }
         if (m.err) this.addLog(m.err + (m.stack ? "\n" + m.stack : ""), true);
         this.buildIfDue();
@@ -565,6 +572,7 @@ export default class DriveSim {
     const click = (name: string, action: () => void) => this.el[name].addEventListener("click", action);
     click("pick", () => this.chooseProject());
     click("build", () => this.build());
+    click("openCode", () => window.host.send("open-code", this.el.openCode.dataset.file!));
     const autoBuild = this.el.autoBuild as HTMLInputElement;
     autoBuild.checked = this.config.autoBuild;
     autoBuild.addEventListener("change", () => {
@@ -857,12 +865,15 @@ export default class DriveSim {
     side.project.textContent = this.projectName === "" ? "No project chosen" : this.projectName;
     side.project.title = this.config.project;
     document.getElementById("welcome")!.hidden = this.projectName !== "";
-    side.status.textContent =
-      this.buildDue && this.busy() ? "Your code changed. It builds when this OpMode ends." : this.status.text;
+    side.status.textContent = this.statusText();
     side.status.className = "status " + COLORS_OF[this.status.s];
     const detail = this.opState?.error ?? this.status.detail ?? "";
     side.detail.textContent = detail;
     side.detail.hidden = detail === "";
+    const broken = this.status.s === "error" ? buildLine(detail) : null;
+    side.openCode.hidden = broken === null;
+    side.openCode.dataset.file = broken?.file ?? "";
+    side.openCode.textContent = "Open " + broken?.file.split(/[\\/]/).pop() + " (line " + broken?.line + ")";
 
     if (this.ops.length > 0) {
       // An OpMode that is gone from the code can't stay picked
@@ -948,6 +959,13 @@ export default class DriveSim {
     this.el.why.hidden = text === "";
   }
 
+  private statusText(): string {
+    if (this.buildDue && this.busy()) return "Your code changed. It builds when this OpMode ends.";
+    if (COLORS_OF[this.status.s] !== "busy") return this.status.text;
+    const seconds = Math.floor((Date.now() - this.busySince) / 1000);
+    return this.status.text + (seconds < 3 ? "" : " " + seconds + " s");
+  }
+
   /** The models on this computer changed, or another robot was chosen. */
   newAssets() {
     this.relink();
@@ -964,6 +982,7 @@ export default class DriveSim {
       if (this.view !== null && this.page === "hardware") this.hardware.update(this.view);
       if (this.logDirty && this.page === "log") this.showLog();
       if (this.match.isOn()) this.showWhy("");
+      if (COLORS_OF[this.status.s] === "busy") this.el.status.textContent = this.statusText();
       showNotes(this.el.referee, this.referee.getNotes());
       const unready = this.notReady() ?? (this.config.matchAuto === "" ? "Choose an autonomous under Full match." : "");
       this.repeatPanel.refresh(this.busy() && !this.repeat.isOn() ? "Stop the OpMode first." : unready);
@@ -1020,7 +1039,7 @@ export default class DriveSim {
     }
     const notice = fieldNotice();
     if (notice !== null) warnings.push(notice);
-    if (this.opState?.error) warnings.push("Your code stopped: " + this.opState.error.split("\n")[0]);
+    if (this.opState?.error) warnings.push("Your code stopped: " + this.opState.error);
     const seconds = this.runStart === null ? 0 : this.clock - this.runStart;
     if (this.config.playing === "single" && this.opState?.state === "running" && seconds > TELEOP_SECONDS)
       warnings.push("A match's TeleOp would be over (2:00).");

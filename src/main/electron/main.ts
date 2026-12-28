@@ -158,6 +158,9 @@ ipcMain.on("to-main", (event, message: Envelope<ToMain>) => {
     case "import-cad":
       importCad(message.data);
       break;
+    case "open-code":
+      if (/\.(java|kt)$/.test(message.data) && fs.existsSync(message.data)) shell.openPath(message.data);
+      break;
     case "guide":
       openGuide();
       break;

@@ -189,6 +189,10 @@ main {
   margin: 8px 0;
 }
 
+.buttons:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
 .op-modes {
   margin: 8px 0;
 }
