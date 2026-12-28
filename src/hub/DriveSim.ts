@@ -36,6 +36,7 @@ import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/ro
 import FieldView, { Hud } from "./FieldView";
 import RunExtras from "./RunExtras";
 import { openCadPartPicker } from "./cadPartPicker";
+import FaultPanel from "./faultPanel";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
 import { showNotes } from "./refereeNotes";
 import RobotHardwarePanel from "./robotHardware";
@@ -117,6 +118,7 @@ export default class DriveSim {
   private config = loadSaved();
   private el: Record<string, HTMLElement> = {};
   private hardware: RobotHardwarePanel;
+  private faults: FaultPanel;
   private gamepads = new Gamepads();
   private page: "drive" | "hardware" | "log" = "drive";
 
@@ -185,6 +187,11 @@ export default class DriveSim {
       editParts: () => this.editParts()
     });
     this.hardware.build();
+    this.faults = new FaultPanel(
+      this.el.faults,
+      () => this.config.setup,
+      (faults) => this.post({ t: "faults", faults })
+    );
     this.sendSetup();
     this.post({ t: "run", on: true });
     if (this.config.project !== "") this.post({ t: "project", folder: this.config.project });
@@ -324,6 +331,7 @@ export default class DriveSim {
       this.saveTimer = null;
       this.save();
       this.sendSetup();
+      this.faults.refresh();
       this.refreshSide();
     }, 300);
   }
@@ -395,6 +403,7 @@ export default class DriveSim {
     this.view = v;
     this.updateScore(v);
     this.match.update(this.clock);
+    this.faults.update(this.clock);
     this.extras.onView(v, {
       clock: this.clock,
       me: this.alliance(),
@@ -857,6 +866,7 @@ export default class DriveSim {
     const seconds = this.runStart === null ? 0 : this.clock - this.runStart;
     if (this.config.playing === "single" && this.opState?.state === "running" && seconds > TELEOP_SECONDS)
       warnings.push("A match's TeleOp would be over (2:00).");
+    warnings.push(...this.faults.known().map((name) => "Broken: " + name));
     const call = this.referee.latest(this.clock);
     if (call !== null) warnings.push("Referee, " + call.rule + ": " + call.text);
     return {
