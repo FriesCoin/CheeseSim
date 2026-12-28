@@ -114,7 +114,7 @@ main {
 
 #side .pages {
   flex: none;
-  margin: 12px 14px 0;
+  margin: 12px 14px 8px;
 }
 
 #side .page {
@@ -131,7 +131,7 @@ main {
 }
 
 #side .page > :first-child {
-  margin-top: 16px;
+  margin-top: 8px;
 }
 
 #side fieldset {

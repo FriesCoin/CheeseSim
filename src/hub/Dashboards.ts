@@ -89,6 +89,8 @@ export default class Dashboards {
     if (layout !== "field" && page !== undefined && this.frame() === undefined) {
       const frame = document.createElement("iframe");
       frame.title = page.name;
+      // Their Copy buttons. Not the controllers: those already reach the code through the Driver Station
+      frame.allow = "clipboard-write";
       frame.dataset.url = page.url;
       frame.src = page.url;
       this.frames.appendChild(frame);

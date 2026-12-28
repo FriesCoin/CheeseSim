@@ -39,6 +39,7 @@ page, 3D field, sound                        files, dialogs, menus              
 
 - **`src/main/robotSim/RobotSimHost.ts`** (no Electron) builds the project with its own Gradle wrapper plus `simRuntime/cheesescope.init.gradle`,
   compiles `simRuntime/java` against that project's SDK (kept until either changes), starts it and steps the robot in real time.
+  `buildCache.ts` skips Gradle when no file of the project changed.
 - **`simRuntime/java`** plays the Robot Controller app: hubs are emulated at `LynxUsbDevice`, I2C chips at register level. `SimClassLoader` changes
   classes as they load: android.jar's methods do nothing or run their version in `shims/`, and so do a few of the SDK's. `Runner` is the app's event
   loop, `SimOpModeHost` its OpMode manager. Lines on stdin/stdout: in `s` (sensors), `pad`, `init`, `start`, `stop`; out `hello`, `ready`, `out`
@@ -48,7 +49,7 @@ page, 3D field, sound                        files, dialogs, menus              
   register with the SDK's web server, and show each one in an iframe. `Fakes.apk()` is a dex file holding only class names, because Panels reads
   those from the file. INIT/START/STOP from a dashboard come in through the `OpModeManagerImpl` shim. NanoHTTPD is bound to 127.0.0.1. Their Limelight
   links are off (ours owns 5807), and Sinister (which newer Panels uses) isn't started. If FTC Dashboard can't start, the code is started again
-  with its calls doing nothing (exit code 5, `NO_DASHBOARD`).
+  with its calls doing nothing (exit code 5, `NO_DASHBOARD`). Tried with FTC Dashboard 0.4.17, 0.5 and 0.6 and Panels 1.0.x before and after Sinister.
 - **`src/shared/physics/robotsim/`**: `RobotSetup` (the Hardware page's data, configuration XML, `setupProblems`), `RobotSim` (the physics),
   `MotorCatalog`, `TeamRobot` (the default robot), `messages.ts`, then what watches a run: `RunScore`, `MatchRunner`, `Referee`, `HumanPlayer`,
   `RunStats`, `RunRecorder`, `SoundCues`, `RepeatTest`.
