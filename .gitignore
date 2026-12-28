@@ -10,6 +10,18 @@
 # Private keys and tokens
 *.pem
 
+# Left on your computer by older versions. Safe to delete
+/eng.traineddata.gz
+/src/licenses.json
+/runOwletDownload.js
+/owlet
+/ffmpeg
+/askEngine
+/askModel
+/askWikipedia
+/docs
+/lite/static/bundles
+
 .DS_Store
 Thumbs.db
 .idea
