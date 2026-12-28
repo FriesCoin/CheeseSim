@@ -6,7 +6,7 @@
 
 /** Checks that an error leads to the team's own line (part of `npm run test:sim`). */
 
-import { buildLine, crashLine, shortError } from "../../src/hub/codeErrors";
+import { buildLine, crashLine, shortError } from "../../src/shared/codeErrors";
 
 export function codeErrorsTests(check: (name: string, ok: boolean, info?: string) => void) {
   const crash = `java.lang.NullPointerException: Cannot invoke "DcMotorEx.setPower(double)" because "this.arm" is null

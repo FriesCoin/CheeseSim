@@ -59,6 +59,9 @@ window.host.receive((message) => {
     case "sim-cad":
       sim.useCad(message.data);
       break;
+    case "hidden":
+      field.setHidden(message.data);
+      break;
     case "camera":
       field.setCamera(message.data);
       break;

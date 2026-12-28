@@ -6,6 +6,7 @@
 
 /** Messages between the page and the process that runs the robot (src/main/robotSim). */
 
+import type { CodeLine } from "../../codeErrors";
 import type { Alliance } from "../GamePresets";
 import type { BotPhase, BotPlan } from "./Bots";
 import type { RobotSetup } from "./RobotSetup";
@@ -45,7 +46,7 @@ export type FromSim =
   /** A file of the project's code was saved. */
   | { t: "saved" }
   | { t: "ready"; ops: OpModeInfo[]; devices: string[] }
-  | { t: "state"; s: "init" | "running" | "stopped"; name: string; err?: string; stack?: string }
+  | { t: "state"; s: "init" | "running" | "stopped"; name: string; err?: string; stack?: string; at?: CodeLine }
   | { t: "tel"; lines: string[] }
   /** The code called gamepad.rumble(...) or setLedColor(...). Steps of [big motor, small motor, ms] and [r, g, b, ms]: 0 to 255, -1 ms = on. */
   | { t: "rumble"; user: 1 | 2; steps: [number, number, number][] }

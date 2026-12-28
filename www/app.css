@@ -575,6 +575,19 @@ kbd {
   color: #a5ec97;
 }
 
+/* While the panel is folded away */
+.hud .telemetry {
+  max-width: min(420px, 60%);
+  max-height: 45%;
+  margin: 0;
+  padding: 8px 12px;
+  overflow: hidden;
+  font-family: var(--cs-font-mono);
+  white-space: pre-wrap;
+  background-color: var(--glass);
+  border-radius: 10px;
+}
+
 .hud .pads {
   position: absolute;
   top: 12px;

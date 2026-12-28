@@ -14,6 +14,7 @@
 
 import type { Config3dRobot } from "../shared/CheeseScopeAssets";
 import type { HostRequest, ToMain } from "../shared/WindowMessages";
+import { CodeLine, buildLine, fileName, shortError } from "../shared/codeErrors";
 import { LiveScore, TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shared/physics/FieldScore";
 import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
 import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
@@ -38,7 +39,6 @@ import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/ro
 import FieldView, { Hud } from "./FieldView";
 import RunExtras from "./RunExtras";
 import { openCadPartPicker } from "./cadPartPicker";
-import { buildLine, crashLine, shortError } from "./codeErrors";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
 import { showNotes } from "./refereeNotes";
 import RepeatPanel from "./repeatPanel";
@@ -150,7 +150,7 @@ export default class DriveSim {
   private ops: OpModeInfo[] = [];
   /** The hardware the loaded code was given (the code finds its devices when it loads). */
   private loadedHardware = "";
-  private opState: { name: string; state: "init" | "running" | "stopped"; error?: string } | null = null;
+  private opState: { name: string; state: "init" | "running" | "stopped"; error?: string; at?: CodeLine } | null = null;
   private runStart: number | null = null;
   private logLines: { text: string; bad: boolean }[] = [];
   private logDirty = false;
@@ -217,6 +217,7 @@ export default class DriveSim {
       playAgain
     );
     this.buildSide();
+    window.addEventListener("keydown", (event) => this.onKey(event));
     this.hardware = new RobotHardwarePanel(this.el.hardwareForm, {
       setup: () => this.config.setup,
       changed: () => this.edited(),
@@ -329,10 +330,9 @@ export default class DriveSim {
           if (op !== undefined) this.config.opMode = op.cls;
         }
         if (m.name !== "" || this.opState !== null) {
-          const line = m.stack === undefined ? null : crashLine(m.stack);
-          const at = line === null ? "" : " (" + line.file + ", line " + line.line + ")";
+          const at = m.at === undefined ? "" : " (" + fileName(m.at) + ", line " + m.at.line + ")";
           this.opState = { name: m.name || this.opState?.name || "", state: m.s };
-          if (m.err !== undefined) this.opState.error = shortError(m.err) + at;
+          if (m.err !== undefined) this.opState = { ...this.opState, error: shortError(m.err) + at, at: m.at };
         }
         if (m.err) this.addLog(m.err + (m.stack ? "\n" + m.stack : ""), true);
         this.buildIfDue();
@@ -689,6 +689,19 @@ export default class DriveSim {
     return this.opActive() || this.match.isOn() || this.repeat.isOn();
   }
 
+  /** Escape is STOP, F5 is whatever comes next: Play match, or INIT and then START. */
+  private onKey(event: KeyboardEvent) {
+    const press = (...names: string[]) => {
+      const button = names.map((name) => this.el[name] as HTMLButtonElement).find((b) => !b.disabled && !b.hidden);
+      if (button === undefined) return;
+      event.preventDefault();
+      button.click();
+    };
+    if (event.repeat) return;
+    if (event.key === "Escape" && this.busy()) press("stop");
+    if (event.key === "F5") press("play", "start", "init");
+  }
+
   private build() {
     this.buildDue = false;
     this.stopOpMode();
@@ -877,10 +890,12 @@ export default class DriveSim {
     const detail = this.opState?.error ?? this.status.detail ?? "";
     side.detail.textContent = detail;
     side.detail.hidden = detail === "";
-    const broken = this.status.s === "error" ? buildLine(detail) : null;
+    const broken = this.opState?.at ?? (this.status.s === "error" ? buildLine(detail) : null);
     side.openCode.hidden = broken === null;
-    side.openCode.dataset.file = broken?.file ?? "";
-    side.openCode.textContent = "Open " + broken?.file.split(/[\\/]/).pop() + " (line " + broken?.line + ")";
+    if (broken !== null) {
+      side.openCode.dataset.file = broken.file;
+      side.openCode.textContent = "Open " + fileName(broken) + " (line " + broken.line + ")";
+    }
 
     if (this.ops.length > 0) {
       // An OpMode that is gone from the code can't stay picked
@@ -1027,7 +1042,7 @@ export default class DriveSim {
   /** The readouts over the field. */
   private hud(): Hud {
     const v = this.view;
-    if (this.extras.isReplaying()) return { pads: [], opMode: null, chips: ["Replay"], warnings: [] };
+    if (this.extras.isReplaying()) return { pads: [], opMode: null, chips: ["Replay"], warnings: [], telemetry: "" };
     const chips: string[] = [];
     const warnings: string[] = [];
     if (v !== null) {
@@ -1056,7 +1071,9 @@ export default class DriveSim {
       pads: this.pads,
       opMode: this.opState === null ? null : { name: this.opState.name, state: this.opState.state, seconds },
       chips,
-      warnings
+      warnings,
+      // The panel shows it too, unless it is folded away
+      telemetry: document.body.classList.contains("no-panel") ? this.el.telemetry.textContent ?? "" : ""
     };
   }
 }

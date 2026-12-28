@@ -21,6 +21,7 @@ export type Hud = {
   opMode: { name: string; state: "init" | "running" | "stopped"; seconds: number } | null;
   chips: string[];
   warnings: string[];
+  telemetry: string;
 };
 
 const CAMERA_KEY = "cheesescope.camera";
@@ -38,6 +39,7 @@ export default class FieldView {
   private field: Field3dRenderer;
   private hud: HTMLElement;
   private lastHud = "";
+  private hidden = false;
   /** What the last frame was drawn from: an unchanged robot isn't worked out again. */
   private last: { inputs: unknown[]; command: ReturnType<typeof drawField> } | null = null;
 
@@ -59,6 +61,11 @@ export default class FieldView {
     } catch {
       // Not a camera: start from the usual spot
     }
+  }
+
+  /** The window was minimized, or is back. */
+  setHidden(hidden: boolean) {
+    this.hidden = hidden;
   }
 
   /** Gives the field the keyboard (and takes it from the button just pressed). */
@@ -91,11 +98,13 @@ export default class FieldView {
       this.last = { inputs, command: drawField(view, robot, setup, score, ghost) };
     }
     this.last.command.score = score;
+    // Behind a dashboard, or minimized: nobody sees it
+    if (this.hidden || this.root.clientWidth === 0) return;
     this.field.render(this.last.command);
     this.showHud(hud);
   }
 
-  private showHud({ pads, opMode, chips, warnings }: Hud) {
+  private showHud({ pads, opMode, chips, warnings, telemetry }: Hud) {
     const state =
       opMode === null
         ? ""
@@ -119,7 +128,8 @@ export default class FieldView {
         ? ""
         : `<div class="row op"><span class="${opMode.state}">${esc(opMode.name)}: ${state}</span></div>`) +
       `<div class="row stats">${chips.map((chip) => `<span>${esc(chip)}</span>`).join("")}</div>` +
-      warnings.map((warning) => `<div class="notice">${esc(warning)}</div>`).join("");
+      warnings.map((warning) => `<div class="notice">${esc(warning)}</div>`).join("") +
+      (telemetry === "" ? "" : `<pre class="telemetry">${esc(telemetry)}</pre>`);
     if (html === this.lastHud) return;
     this.lastHud = html;
     this.hud.innerHTML = html;

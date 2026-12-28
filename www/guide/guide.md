@@ -74,6 +74,9 @@ code isn't told, like when you pick up the real one. **Start spot** picks the al
 | **1 2 3 4**           | D-pad up, down, left, right |
 | **Enter / Backspace** | Start, Back                 |
 
+Two keys belong to the Driver Station: **F5** is Play match (or INIT, then START) and **Esc** is STOP. They also work with the panel folded
+away (**Ctrl+B**, **⌘B**), when your telemetry shows over the field.
+
 **Cameras** are in the top bar: **Field** (drag to look around, scroll to zoom), your **Driver** station, **Behind** the robot, from
 **Above**, and **TV**. Right-click the field for more.
 

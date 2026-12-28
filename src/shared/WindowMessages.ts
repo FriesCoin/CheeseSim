@@ -36,6 +36,8 @@ export type ToWindow = {
   assets: CheeseScopeAssets;
   preferences: Preferences;
   fullscreen: boolean;
+  /** Minimized or hidden: the robot runs on, but nothing needs drawing. */
+  hidden: boolean;
   /** The team's own recordings of the match sounds, by file name. */
   "match-sounds": Record<string, Uint8Array>;
   sim: FromSim;

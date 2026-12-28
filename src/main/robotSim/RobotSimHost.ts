@@ -16,6 +16,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import readline from "readline";
+import { CodeLine, crashLine } from "../../shared/codeErrors";
 import type { FromSim, ToSim } from "../../shared/physics/robotsim/messages";
 import { RobotSetup, mergeSetup, writeRobotConfig } from "../../shared/physics/robotsim/RobotSetup";
 import { HubOutput, RobotSim, RobotSimView } from "../../shared/physics/robotsim/RobotSim";
@@ -492,6 +493,8 @@ export class RobotSimHost {
         this.stuck = child.exitCode === 3 || m.stack === undefined;
         this.status("error", m.s, m.stack);
         this.cache?.forget();
+      } else if (m.t === "state" && m.stack !== undefined) {
+        this.send({ ...m, at: this.crashedAt(m.stack) });
       } else if (m.t === "state" || m.t === "tel" || m.t === "log" || m.t === "dash" || PAD_EFFECTS.has(m.t)) {
         this.send(m);
       }
@@ -515,6 +518,17 @@ export class RobotSimHost {
       }
     });
     this.startClock();
+  }
+
+  /** Where the team's code crashed, with the file's whole path if it is in the project. */
+  private crashedAt(stack: string): CodeLine | undefined {
+    const line = crashLine(stack);
+    if (line === null || this.project === null) return undefined;
+    const src = path.join(this.project.root, this.project.module, "src");
+    const found = fs
+      .readdirSync(src, { recursive: true, encoding: "utf-8" })
+      .find((f) => path.basename(f) === line.file);
+    return found === undefined ? line : { file: path.join(src, found), line: line.line };
   }
 
   private toJava(m: object) {

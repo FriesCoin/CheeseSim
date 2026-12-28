@@ -12,6 +12,10 @@ const NOT_THEIRS =
 
 export type CodeLine = { file: string; line: number };
 
+export function fileName({ file }: CodeLine): string {
+  return file.split(/[\\/]/).pop()!;
+}
+
 /** Where in the team's code an OpMode crashed. */
 export function crashLine(stack: string): CodeLine | null {
   for (const [, method, file, line] of stack.matchAll(

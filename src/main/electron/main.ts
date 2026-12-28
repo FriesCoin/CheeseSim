@@ -99,6 +99,8 @@ function createWindow() {
     main = null;
     guide?.close();
   });
+  for (const event of ["minimize", "hide"] as const) window.on(event as "hide", () => send(window, "hidden", true));
+  for (const event of ["restore", "show"] as const) window.on(event as "show", () => send(window, "hidden", false));
   window.on("enter-full-screen", () => send(window, "fullscreen", true));
   window.on("leave-full-screen", () => send(window, "fullscreen", false));
   // A reload starts over: the page builds its robot again
