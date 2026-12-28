@@ -106,14 +106,19 @@ export default class RunScore {
 
   /**
    * What the scoreboard shows, or null before the field has been seen.
-   * @param nextAuto Whether the OpMode chosen for the next INIT is an autonomous one (null = none chosen).
+   * @param nextAuto Whether the OpMode chosen for the next INIT is an autonomous one (null = none chosen, or a full match).
+   * @param countdown Seconds until the match clock starts the next OpMode (null = you press START yourself).
    */
-  toLiveScore(nextAuto: boolean | null): LiveScore | null {
+  toLiveScore(nextAuto: boolean | null, countdown: number | null = null): LiveScore | null {
     if (this.now === null) return null;
     const { me } = this.now;
     const waiting = nextAuto === null ? AUTO_SECONDS + TELEOP_SECONDS : nextAuto ? AUTO_SECONDS : TELEOP_SECONDS;
     const clock =
-      this.period === "PRE-MATCH" ? waiting : this.period === "TRANSITION" ? TELEOP_SECONDS : this.secondsLeft();
+      this.period === "PRE-MATCH"
+        ? countdown ?? waiting
+        : this.period === "TRANSITION"
+        ? countdown ?? TELEOP_SECONDS
+        : this.secondsLeft();
     return { me, period: this.period, clock, red: this.side("red"), blue: this.side("blue") };
   }
 

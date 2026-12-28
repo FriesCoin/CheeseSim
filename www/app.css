@@ -167,6 +167,10 @@ main {
   margin: 8px 0;
 }
 
+.op-modes {
+  margin: 8px 0;
+}
+
 .station button {
   flex: 1;
   min-height: 44px;

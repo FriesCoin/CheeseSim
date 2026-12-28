@@ -59,6 +59,7 @@ import {
 import { footprintOverlap, resolveRobotContacts } from "../../src/shared/physics/RobotCollisions";
 import { DRIVETRAIN, FLYWHEEL, GAME_PIECES, MECHANISMS, SHOOTER } from "../../src/shared/physics/RobotConstants";
 import { robotParts } from "../../src/shared/physics/RobotModelParts";
+import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
 import RunScore, { FieldMoment } from "../../src/shared/physics/robotsim/RunScore";
 import { fitDragCoefficient, fitRestitution, simulateLandingDistance } from "../../src/shared/physics/ShotCalibration";
 import { TYPICAL_ERROR_MODEL, isolateErrorSources, sampleShot } from "../../src/shared/physics/ShotErrorModel";
@@ -1722,6 +1723,96 @@ console.log("\nScoreboard");
   expect("a TeleOp after a TeleOp is a new match", "PRE-MATCH 120 0+10", false);
   check("the other alliance gets none of your LEAVE and PARK", totalPoints(run.toLiveScore(null)!.blue.made) === 0);
   check("points add up", totalPoints({ ...NO_POINTS, hive: 40, foul: 5 }) === 45);
+}
+
+// ---------------------------------------------------------------- Full match: two OpModes on the match clock
+console.log("\nFull match (Drive Sim)");
+{
+  /** Plays a match in 15 ms steps, as the tab does. `code` is what the robot code does at a time (s) of its own accord. */
+  const play = (code: (time: number, runner: MatchRunner) => void = () => {}, seconds = 170) => {
+    const score = new RunScore();
+    const orders: string[] = [];
+    let time = 100; // the tab has been open for a while
+    const order = (text: string) => orders.push((time - 100).toFixed(1) + " " + text);
+    const runner = new MatchRunner({
+      init: (auto) => (score.init(auto), order("INIT " + (auto ? "auto" : "teleop"))),
+      start: (auto) => (score.start(auto), order("START " + (auto ? "auto" : "teleop"))),
+      stop: () => (score.stop(), order("STOP"))
+    });
+    const clocks: Record<string, string> = {};
+    const see = () => {
+      score.update({
+        time,
+        me: "blue",
+        tips: { red: 0, blue: time > 110 ? 1 : 0 },
+        balls: {
+          red: { cell: 3, garden: 4, toTip: 3, swinging: false },
+          blue: { cell: 0, garden: 4, toTip: 8, swinging: false }
+        },
+        offWall: time > 110,
+        parked: false,
+        still: true
+      });
+      runner.update(time);
+      const { period, clock, blue } = score.toLiveScore(null, runner.secondsLeft())!;
+      const text = Math.ceil(clock - 1e-9) + " s, " + totalPoints(blue.made) + "+" + totalPoints(blue.pending);
+      clocks[period] = (clocks[period] ?? text) + (clocks[period]?.endsWith(text) ? "" : " > " + text);
+    };
+    see();
+    runner.play();
+    for (let i = 1; i * 0.015 < seconds; i++) {
+      time = 100 + i * 0.015;
+      if (i === 40) runner.onOpMode("init", true);
+      code(time - 100, runner);
+      see();
+    }
+    const ends = Object.fromEntries(
+      Object.entries(clocks).map(([period, text]) => [period, text.split(" > ")[0] + " > " + text.split(" > ").at(-1)])
+    );
+    return { orders: orders.join(", "), clocks: ends, step: runner.getStep() };
+  };
+
+  const whole = play();
+  check(
+    "INIT, 3 s, AUTO 30 s, transition 8 s, TELEOP 2:00, each OpMode started and stopped once",
+    whole.orders ===
+      "0.0 INIT auto, 3.6 START auto, 33.6 STOP, 33.6 INIT teleop, 41.6 START teleop, 161.6 STOP" &&
+      whole.step === "over",
+    whole.orders
+  );
+  check(
+    "the scoreboard counts down to each period and keeps the autonomous' points",
+    whole.clocks["PRE-MATCH"].endsWith("1 s, 0+4") &&
+      whole.clocks.AUTONOMOUS === "30 s, 0+4 > 1 s, 20+7" &&
+      whole.clocks.TRANSITION === "8 s, 23+4 > 1 s, 23+4" &&
+      whole.clocks.TELEOP.startsWith("120 s, 23+4") &&
+      whole.clocks.FINAL.endsWith("0 s, 27+0"),
+    JSON.stringify(whole.clocks)
+  );
+
+  const early = play((time, runner) => {
+    if (Math.abs(time - 20) < 0.01) runner.onOpMode("stopped", true); // finished, or crashed
+    if (Math.abs(time - 60) < 0.01) runner.onOpMode("stopped", false);
+  });
+  check("an OpMode that ends early doesn't stop the clock", early.orders === whole.orders, early.orders);
+
+  const broken = play((time, runner) => {
+    if (Math.abs(time - 2) < 0.01) runner.onOpMode("stopped", true);
+  });
+  check(
+    "an autonomous that crashes in INIT: no match",
+    broken.orders === "0.0 INIT auto" && broken.step === "off",
+    broken.orders
+  );
+
+  const cancelled = play((time, runner) => {
+    if (Math.abs(time - 35) < 0.01) runner.cancel();
+  });
+  check(
+    "STOP in the transition: the TeleOp never starts",
+    cancelled.orders === "0.0 INIT auto, 3.6 START auto, 33.6 STOP, 33.6 INIT teleop" && cancelled.step === "off",
+    cancelled.orders
+  );
 }
 
 console.log("\nDrive Sim robot");

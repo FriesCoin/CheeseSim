@@ -67,8 +67,34 @@
           <pre data-el="detail" class="code-box" hidden></pre>
 
           <h2>Driver Station</h2>
-          <select data-el="ops" class="wide" title="OpModes in your code"></select>
+          <div class="segmented">
+            <button type="button" data-playing="match" title="Your autonomous, then your TeleOp, on the match clock">
+              Full match
+            </button>
+            <button type="button" data-playing="single" title="Press INIT, START and STOP yourself">One OpMode</button>
+          </div>
+          <div class="op-modes">
+            <div data-el="matchOps">
+              <label class="form-row select"
+                ><span>Autonomous</span
+                ><select data-el="matchAuto"></select
+              ></label>
+              <label class="form-row select"
+                ><span>TeleOp</span
+                ><select data-el="matchTeleOp"></select
+              ></label>
+            </div>
+            <select data-el="ops" class="wide" title="OpModes in your code"></select>
+          </div>
           <div class="buttons station">
+            <button
+              type="button"
+              data-el="play"
+              class="primary"
+              title="Restock the field, then run both OpModes on the match clock"
+            >
+              ▶ Play match
+            </button>
             <button type="button" data-el="init">INIT</button>
             <button type="button" data-el="start" class="primary">▶ START</button>
             <button type="button" data-el="stop" class="stop">■ STOP</button>
