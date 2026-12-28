@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stand-in: there is no Java to compile (see robot.mjs)
+exit 0
