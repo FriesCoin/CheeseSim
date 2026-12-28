@@ -19,6 +19,7 @@ import FollowCamera, { isFollowCamera } from "./field3d/FollowCamera";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
 import MoonArena from "./field3d/MoonArena";
 import ObjectManager from "./field3d/ObjectManager";
+import Sharpness from "./field3d/Sharpness";
 import disposeObject from "./field3d/disposeObject";
 import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
 import GhostManager from "./field3d/objectManagers/GhostManager";
@@ -116,6 +117,8 @@ export default class Field3dRendererImpl {
   private lastFrameTime = 0;
   private followCamera = new FollowCamera();
   private followTime = 0;
+  private sharpness = new Sharpness();
+  private lastCanvasSize = "";
   /** Fields or robots changed since the last frame drawn (a frame can be skipped before it gets to them). */
   private newFieldAssets = false;
   private newRobotAssets = false;
@@ -823,12 +826,13 @@ export default class Field3dRendererImpl {
     }
 
     // Render new frame
-    const devicePixelRatio = window.devicePixelRatio * (this.mode === "low-power" ? 0.75 : 1);
+    // Sizing the canvas throws its memory away, even to the size it has: only when something changed
+    const pixelRatio = window.devicePixelRatio * (this.mode === "low-power" ? 0.75 : 1) * this.sharpness.get(now);
     const { clientWidth, clientHeight } = this.canvas;
-    if (
-      this.canvas.width / devicePixelRatio !== clientWidth ||
-      this.canvas.height / devicePixelRatio !== clientHeight
-    ) {
+    const size = [clientWidth, clientHeight, pixelRatio].join();
+    if (size !== this.lastCanvasSize) {
+      this.lastCanvasSize = size;
+      this.renderer.setPixelRatio(pixelRatio);
       this.renderer.setSize(clientWidth, clientHeight, false);
       this.camera.aspect = clientWidth / clientHeight;
       this.camera.updateProjectionMatrix();
@@ -842,7 +846,6 @@ export default class Field3dRendererImpl {
       this.lastBackground = background;
       this.scene.background = new THREE.Color(background);
     }
-    this.renderer.setPixelRatio(devicePixelRatio);
     this.renderer.render(this.scene, this.camera);
   }
 }

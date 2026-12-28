@@ -105,11 +105,7 @@ function canvasTexture(size: [number, number], draw: (ctx: CanvasRenderingContex
 
 /** A flat picture. Its normal is +Z and its top is +Y until it is turned. */
 function plate(size: readonly [number, number], canvas: HTMLCanvasElement | null): THREE.Mesh {
-  const material = new THREE.MeshPhongMaterial({
-    color: 0xffffff,
-    side: THREE.DoubleSide,
-    transparent: canvas !== null
-  });
+  const material = new THREE.MeshPhongMaterial({ color: 0xffffff });
   if (canvas !== null) {
     material.map = new THREE.CanvasTexture(canvas);
     material.map.colorSpace = THREE.SRGBColorSpace;
@@ -184,6 +180,12 @@ function addHiveFrame(b: Builder, field: THREE.Group) {
     sign.rotation.set(Math.PI / 2, (side * Math.PI) / 2, 0);
     sign.position.set(side * (frame.barOut + 0.2 * IN), 0, 19 * IN);
     field.add(sign);
+    // Its plain back, seen from inside the frame
+    const back = new THREE.Mesh(sign.geometry, new THREE.MeshPhongMaterial({ color: 0x3a3320 }));
+    back.rotation.set(Math.PI / 2, (-side * Math.PI) / 2, 0);
+    back.position.copy(sign.position);
+    back.position.x -= side * 0.004;
+    field.add(back);
   }
 }
 

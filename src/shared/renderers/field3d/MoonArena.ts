@@ -323,7 +323,8 @@ export default class MoonArena {
         fragmentShader: COMMON_GLSL + DOME_GLSL
       })
     );
-    this.dome.renderOrder = -1000;
+    // Both are costly to shade, so they go last: only where nothing solid is in front of them
+    this.dome.renderOrder = 1000;
     this.dome.frustumCulled = false;
     this.group.add(this.dome);
 
@@ -343,7 +344,7 @@ export default class MoonArena {
         fragmentShader: COMMON_GLSL + GROUND_GLSL
       })
     );
-    ground.renderOrder = -900;
+    ground.renderOrder = 900;
     ground.frustumCulled = false;
     this.group.add(ground);
   }

@@ -8,6 +8,9 @@ import * as THREE from "three";
 import type { GraphicsMode } from "../../Preferences";
 import type { Field3dObject } from "../Field3dRenderer";
 
+/** Name of a mesh that only casts a shadow: a lighter copy of the model it comes with. */
+export const SHADOW_ONLY = "shadow only";
+
 export default abstract class ObjectManager<ObjectType extends Field3dObject> {
   protected root: THREE.Object3D;
   protected materialSpecular: THREE.Color;
