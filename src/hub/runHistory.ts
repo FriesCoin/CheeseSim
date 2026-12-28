@@ -6,15 +6,17 @@
 
 /** The Drive Sim's past matches and the ghost of the best one, kept on this computer (browser storage). */
 
+import type { Alliance } from "../shared/physics/GamePresets";
 import { GhostTrack, readGhost } from "../shared/physics/robotsim/RunRecorder";
 
 const RUNS_KEY = "cheesescope.driveSimRuns";
-const GHOST_KEY = "cheesescope.driveSimGhost";
+const GHOST_KEY = "cheesescope.driveSimGhost.";
 const KEPT = 30;
 
 export type PastRun = {
-  /** When it was played (ms). */
+  /** When it was played (ms), and for which alliance. */
   at: number;
+  me: Alliance;
   points: number;
   tips: number;
   accuracy: number | null;
@@ -43,25 +45,17 @@ export function pastRuns(): PastRun[] {
   return saved.filter((r) => typeof r?.at === "number" && typeof r?.points === "number" && typeof r?.tips === "number");
 }
 
-/** Remembers a finished match. Its path becomes the ghost if it beats the best one so far. True = a new best. */
+/** Remembers a finished match. Its path becomes its alliance's ghost if it beats the best one so far. True = a new best. */
 export function rememberRun(run: PastRun, ghost: GhostTrack): boolean {
   const before = pastRuns();
   write(RUNS_KEY, [...before, run].slice(-KEPT));
-  const best = bestGhost();
+  const best = bestGhost(run.me);
   if (best !== null && best.score >= ghost.score) return false;
-  write(GHOST_KEY, ghost);
-  return before.length > 0;
+  write(GHOST_KEY + run.me, ghost);
+  return best !== null;
 }
 
-export function bestGhost(): GhostTrack | null {
-  return readGhost(read(GHOST_KEY));
-}
-
-export function forgetRuns() {
-  try {
-    window.localStorage.removeItem(RUNS_KEY);
-    window.localStorage.removeItem(GHOST_KEY);
-  } catch {
-    // Nothing was saved then
-  }
+/** The path of an alliance's best match (each starts on its own side). */
+export function bestGhost(me: Alliance): GhostTrack | null {
+  return readGhost(read(GHOST_KEY + me));
 }

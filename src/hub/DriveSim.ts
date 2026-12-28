@@ -33,6 +33,7 @@ import { teamRobot } from "../shared/physics/robotsim/TeamRobot";
 import { fieldNow } from "../shared/physics/robotsim/fieldNow";
 import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/robotsim/messages";
 import FieldView, { Hud } from "./FieldView";
+import RunExtras from "./RunExtras";
 import { openCadPartPicker } from "./cadPartPicker";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
 import { showNotes } from "./refereeNotes";
@@ -157,10 +158,22 @@ export default class DriveSim {
   private lastSlowMs = 0;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /** Sound, replay, ghost, match report and camera buttons. */
+  private extras: RunExtras;
+
   constructor(
     private side: HTMLElement,
     private field: FieldView
   ) {
+    const playAgain = () => {
+      if (!(this.el.play as HTMLButtonElement).disabled) this.el.play.click();
+    };
+    this.extras = new RunExtras(
+      document.getElementById("run-tools")!,
+      document.getElementById("field")!,
+      field,
+      playAgain
+    );
     this.buildSide();
     this.hardware = new RobotHardwarePanel(this.el.hardwareForm, {
       setup: () => this.config.setup,
@@ -379,6 +392,14 @@ export default class DriveSim {
     this.view = v;
     this.updateScore(v);
     this.match.update(this.clock);
+    this.extras.onView(v, {
+      clock: this.clock,
+      me: this.alliance(),
+      setup: this.config.setup,
+      match: { step: this.match.getStep(), left: this.match.secondsLeft() },
+      running: this.opState?.state === "running",
+      score: this.runScore.toLiveScore(null)
+    });
   }
 
   private updateScore(v: RobotSimView) {
@@ -773,10 +794,20 @@ export default class DriveSim {
       if (this.logDirty && this.page === "log") this.showLog();
       if (this.match.isOn()) this.showWhy("");
       showNotes(this.el.referee, this.referee.getNotes());
+      this.extras.refresh();
     }
     const next = this.config.playing === "single" ? this.ops.find((o) => o.cls === this.config.opMode) : undefined;
     const score = this.runScore.toLiveScore(next?.auto ?? null, this.match.secondsLeft());
-    this.field.render(this.view, this.model(), this.config.setup, score, this.hud());
+    const shown = this.extras.shown(this.view);
+    const ghost = this.extras.ghostNow(this.clock);
+    this.field.render(
+      shown,
+      this.model(),
+      this.config.setup,
+      this.extras.isReplaying() ? null : score,
+      this.hud(),
+      ghost
+    );
   }
 
   private showLog() {
@@ -797,6 +828,7 @@ export default class DriveSim {
   /** The readouts over the field. */
   private hud(): Hud {
     const v = this.view;
+    if (this.extras.isReplaying()) return { pads: [], opMode: null, chips: ["Replay"], warnings: [] };
     const chips: string[] = [];
     const warnings: string[] = [];
     if (v !== null) {

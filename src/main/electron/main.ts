@@ -317,6 +317,10 @@ function cameraMenu(
   return [
     view(-1, "Around the field"),
     view(-2, "Around the robot"),
+    // These three: FollowCamera.ts
+    view(-11, "Behind the robot"),
+    view(-12, "From above"),
+    view(-13, "TV camera"),
     {
       label: "Driver's view",
       submenu: [view(-4, "Blue left"), view(-5, "Blue right"), view(-6, "Red left"), view(-7, "Red right")]

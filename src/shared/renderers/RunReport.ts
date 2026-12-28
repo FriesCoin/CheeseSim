@@ -15,7 +15,8 @@ import { RunSummary, advice } from "../physics/robotsim/RunStats";
 
 export type ReportInput = {
   me: Alliance;
-  points: number;
+  /** Null: one OpMode was run, not a match. */
+  points: number | null;
   summary: RunSummary;
   /** Points of the matches before this one, oldest first. */
   before: number[];
@@ -83,10 +84,11 @@ function shotMap(run: RunSummary, me: Alliance): SVGElement {
       svg("rect", { x: o.minX, y: -o.maxY, width: o.maxX - o.minX, height: o.maxY - o.minY, class: "solid" })
     );
   // Log frame -> this map: right = +y, down = +x
-  const track = run.track.map(([x, y], i) => (i === 0 ? "M" : "L") + y.toFixed(3) + " " + x.toFixed(3)).join("");
+  const track = run.track
+    .map((piece) => piece.map(([x, y], i) => (i === 0 ? "M" : "L") + y.toFixed(3) + " " + x.toFixed(3)).join(""))
+    .join("");
   map.appendChild(svg("path", { d: track, class: "track" }));
 
-  const start = run.shots[0]?.t ?? 0;
   const spots = new Map<string, number>();
   for (const shot of run.shots) {
     // A volley from one spot fans out, so every ball can be seen
@@ -104,7 +106,7 @@ function shotMap(run: RunSummary, me: Alliance): SVGElement {
     if (good) mark.appendChild(svg("circle", { r: 0.036 }));
     else mark.appendChild(svg("path", { d: "M-.03 -.03L.03 .03M.03 -.03L-.03 .03" }));
     mark.appendChild(svg("circle", { r: 0.08, class: "hit-area" }));
-    mark.appendChild(svg("title", {}, shotText(shot, me, start)));
+    mark.appendChild(svg("title", {}, shotText(shot, me, run.start)));
     map.appendChild(mark);
   }
   return map;
@@ -153,7 +155,9 @@ function numbers(run: RunSummary): [label: string, value: string, note: string][
 /** The report as Markdown, to paste into a notebook or a chat. */
 export function reportText({ me, points, summary, newBest }: ReportInput): string {
   return [
-    "## Drive Sim match, " + me + " alliance: " + points + " points" + (newBest ? " (new best)" : ""),
+    points === null
+      ? "## Drive Sim run, " + me + " alliance"
+      : "## Drive Sim match, " + me + " alliance: " + points + " points" + (newBest ? " (new best)" : ""),
     "",
     ...advice(summary, me).map((line) => "- " + line),
     "",
@@ -180,12 +184,16 @@ export function buildRunReport(
   const head = el("header");
   const title = el("div");
   title.append(
-    el("h2", "", points + (points === 1 ? " point" : " points")),
-    el("p", "", newBest ? "Your best match yet" : "Match report")
+    el("h2", "", points === null ? "Run report" : points + (points === 1 ? " point" : " points")),
+    el(
+      "p",
+      "",
+      newBest ? "Your best match yet" : points === null ? clock(summary.seconds) + " of driving" : "Match report"
+    )
   );
   if (newBest) title.classList.add("best");
   head.append(title);
-  if (before.length > 0) head.append(trend(before, points));
+  if (before.length > 0 && points !== null) head.append(trend(before, points));
 
   const body = el("div", "body");
   const left = el("div", "words");

@@ -255,6 +255,62 @@
   }
 }
 
+/* ---------------------------------------------------------------- The top bar's camera, replay and sound buttons */
+
+#run-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#top #run-tools button {
+  min-height: 28px;
+  padding: 3px 11px 5px;
+  font-size: 12.5px;
+}
+
+#run-tools > button.active {
+  --btn: var(--cs-pick);
+  --btn-text: var(--cs-pick-text);
+}
+
+#run-tools .volume {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 4px;
+  -webkit-app-region: no-drag;
+}
+
+#run-tools .volume img {
+  width: 19px;
+}
+
+#run-tools .volume.off img {
+  opacity: 0.35;
+}
+
+#run-tools .volume input {
+  width: 74px;
+  accent-color: var(--cs-pick);
+}
+
+@media (max-width: 1000px) {
+  #top .name {
+    display: none;
+  }
+
+  #run-tools {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  #run-tools .volume input {
+    width: 48px;
+  }
+}
+
 /* ---------------------------------------------------------------- Replay */
 
 .replay-bar {

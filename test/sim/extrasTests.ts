@@ -116,6 +116,13 @@ check(
   check("shots are all counted", s.made + s.gifted + s.missed === end.fired);
   check("one volley", s.cycle === null && near(s.volley ?? 0, end.fired, 0));
   check("the battery sagged", s.lowestVolts < setup.battery.volts && s.peakAmps > 5, s.lowestVolts.toFixed(1) + " V");
+  const moved = { ...end, t: end.t + 0.015, pose: [0, 0, 0] as [number, number, number] };
+  const picked = new RunStats("blue");
+  for (const v of [...views, moved]) picked.update(v);
+  check(
+    "being picked up isn't driving",
+    near(picked.summary().distance, s.distance, 1e-9) && picked.summary().track.length === 2
+  );
   // The same views twice, as after a restart of the page's own clock: nothing counts double
   for (const v of views.slice(-20)) stats.update({ ...v });
   check("going back in time adds nothing", near(stats.summary().seconds, s.seconds, 0.31));

@@ -27,6 +27,8 @@ const STALL_RPM = 3;
 const STALL_AMPS = 2;
 
 export type RunSummary = {
+  /** Sim clock when it began (the shots' times are on that clock). */
+  start: number;
   seconds: number;
   /** m, m/s */
   distance: number;
@@ -55,8 +57,8 @@ export type RunSummary = {
   peakAmps: number;
   /** Seconds each motor pushed without turning, worst first. */
   stalls: [name: string, seconds: number][];
-  /** The robot's track, for a map: log frame x, y (m), thinned out. */
-  track: [number, number][];
+  /** The robot's track, for a map: log frame x, y (m), thinned out. It starts a new piece where the robot was put down. */
+  track: [number, number][][];
 };
 
 export default class RunStats {
@@ -76,7 +78,7 @@ export default class RunStats {
   private lowestVolts = Infinity;
   private peakAmps = 0;
   private stalls = new Map<string, number>();
-  private track: [number, number][] = [];
+  private track: [number, number][][] = [];
 
   constructor(private me: Alliance) {}
 
@@ -93,7 +95,7 @@ export default class RunStats {
     if (this.start === null || last === null) {
       this.start = v.t;
       this.shotsBefore = v.shots.at(-1)?.id ?? 0;
-      this.track.push([v.pose[0], v.pose[1]]);
+      this.track.push([[v.pose[0], v.pose[1]]]);
       return;
     }
     for (const shot of v.shots) if (shot.id > this.shotsBefore) this.shots.set(shot.id, shot);
@@ -104,7 +106,8 @@ export default class RunStats {
     const speed = Math.hypot(v.speed[0], v.speed[1]);
     const step = Math.hypot(v.pose[0] - last.pose[0], v.pose[1] - last.pose[1]);
     // Being put back on the start spot isn't driving
-    if (step < speed * dt * 3 + 0.05) this.distance += step;
+    const drove = step < speed * dt * 3 + 0.05;
+    if (drove) this.distance += step;
     this.topSpeed = Math.max(this.topSpeed, speed);
     if (speed < STILL_MPS && Math.abs(v.speed[2]) < STILL_DEG) this.still += dt;
     if (v.slipping) this.slipping += dt;
@@ -117,8 +120,10 @@ export default class RunStats {
     const mine = this.me === "red" ? 0 : 1;
     for (let i = last.tips[mine]; i < v.tips[mine]; i++) this.tipTimes.push(this.seconds);
 
-    const at = this.track[this.track.length - 1];
-    if (Math.hypot(v.pose[0] - at[0], v.pose[1] - at[1]) > 0.04) this.track.push([v.pose[0], v.pose[1]]);
+    if (!drove) this.track.push([]);
+    const piece = this.track[this.track.length - 1];
+    const at = piece.at(-1);
+    if (at === undefined || Math.hypot(v.pose[0] - at[0], v.pose[1] - at[1]) > 0.04) piece.push([v.pose[0], v.pose[1]]);
   }
 
   summary(): RunSummary {
@@ -141,6 +146,7 @@ export default class RunStats {
       values.length === 0 ? null : values.reduce((sum, v) => sum + v, 0) / values.length;
 
     return {
+      start: this.start ?? 0,
       seconds: this.seconds,
       distance: this.distance,
       averageSpeed: this.seconds > 0 ? this.distance / this.seconds : 0,
