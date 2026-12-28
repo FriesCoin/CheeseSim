@@ -6,7 +6,7 @@
 
 /**
  * Auto Check: takes the shots a robot-code simulation actually fired (the BioBuzz robot-code sim RLOG) and
- * re-flies each one through SolversScope's physics to add what that simulation leaves out:
+ * re-flies each one through CheeseScope's physics to add what that simulation leaves out:
  *
  *  - Magnus: the same launch with the shooter's backspin (lift) versus no spin.
  *  - Match error: Monte Carlo over the Shot Lab error model (exit speed, battery, flywheel recovery,

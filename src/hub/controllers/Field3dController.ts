@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-import { BuiltIn3dFields } from "../../shared/SolversScopeAssets";
+import { BuiltIn3dFields } from "../../shared/CheeseScopeAssets";
 import { SourceListItemState, SourceListOptionValueConfig, SourceListState } from "../../shared/SourceListConfig";
 import {
   APRIL_TAG_16H5_COUNT,
@@ -117,7 +117,7 @@ export default class Field3dController implements TabController {
 
   /** Selects the default field based on whether the user prefers FTC. */
   private selectDefaultField() {
-    let prefersFTC = window.preferences?.prefersFTC ?? true; // SolversScope is FTC-first
+    let prefersFTC = window.preferences?.prefersFTC ?? true; // CheeseScope is FTC-first
     let primaryGroup = prefersFTC
       ? (this.FIELD_SELECT.lastElementChild as HTMLElement)
       : (this.FIELD_SELECT.firstElementChild as HTMLElement);
@@ -148,7 +148,7 @@ export default class Field3dController implements TabController {
     if (robotList.length === 0) {
       robotList.push("KitBot");
     }
-    // SolversScope: keep models a source already uses even if they are not loaded (yet). Otherwise the
+    // CheeseScope: keep models a source already uses even if they are not loaded (yet). Otherwise the
     // source list swaps in the first robot for good, e.g. the robot CAD drawn at each sim HIVE's pose
     // when the HIVE models (user assets) are missing or load late. A missing model just draws nothing.
     // Installed models of the other program (FRC/FTC) are still swapped, as before.
@@ -582,7 +582,7 @@ export default class Field3dController implements TabController {
 }
 
 /**
- * SolversScope: default to the current season's field (e.g. "Field2d_20262027FTCFieldV1" for
+ * CheeseScope: default to the current season's field (e.g. "Field2d_20262027FTCFieldV1" for
  * BIOBUZZ) rather than the generic Evergreen field. Picks the option whose id/name has the latest
  * season year; falls back to the first option.
  */

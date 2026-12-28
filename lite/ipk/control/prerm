@@ -1,5 +1,5 @@
 #!/bin/sh
-PACKAGE_NAME="solversscope-lite"
+PACKAGE_NAME="cheesescope-lite"
 
 echo "Stopping $PACKAGE_NAME service..."
 

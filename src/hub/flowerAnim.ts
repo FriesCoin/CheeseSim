@@ -26,7 +26,7 @@ import TabType from "../shared/TabType";
 import { FLOWER_POLLEN_KEY, POLLEN_LIST_KEY, usePollenSource } from "./missMask";
 const HELD_KEY = "RealOutputs/Field/HeldPollen";
 /** The robot's hold with the ball still rolling in left out, so it is not drawn twice. */
-export const FLOWER_HELD_KEY = "/SolversSim/Anim/FlowerHeld";
+export const FLOWER_HELD_KEY = "/CheeseSim/Anim/FlowerHeld";
 const ROBOT = "RealOutputs/Field/Robot";
 
 /**

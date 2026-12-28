@@ -499,7 +499,7 @@ export class MultiplayerSession {
     try {
       this.match.applySnapshot(message.m);
     } catch (error) {
-      console.warn("SolversScope multiplayer: bad snapshot", error);
+      console.warn("CheeseScope multiplayer: bad snapshot", error);
       return;
     }
     this.waitLeft = typeof message.wait === "number" ? message.wait : null;

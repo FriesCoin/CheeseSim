@@ -1,13 +1,13 @@
-Package: solversscope-lite
+Package: cheesescope-lite
 Version: 1.0.0
 Description: Robot telemetry application
 Section: development
 Priority: optional
-Maintainer: FTC Team 23511 Seattle Solvers
+Maintainer: FTC Team 11997 Chopped Cheese in Space
 Architecture: all
 Source: local
-X-Display-Name: SolversScope Lite
+X-Display-Name: CheeseScope Lite
 X-Port: 5808
 X-Has-UI: true
 X-Auto-Start: true
-X-Icon-Path: /usr/share/solversscope-lite.png
+X-Icon-Path: /usr/share/cheesescope-lite.png

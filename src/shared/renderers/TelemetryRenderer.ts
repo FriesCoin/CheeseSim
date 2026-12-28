@@ -243,7 +243,7 @@ export default class TelemetryRenderer implements TabRenderer {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (w <= 0 || h <= 0) return;
-    const accent = themeColor("--ss-accent-line", "#f2ce00");
+    const accent = themeColor("--cs-accent-line", "#f2ce00");
     const drawKey = w + "x" + h + accent + history.join(",");
     if (drawKey === card.lastDraw) return;
     card.lastDraw = drawKey;

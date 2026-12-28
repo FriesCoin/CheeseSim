@@ -4,10 +4,10 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
+import { CheeseScopeAssets } from "./shared/CheeseScopeAssets";
 import NamedMessage from "./shared/NamedMessage";
 import Preferences from "./shared/Preferences";
 import Selection, { SelectionMode } from "./shared/Selection";
-import { SolversScopeAssets } from "./shared/SolversScopeAssets";
 import TabType, { getAllTabTypes, getTabIcon } from "./shared/TabType";
 import AutoCheckRenderer from "./shared/renderers/AutoCheckRenderer";
 import ConsoleRenderer from "./shared/renderers/ConsoleRenderer";
@@ -36,7 +36,7 @@ const SAVE_PERIOD_MS = 250;
 
 declare global {
   interface Window {
-    assets: SolversScopeAssets | null;
+    assets: CheeseScopeAssets | null;
     preferences: Preferences | null;
     isBattery: boolean;
     selection: Selection;
@@ -170,7 +170,7 @@ window.addEventListener("message", (event) => {
           let newTitle = message.data.title;
           if (newTitle !== title) {
             titleElement.innerHTML =
-              (type !== null ? getTabIcon(type) + " " : "") + htmlEncode(newTitle) + " &mdash; SolversScope";
+              (type !== null ? getTabIcon(type) + " " : "") + htmlEncode(newTitle) + " &mdash; CheeseScope";
             title = newTitle;
           }
 

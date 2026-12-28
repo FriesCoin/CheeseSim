@@ -40,7 +40,7 @@ function throws(run: () => unknown): boolean {
 
 const keys = crypto.generateKeyPairSync("ed25519");
 const KEY = keys.publicKey.export({ type: "spki", format: "der" }).toString("base64");
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), "solversscope-update-"));
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "cheesescope-update-"));
 let roots = 0;
 const newRoot = () => path.join(temp, "root" + roots++);
 

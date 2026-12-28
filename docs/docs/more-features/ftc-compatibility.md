@@ -11,7 +11,7 @@ import FTC5 from "./img/ftc-compatibility/ftc-5.png";
 
 # ✴️ FTC Compatibility
 
-SolversScope includes features to provide a smooth experience on the existing FIRST Tech Challenge control system, while setting up a transition to [Systemcore](https://community.firstinspires.org/march-updates-on-the-future-robot-controller) in future seasons. All features of SolversScope will be officially supported in FTC after the transition to Systemcore starting in the 2027-2028 season.
+CheeseScope includes features to provide a smooth experience on the existing FIRST Tech Challenge control system, while setting up a transition to [Systemcore](https://community.firstinspires.org/march-updates-on-the-future-robot-controller) in future seasons. All features of CheeseScope will be officially supported in FTC after the transition to Systemcore starting in the 2027-2028 season.
 
 ## Fields & Robots
 
@@ -30,14 +30,14 @@ FTC fields and robot models are fully supported natively.
 
 ## Supported Formats
 
-SolversScope includes native support for the **FTC Dashboard** live streaming format and **Road Runner** `.log` files, in addition to WPILib-compatible formats such as WPILOG and NetworkTables.
+CheeseScope includes native support for the **FTC Dashboard** live streaming format and **Road Runner** `.log` files, in addition to WPILib-compatible formats such as WPILOG and NetworkTables.
 
-Several third-party FTC logging and telemetry libraries produce data in formats compatible with SolversScope. The SolversScope developers do not endorse or recommend any particular FTC logging solution, and you may encounter limited capabilities when using some logging solutions.
+Several third-party FTC logging and telemetry libraries produce data in formats compatible with CheeseScope. The CheeseScope developers do not endorse or recommend any particular FTC logging solution, and you may encounter limited capabilities when using some logging solutions.
 
 The list below provides a starting point but is not exhaustive:
 
 - [**Road Runner**](https://rr.brott.dev/docs/v1-0/installation/): Generates log files to debug path planning logic.
-- [**FTC Dashboard**](https://acmerobotics.github.io/ftc-dashboard/): Streams live telemetry compatible with both its own dashboard and SolversScope.
+- [**FTC Dashboard**](https://acmerobotics.github.io/ftc-dashboard/): Streams live telemetry compatible with both its own dashboard and CheeseScope.
 - [**FateWeaver**](https://github.com/HermesFTC/FateWeaver): Enables custom data logging to multiple formats, including log files and live streaming.
 - [**Koala Log**](https://github.com/Koala-Log/Koala-Log): Saves data to the WPILOG format using annotations.
 - **PsiKit**: A logging and replay framework for FTC inspired by AdvantageKit.
@@ -46,8 +46,8 @@ The list below provides a starting point but is not exhaustive:
 Teams should take care to comply with R704 while at competition. Third-party telemetry services such as FTC Dashboard are prohibited when connected over Wi-Fi at competitions.
 :::
 
-### SolversScope Lite for FTC
+### CheeseScope Lite for FTC
 
-An unofficial distribution of [SolversScope Lite](/more-features/solversscope-lite) optimized for FTC is available: [**SolversScope Lite for REV Control System**](https://github.com/j5155/SolversScope-Lite-FTC). This distribution is unofficial and is not supported by the SolversScope developers.
+An unofficial distribution of [CheeseScope Lite](/more-features/cheesescope-lite) optimized for FTC is available: [**CheeseScope Lite for REV Control System**](https://github.com/j5155/CheeseScope-Lite-FTC). This distribution is unofficial and is not supported by the CheeseScope developers.
 
-While the standard [SolversScope Lite](/more-features/solversscope-lite) is a web app designed for use on Systemcore and the FIRST Driver Station, the unofficial FTC distribution is specifically modified for use directly on the existing FTC control system. It natively supports live viewing data over the FTC Dashboard protocol without the need for additional software.
+While the standard [CheeseScope Lite](/more-features/cheesescope-lite) is a web app designed for use on Systemcore and the FIRST Driver Station, the unofficial FTC distribution is specifically modified for use directly on the existing FTC control system. It natively supports live viewing data over the FTC Dashboard protocol without the need for additional software.

@@ -10,7 +10,7 @@
  * ============================================================================================================
  *
  * Shot Lab, Drive Competition, Auto Check and the loose-ball physics all read their starting numbers from here.
- * Change a number, run `npm run test:sim`, then `npm run compile` (or `npm run watch`) and restart SolversScope.
+ * Change a number, run `npm run test:sim`, then `npm run compile` (or `npm run watch`) and restart CheeseScope.
  *
  * HOW TO FILL IT IN
  *  1. Measure the thing (each number says how). Write the value with its unit as named in the key:

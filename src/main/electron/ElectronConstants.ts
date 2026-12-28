@@ -7,14 +7,19 @@
 import { app } from "electron";
 import fs from "fs";
 import path from "path";
-import { CODE_VERSION } from "../../shared/buildConstants";
+import { CODE_VERSION, DISTRIBUTION, Distribution } from "../../shared/buildConstants";
+import { carryOver } from "./carryOver";
 
-// SolversScope: running from source (`npm start`) would otherwise keep its settings in a separate "Electron" folder, so
+// CheeseScope: running from source (`npm start`) would otherwise keep its settings in a separate "Electron" folder, so
 // your tabs and preferences seemed to vanish. Use the installed app's folder instead (must run before anything reads
 // userData, which is why it lives at the top of this module).
 // (--user-data-dir gives a dev run its own folder, so a test never touches your saved tabs)
-if (!app.isPackaged && !app.commandLine.hasSwitch("user-data-dir"))
-  app.setPath("userData", path.join(app.getPath("appData"), "SolversScope"));
+if (!app.commandLine.hasSwitch("user-data-dir")) {
+  if (!app.isPackaged) app.setPath("userData", path.join(app.getPath("appData"), "CheeseScope"));
+  if (DISTRIBUTION === Distribution.CheeseScope) {
+    carryOver(path.join(app.getPath("appData"), "SolversScope"), app.getPath("userData"));
+  }
+}
 
 /**
  * The tabs file. Installed builds use "state-<version>.json". Running from source shares the installed app's newest one
@@ -55,7 +60,7 @@ export const DEFAULT_USER_ASSETS = path.join(app.getPath("userData"), "userAsset
 export const AKIT_PATH_OUTPUT = path.join(app.getPath("temp"), "akit-log-path.txt");
 export const AKIT_PATH_INPUT = path.join(app.getPath("temp"), "ascope-log-path.txt");
 export const AKIT_PATH_INPUT_PERIOD = 250;
-export const VIDEO_CACHE = path.join(app.getPath("temp"), "solversscope-video-cache");
+export const VIDEO_CACHE = path.join(app.getPath("temp"), "cheesescope-video-cache");
 export const VIDEO_CACHE_FALLBACK = path.join(app.getPath("userData"), "video-cache");
 export const WINDOW_ICON =
   process.platform === "darwin" ? undefined : path.join(INSTALLED_FILES, "icons/window-icon.png");

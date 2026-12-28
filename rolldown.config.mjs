@@ -55,7 +55,7 @@ function bundle(input, isMain, external = []) {
         : cleanup({ exclude: /pdfjs-dist/ }), // pdf.js is so big this would take minutes
       replacePlugin(
         {
-          __distribution__: isWpilib ? "WPILib" : isDS ? "LiteDS" : isLite ? "Lite" : "Solvers",
+          __distribution__: isWpilib ? "WPILib" : isDS ? "LiteDS" : isLite ? "Lite" : "CheeseScope",
           __version__: packageJson.version,
           __build_date__: new Date().toISOString(),
           __copyright__: packageJson.build.copyright

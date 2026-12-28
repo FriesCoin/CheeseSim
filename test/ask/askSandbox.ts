@@ -86,7 +86,7 @@ async function attempts(locked: boolean) {
     ["see that a file exists", () => fs.statSync(canary)],
     ["list the home folder", () => fs.readdirSync(os.homedir())],
     ["list the home folder by its other name", () => fs.readdirSync("/System/Volumes/Data" + os.homedir())],
-    ["read SolversScope's own code", () => fs.readFileSync(path.resolve("package.json"))],
+    ["read CheeseScope's own code", () => fs.readFileSync(path.resolve("package.json"))],
     ["read the files next to the model", () => fs.readdirSync(path.dirname(model))],
     ["list the installed apps", () => fs.readdirSync("/Applications")],
     ["read system settings", () => fs.readFileSync("/etc/hosts")],

@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 import * as THREE from "three";
-import { Config3dField } from "../../../SolversScopeAssets";
+import { Config3dField } from "../../../CheeseScopeAssets";
 import { annotatedPose3dTo2d, convertFromCoordinateSystem } from "../../../geometry";
 import { Units } from "../../../units";
 import { Field3dRendererCommand_HeatmapObj } from "../../Field3dRenderer";

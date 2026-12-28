@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 import * as THREE from "three";
-import { Config3d_Rotation, CoordinateSystem } from "./SolversScopeAssets";
+import { Config3d_Rotation, CoordinateSystem } from "./CheeseScopeAssets";
 import Log from "./log/Log";
 import { getOrDefault } from "./log/LogUtil";
 import LoggableType from "./log/LoggableType";

@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * Reads SolversScope theme colors (CSS custom properties from www/solvers-theme.css) so canvas
+ * Reads CheeseScope theme colors (CSS custom properties from www/theme.css) so canvas
  * and WebGL renderers use the same background as the rest of the app. Falls back when the theme
  * stylesheet isn't loaded (e.g. the XR client).
  */

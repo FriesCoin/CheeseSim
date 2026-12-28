@@ -94,7 +94,7 @@ const MAX_DIMENSION = 7680;
 const NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 const debug = (...args: unknown[]) => {
-  if (process.env.SOLVERS_CINEMATIC_DEBUG) console.log("[cinematic]", ...args);
+  if (process.env.CHEESESCOPE_CINEMATIC_DEBUG) console.log("[cinematic]", ...args);
 };
 
 export namespace CinematicMain {
@@ -108,7 +108,7 @@ export namespace CinematicMain {
   const pendingRender = new Map<string, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   const jobs = new Map<string, JobStatus & { cancel?: boolean }>();
   let queue: Promise<unknown> = Promise.resolve();
-  let rendersDirOverride: string | null = process.env.SOLVERS_RENDERS_DIR ?? null;
+  let rendersDirOverride: string | null = process.env.CHEESESCOPE_RENDERS_DIR ?? null;
   let ffmpegCache: { path: string; version: string; encoders: boolean } | null = null;
 
   export function configure(dependencies: Deps) {
@@ -139,13 +139,13 @@ export namespace CinematicMain {
   export function hubCall<T = any>(name: string, data: object, timeoutMs = 120_000): Promise<T> {
     const hub = deps.getHubWindow();
     if (hub === null || hub.isDestroyed()) {
-      return Promise.reject(new CinematicError("no_hub", "No SolversScope window is open."));
+      return Promise.reject(new CinematicError("no_hub", "No CheeseScope window is open."));
     }
     const requestId = nextRequestId++;
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         pendingHub.delete(requestId);
-        reject(new CinematicError("hub_timeout", `The SolversScope window did not answer ${name} in ${timeoutMs / 1000}s`));
+        reject(new CinematicError("hub_timeout", `The CheeseScope window did not answer ${name} in ${timeoutMs / 1000}s`));
       }, timeoutMs);
       pendingHub.set(requestId, { resolve, reject, timer });
       deps.sendToHub(hub, name, { ...data, requestId });
@@ -155,7 +155,7 @@ export namespace CinematicMain {
   /** Opens a log in the hub window and waits until its 3D field tab can be sampled. Returns the scene summary. */
   export async function openReplay(file: string) {
     const hub = deps.getHubWindow();
-    if (hub === null) throw new CinematicError("no_hub", "No SolversScope window is open.");
+    if (hub === null) throw new CinematicError("no_hub", "No CheeseScope window is open.");
     deps.sendToHub(hub, "open-files", { files: [file], merge: false });
     await new Promise((r) => setTimeout(r, 1000));
     let last = "";
@@ -304,11 +304,11 @@ export namespace CinematicMain {
     });
   }
 
-  /** ffmpeg on PATH first, then the copy SolversScope caches in userData. Logs which one and verifies libx264. */
+  /** ffmpeg on PATH first, then the copy CheeseScope caches in userData. Logs which one and verifies libx264. */
   export async function findFfmpeg() {
     if (ffmpegCache !== null) return ffmpegCache;
     const exe = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
-    const candidates = [process.env.SOLVERS_FFMPEG, "ffmpeg", path.join(app.getPath("userData"), exe)].filter(
+    const candidates = [process.env.CHEESESCOPE_FFMPEG, "ffmpeg", path.join(app.getPath("userData"), exe)].filter(
       (x): x is string => !!x
     );
     const tried: string[] = [];
@@ -333,7 +333,7 @@ export namespace CinematicMain {
       "ffmpeg_missing",
       `ffmpeg with the libx264 encoder was not found (tried: ${tried.join(", ") || "none"}). ` +
         `Install ffmpeg and make sure it is on PATH (macOS: brew install ffmpeg; Windows: winget install ffmpeg; ` +
-        `Linux: apt install ffmpeg), or set SOLVERS_FFMPEG to its full path.`
+        `Linux: apt install ffmpeg), or set CHEESESCOPE_FFMPEG to its full path.`
     );
   }
 
@@ -596,7 +596,7 @@ export namespace CinematicMain {
     return { jobId, frames, outputPath };
   }
 
-  // ---------- self test (SOLVERS_CINEMATIC_SELFTEST=<script.json>) ----------
+  // ---------- self test (CHEESESCOPE_CINEMATIC_SELFTEST=<script.json>) ----------
 
   /**
    * Developer harness: runs a JSON list of steps against the open log, logging results. Used to verify the pipeline

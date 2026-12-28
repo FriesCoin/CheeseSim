@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea for SolversScope
+about: Suggest an idea for CheeseScope
 title: ""
 labels: enhancement
 assignees: ""

@@ -13,7 +13,7 @@
  * Nothing here runs unless the main process asks, so the live view is unaffected when the command server is off.
  */
 
-import { BuiltIn3dFields } from "../../shared/SolversScopeAssets";
+import { BuiltIn3dFields } from "../../shared/CheeseScopeAssets";
 import TabType from "../../shared/TabType";
 import { PresetName, PresetParams, resolvePreset } from "../../shared/cinematic/CameraPresets";
 import { CameraState, Shot, ShotEvaluator, shotEntityRefs, validateShot } from "../../shared/cinematic/CameraShot";

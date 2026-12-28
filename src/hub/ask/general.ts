@@ -18,9 +18,9 @@ const TASK =
 const FACT =
   /\b(who|whom|whose|what|whats|when|where|which|why|how)\b|^(is|are|was|were|did|does|do|has|have|can)\b|\b(tell me (more )?about|explain|describe|define|definition|meaning|history of|difference between|facts? about|name (the|a|two|three|some))\b/i;
 
-/** About SolversScope or something the team did: other lookups answer those. */
+/** About CheeseScope or something the team did: other lookups answer those. */
 const OURS =
-  /\b(we|our|ours|us|i|this (run|log|auto|match)|the (run|log|auto|open log|robot)|solversscope|shot lab|multisim|compare (two )?runs|drive sim|drive competition|auto check|leaderboard|telemetry tab|camera pov|op ?mode)\b/i;
+  /\b(we|our|ours|us|i|this (run|log|auto|match)|the (run|log|auto|open log|robot)|cheesescope|shot lab|multisim|compare (two )?runs|drive sim|drive competition|auto check|leaderboard|telemetry tab|camera pov|op ?mode)\b/i;
 /** With a log open, these in the past tense are about it. */
 const IN_LOG =
   /\b(did|was|were|when)\b.*\b(robot|flywheel|launcher|shooter|intake|turret|hood|battery|voltage|speed|velocity|hives?|tip(s|ped)?|shots?|miss(ed|es)?|scored?|step by step)\b|\bat \d+(\.\d+)? ?(s|sec|seconds)\b/i;

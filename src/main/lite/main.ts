@@ -8,6 +8,7 @@ import TinyPopupMenu, { MenuItem, Submenu } from "tiny-popup-menu";
 import WorkerManager from "../../hub/WorkerManager";
 import { BUILD_DATE, COPYRIGHT, Distribution, DISTRIBUTION, LITE_VERSION } from "../../shared/buildConstants";
 import ButtonRect from "../../shared/ButtonRect";
+import { CheeseScopeAssets } from "../../shared/CheeseScopeAssets";
 import { ensureThemeContrast } from "../../shared/Colors";
 import { Field2dCameraMode } from "../../shared/Field2dCameraMode";
 import { HubState } from "../../shared/HubState";
@@ -21,7 +22,6 @@ import {
   LiveMode,
   mergePreferences
 } from "../../shared/Preferences";
-import { SolversScopeAssets } from "../../shared/SolversScopeAssets";
 import { SourceListConfig, SourceListItemState, SourceListTypeMemory } from "../../shared/SourceListConfig";
 import {
   getAllTabTypes,
@@ -44,7 +44,7 @@ let MENU_ANCHOR: HTMLElement;
 
 let hubPort: MessagePort | null = null;
 let popupMenu = new TinyPopupMenu();
-let assetsPromise: Promise<SolversScopeAssets>;
+let assetsPromise: Promise<CheeseScopeAssets>;
 let downloadInterval: number | null = null;
 let popupRequiresForceClose = false;
 
@@ -375,7 +375,7 @@ async function handleHubMessage(message: NamedMessage) {
         if (prefs.skipFRCCoordinateSystemWarning) return;
         if (
           confirm(
-            'This field uses a legacy coordinate system by default for compatibility with pre-2027 WPILib. If your robot code uses 2027 WPILib, you can change the "Coordinate System" option in the SolversScope preferences. See the documentation for details.'
+            'This field uses a legacy coordinate system by default for compatibility with pre-2027 WPILib. If your robot code uses 2027 WPILib, you can change the "Coordinate System" option in the CheeseScope preferences. See the documentation for details.'
           )
         ) {
           prefs.skipFRCCoordinateSystemWarning = true;
@@ -393,7 +393,7 @@ async function handleHubMessage(message: NamedMessage) {
         if (prefs.skipFTCCoordinateSystemWarning) return;
         if (
           confirm(
-            'This field uses the Systemcore coordinate system by default. If your robot code uses the traditional FTC coordinate system, you can change the "Coordinate System" option in the SolversScope preferences. See the documentation for details.'
+            'This field uses the Systemcore coordinate system by default. If your robot code uses the traditional FTC coordinate system, you can change the "Coordinate System" option in the CheeseScope preferences. See the documentation for details.'
           )
         ) {
           prefs.skipFTCCoordinateSystemWarning = true;
@@ -412,7 +412,7 @@ async function handleHubMessage(message: NamedMessage) {
         if (extension === "hoot" || extension === "revlog") {
           sendMessage(hubPort, "historical-data", {
             files: [null],
-            error: "Unsupported file format in SolversScope Lite.",
+            error: "Unsupported file format in CheeseScope Lite.",
             uuid: uuid
           });
           break;
@@ -447,7 +447,7 @@ async function handleHubMessage(message: NamedMessage) {
         if (extension === "hoot" || extension === "revlog") {
           sendMessage(hubPort, "historical-data", {
             files: [null],
-            error: "Unsupported file format in SolversScope Lite.",
+            error: "Unsupported file format in CheeseScope Lite.",
             uuid: uuid
           });
         } else if (extension === "wpilogxz") {
@@ -487,7 +487,7 @@ async function handleHubMessage(message: NamedMessage) {
             // App menu
             menuItems = [
               {
-                content: "About SolversScope Lite",
+                content: "About CheeseScope Lite",
                 callback() {
                   let detailLines: string[] = [];
                   detailLines.push("Version: " + LITE_VERSION);
@@ -497,7 +497,7 @@ async function handleHubMessage(message: NamedMessage) {
                   detailLines.push("Build Date: " + BUILD_DATE);
                   detailLines.push("User Agent: " + navigator.userAgent);
                   let detail = detailLines.join("\n");
-                  window.alert("======= SolversScope Lite =======\n" + COPYRIGHT + "\n\n" + detail);
+                  window.alert("======= CheeseScope Lite =======\n" + COPYRIGHT + "\n\n" + detail);
                 }
               },
               ...(DISTRIBUTION === Distribution.LiteDS
@@ -1360,7 +1360,7 @@ function processKeydown(event: KeyboardEvent): boolean {
 window.addEventListener("load", () => {
   // Set tab title
   if (DISTRIBUTION === Distribution.LiteDS) {
-    document.title = "SolversScope Lite (DS)";
+    document.title = "CheeseScope Lite (DS)";
   }
 
   // Load assets
@@ -1440,7 +1440,7 @@ window.addEventListener("load", () => {
       if (
         DISTRIBUTION != Distribution.LiteDS &&
         confirm(
-          `The SolversScope Lite ${
+          `The CheeseScope Lite ${
             isAlpha() ? "alpha" : "beta"
           } is complete. Please follow the instructions in the documentation to update to the latest stable release.`
         )

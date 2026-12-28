@@ -4,11 +4,11 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
+import { CheeseScopeAssets } from "../shared/CheeseScopeAssets";
 import { HubState } from "../shared/HubState";
 import NamedMessage from "../shared/NamedMessage";
 import Preferences, { getRobotAddress } from "../shared/Preferences";
 import Selection from "../shared/Selection";
-import { SolversScopeAssets } from "../shared/SolversScopeAssets";
 import { SourceListItemState, SourceListTypeMemory } from "../shared/SourceListConfig";
 import { Distribution, DISTRIBUTION, IS_LITE } from "../shared/buildConstants";
 import Log from "../shared/log/Log";
@@ -38,7 +38,7 @@ import { importCadFile, isCadFile, openRobotCadImport, robotCadAdded } from "./r
 import { handleRunsList, rememberRunFolder } from "./runPicker";
 import {
   maybeApplySimLayout,
-  removeSolversTabs,
+  removeCheeseScopeTabs,
   retryRobotModelCheck,
   syncFieldToLog,
   useRobotModel
@@ -56,7 +56,7 @@ declare global {
   interface Window {
     log: Log;
     preferences: Preferences | null;
-    assets: SolversScopeAssets | null;
+    assets: CheeseScopeAssets | null;
     typeMemory: SourceListTypeMemory;
     platform: string;
     platformRelease: string;
@@ -135,7 +135,7 @@ function setWindowTitle(name: string, status?: string) {
   let title =
     htmlEncode(name) +
     (status ? " (" + htmlEncode(status) + ")" : "") +
-    " &mdash; SolversScope" +
+    " &mdash; CheeseScope" +
     (IS_LITE ? " Lite" : "") +
     (DISTRIBUTION === Distribution.LiteDS ? " (DS)" : "");
   document.getElementsByTagName("title")[0].innerHTML = title;
@@ -219,7 +219,7 @@ function saveState(): HubState {
 function restoreState(state: HubState) {
   window.sidebar.restoreState(state.sidebar);
   window.tabs.restoreState(state.tabs);
-  syncFieldToLog(); // SolversScope: the sim tabs keep a field that shows the HIVEs until a sim log opens
+  syncFieldToLog(); // CheeseScope: the sim tabs keep a field that shows the HIVEs until a sim log opens
 }
 
 setInterval(() => {
@@ -361,7 +361,7 @@ function startHistorical(path: string, clear = true, merge = false) {
     }
   };
 
-  rememberRunFolder(path); // SolversScope: the Multi Field run picker starts in this folder
+  rememberRunFolder(path); // CheeseScope: the Multi Field run picker starts in this folder
   let source = new HistoricalDataSource();
   let sourceEntry = { source: source, path: path, progress: 0, progressIncluded: true } as {
     source: HistoricalDataSource;
@@ -401,7 +401,7 @@ function startHistorical(path: string, clear = true, merge = false) {
             originalTimelineRange = null;
             originalTimelineIsMaxZoom = null;
           }
-          // SolversScope: set up the team's sim views for a BioBuzz sim log (see simLayout.ts)
+          // CheeseScope: set up the team's sim views for a BioBuzz sim log (see simLayout.ts)
           if (status === HistoricalDataSourceStatus.Idle || status === HistoricalDataSourceStatus.DecodingField) {
             void maybeApplySimLayout(path);
             void maybeSetUpCompare();
@@ -534,7 +534,7 @@ document.addEventListener("drop", (event) => {
     for (const file of event.dataTransfer.files) {
       files.push(window.electron.getFilePath(file));
     }
-    // SolversScope: a robot model dropped anywhere is imported, not opened as a log
+    // CheeseScope: a robot model dropped anywhere is imported, not opened as a log
     const cad = files.filter((file) => isCadFile(file));
     if (cad.length > 0 && cad.length === files.length) {
       importCadFile(cad[0]);
@@ -597,7 +597,7 @@ async function handleMainMessage(message: NamedMessage) {
 
     case "restore-state":
       restoreState(message.data);
-      if (window.preferences?.plainMode) removeSolversTabs();
+      if (window.preferences?.plainMode) removeCheeseScopeTabs();
       break;
 
     case "restore-type-memory":
@@ -642,12 +642,12 @@ async function handleMainMessage(message: NamedMessage) {
       break;
 
     case "robot-sim":
-      // SolversScope Drive Sim: the simulated robot's process (src/main/electron/robotSim.ts)
+      // CheeseScope Drive Sim: the simulated robot's process (src/main/electron/robotSim.ts)
       RobotSimController.receive(message.data);
       break;
 
     case "ask":
-      // SolversScope Ask tab: the model on this computer (src/main/electron/ask.ts)
+      // CheeseScope Ask tab: the model on this computer (src/main/electron/ask.ts)
       AskController.receive(message.data);
       break;
 
@@ -660,19 +660,19 @@ async function handleMainMessage(message: NamedMessage) {
       break;
 
     case "robot-cad-installed":
-      // SolversScope: the robot CAD chosen in the prompt (see robotCad.ts)
+      // CheeseScope: the robot CAD chosen in the prompt (see robotCad.ts)
       useRobotModel(message.data as string, true);
       robotCadAdded(message.data as string);
       break;
 
     case "open-robot-cad-import":
-      // SolversScope: File > Import Robot CAD
+      // CheeseScope: File > Import Robot CAD
       openRobotCadImport();
       break;
 
     case "set-preferences":
       window.preferences = message.data;
-      if (window.preferences?.plainMode) removeSolversTabs();
+      if (window.preferences?.plainMode) removeCheeseScopeTabs();
       checkLiveAutoStart();
       break;
 
@@ -690,7 +690,7 @@ async function handleMainMessage(message: NamedMessage) {
           console.warn(
             "Failed to load: " +
               window.assets!.loadFailures.join(", ") +
-              ". Check that all assets follow the format described in the SolversScope documentation."
+              ". Check that all assets follow the format described in the CheeseScope documentation."
           );
         }
         if (newHasFailed && !oldHadFailed) {
@@ -794,7 +794,7 @@ async function handleMainMessage(message: NamedMessage) {
         const notice = document.createElement("div");
         notice.className = "app-updated-notice";
         notice.setAttribute("role", "status");
-        notice.innerText = "SolversScope was updated to version " + message.data + ".";
+        notice.innerText = "CheeseScope was updated to version " + message.data + ".";
         notice.addEventListener("click", () => notice.remove());
         // Not under the opening animation, where nobody would see it
         const waiting = setInterval(() => {
@@ -849,7 +849,7 @@ async function handleMainMessage(message: NamedMessage) {
       break;
 
     case "compare-runs":
-      // SolversScope: up to three logs side by side, one 3D window each (see compareRuns.ts)
+      // CheeseScope: up to three logs side by side, one 3D window each (see compareRuns.ts)
       if (isExporting) {
         window.sendMainMessage("error", {
           title: "Cannot compare runs",
@@ -862,12 +862,12 @@ async function handleMainMessage(message: NamedMessage) {
       break;
 
     case "runs-list":
-      // SolversScope Multi Field run picker: the runs in a folder (src/hub/runPicker.ts)
+      // CheeseScope Multi Field run picker: the runs in a folder (src/hub/runPicker.ts)
       handleRunsList(message.data);
       break;
 
     case "sim-autos-list":
-      // SolversScope Multisim auto picker (src/hub/autoPicker.ts)
+      // CheeseScope Multisim auto picker (src/hub/autoPicker.ts)
       handleSimAutosList(message.data);
       break;
 
@@ -880,7 +880,7 @@ async function handleMainMessage(message: NamedMessage) {
       break;
 
     case "load-runs-into-tab":
-      // SolversScope Multi Field: several runs picked in "Choose run…"; that tab shows exactly them
+      // CheeseScope Multi Field: several runs picked in "Choose run…"; that tab shows exactly them
       if (isExporting) {
         window.sendMainMessage("error", {
           title: "Cannot load the runs",
@@ -893,7 +893,7 @@ async function handleMainMessage(message: NamedMessage) {
       break;
 
     case "load-run-into-field":
-      // SolversScope Multi Field: one log for one field. Added to what's loaded (or opened, if
+      // CheeseScope Multi Field: one log for one field. Added to what's loaded (or opened, if
       // nothing is), then that field is set up for it (compareRuns.ts)
       if (isExporting) {
         window.sendMainMessage("error", {

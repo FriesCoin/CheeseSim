@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-// Checks an installed SolversScope started with --remote-debugging-port=<port>: every tab opens without an error, and Ask
+// Checks an installed CheeseScope started with --remote-debugging-port=<port>: every tab opens without an error, and Ask
 // answers two questions (the second from its offline Wikipedia). Saves a screenshot. Usage: node checkInstalledApp.mjs <port> <screenshot.png>
 import fs from "fs";
 

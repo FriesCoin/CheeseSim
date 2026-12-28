@@ -75,7 +75,7 @@ function currentState(error?: string): AskState {
   if (process.platform !== "darwin" && process.platform !== "win32") {
     return {
       s: "unsupported",
-      why: "Ask only runs on Macs with Apple chips and on Windows. SolversScope can't seal the AI model off from the rest of this computer, so it doesn't start it."
+      why: "Ask only runs on Macs with Apple chips and on Windows. CheeseScope can't seal the AI model off from the rest of this computer, so it doesn't start it."
     };
   }
   if (!fs.existsSync(path.join(engineFolder(), "koffi.node"))) {
@@ -101,7 +101,7 @@ function announce(error?: string) {
   windows.forEach((_, id) => reply(id, { t: "state", state }));
 }
 
-/** Accepts the file only if it is exactly the one this version of SolversScope expects. */
+/** Accepts the file only if it is exactly the one this version of CheeseScope expects. */
 async function checkAndInstall() {
   busy = { s: "checking" };
   announce();
@@ -109,7 +109,7 @@ async function checkAndInstall() {
   if (hash !== ASK_MODEL.sha256 && hash !== ASK_MODEL.cleanSha256) {
     fs.rmSync(partPath());
     throw new Error(
-      "That file isn't the " + ASK_MODEL.name + " model SolversScope uses, or it is damaged. It was not kept."
+      "That file isn't the " + ASK_MODEL.name + " model CheeseScope uses, or it is damaged. It was not kept."
     );
   }
   cleanModel(partPath());
@@ -134,7 +134,7 @@ async function install(file: string) {
       throw new Error(
         "That file isn't the " +
           ASK_MODEL.name +
-          " model SolversScope uses. Choose a SolversScope-Windows-model file or " +
+          " model CheeseScope uses. Choose a SolversScope-Windows-model file or " +
           ASK_MODEL.file +
           "."
       );
@@ -174,7 +174,7 @@ function ensureProcess(): UtilityProcess {
     }
   }
   const started = utilityProcess.fork(script, args, {
-    serviceName: "SolversScope Ask",
+    serviceName: "CheeseScope Ask",
     env,
     stdio: "ignore"
   });
@@ -275,7 +275,7 @@ export async function handleAsk(window: BrowserWindow, message: AskRequest, send
         title: "Remove model",
         message: "Remove the Ask model?",
         detail:
-          "This frees about 3 GB. SolversScope can't download it again: to use Ask later you need the two SolversScope-Windows-model files from the Releases page.",
+          "This frees about 3 GB. CheeseScope can't download it again: to use Ask later you need the two SolversScope-Windows-model files from the SolversScope Releases page on GitHub.",
         buttons: ["Remove", "Cancel"],
         defaultId: 1,
         cancelId: 1

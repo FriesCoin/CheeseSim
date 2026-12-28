@@ -17,7 +17,7 @@ import * as THREE from "three";
 import { makeTileCanvas } from "../FtcFieldDetail";
 import Surround from "./surround";
 
-/** Toward the sun in the sky (SolversArena), but higher up so shadows stay near what casts them. */
+/** Toward the sun in the sky (BeachArena), but higher up so shadows stay near what casts them. */
 const SUN = new THREE.Vector3(0.28, -1, 0.95).normalize();
 const SHADOW_REACH = 3.4; // m from the field's center
 /** The tile grid, as in FtcFieldDetail (m). */

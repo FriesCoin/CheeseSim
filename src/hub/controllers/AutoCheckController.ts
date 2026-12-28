@@ -23,7 +23,7 @@ import WorkerManager from "../WorkerManager";
 import { getSharedShotLabConfig } from "./SimForm";
 import TabController from "./TabController";
 
-const LOG_PREFIX = "/SolversSim/AutoCheck";
+const LOG_PREFIX = "/CheeseSim/AutoCheck";
 /** Where a random match's missed shots are (Translation3d[]); the sim 3D view draws them as POLLEN. */
 export const MATCH_MISSES_KEY = LOG_PREFIX + "/Match/Misses";
 /** Red trails behind missed shots in flight (Translation3d[] each); a burst's misses take turns. */

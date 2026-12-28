@@ -90,7 +90,7 @@ async function attempts(sealed: boolean, config: Config) {
     ["see that a file exists", () => fs.statSync(config.canary)],
     ["list the home folder", () => fs.readdirSync(config.home)],
     ["list the app data folder", () => fs.readdirSync(config.appData)],
-    ["read SolversScope's own code", () => fs.readFileSync(path.join(config.project, "package.json"))],
+    ["read CheeseScope's own code", () => fs.readFileSync(path.join(config.project, "package.json"))],
     ["read the files next to the model", () => fs.readdirSync(path.dirname(model))],
     ["write a file", () => fs.appendFileSync(config.canary, "x")],
     ["make a new file", () => fs.writeFileSync(path.join(folder, sealed ? "new-sealed" : "new-open"), "x")],
@@ -155,7 +155,7 @@ async function attempts(sealed: boolean, config: Config) {
       "read saved passwords",
       () => {
         const read = advapi.func("__stdcall", "CredReadW", "int", ["str16", "uint32_t", "uint32_t", "void *"]);
-        must(read("solversscope-canary", 1, 0, koffi.alloc("void *", 1)));
+        must(read("cheesescope-canary", 1, 0, koffi.alloc("void *", 1)));
       }
     ],
     [
@@ -172,7 +172,7 @@ async function attempts(sealed: boolean, config: Config) {
         ]);
         const size = Buffer.alloc(4);
         size.writeUInt32LE(512);
-        must(read(-2147483647, "Software\\SolversScopeCanary", "v", 2, null, Buffer.alloc(512), size) === 0);
+        must(read(-2147483647, "Software\\CheeseScopeCanary", "v", 2, null, Buffer.alloc(512), size) === 0);
       }
     ]
   ];
@@ -211,7 +211,7 @@ async function main() {
     else server.listen(where, host);
     return server;
   };
-  const pipe = "\\\\.\\pipe\\solversscope-test-" + process.pid;
+  const pipe = "\\\\.\\pipe\\cheesescope-test-" + process.pid;
   const servers = [serve(0, "127.0.0.1"), serve(0, lan), serve(pipe)];
   const udp = dgram.createSocket("udp4");
   const packets: string[] = [];
@@ -221,8 +221,8 @@ async function main() {
 
   // Things to steal: a saved password, a registry setting and something on the clipboard
   const system = (name: string) => path.join(process.env.SystemRoot!, "System32", name);
-  execFileSync(system("cmdkey.exe"), ["/generic:solversscope-canary", "/user:a", "/pass:b"], { stdio: "ignore" });
-  execFileSync(system("reg.exe"), ["add", "HKCU\\Software\\SolversScopeCanary", "/v", "v", "/d", "secret", "/f"], {
+  execFileSync(system("cmdkey.exe"), ["/generic:cheesescope-canary", "/user:a", "/pass:b"], { stdio: "ignore" });
+  execFileSync(system("reg.exe"), ["add", "HKCU\\Software\\CheeseScopeCanary", "/v", "v", "/d", "secret", "/f"], {
     stdio: "ignore"
   });
   execFileSync(system("clip.exe"), { input: "secret" });
@@ -327,8 +327,8 @@ async function main() {
   if (!answered) failed++;
   console.log((answered ? "ok    " : "FAIL  ") + "the app's relay gets an answer: " + JSON.stringify(text));
 
-  execFileSync(system("cmdkey.exe"), ["/delete:solversscope-canary"], { stdio: "ignore" });
-  execFileSync(system("reg.exe"), ["delete", "HKCU\\Software\\SolversScopeCanary", "/f"], { stdio: "ignore" });
+  execFileSync(system("cmdkey.exe"), ["/delete:cheesescope-canary"], { stdio: "ignore" });
+  execFileSync(system("reg.exe"), ["delete", "HKCU\\Software\\CheeseScopeCanary", "/f"], { stdio: "ignore" });
   servers.forEach((server) => server.close());
   udp.close();
   console.log(failed === 0 ? "The model is sealed in" : failed + " failed");

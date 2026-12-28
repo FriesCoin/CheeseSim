@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * Leaderboard tab (SolversScope): your account (username only), your stats with your global rank in each, then the
+ * Leaderboard tab (CheeseScope): your account (username only), your stats with your global rank in each, then the
  * leaderboards for each stat. Every Drive Competition multiplayer match you finish counts (src/hub/leaderboard/Leaderboard.ts):
  * on the Solo board when it was only you and bots, on the Multiplayer board when another person played.
  * Builds everything in its renderer element; the tab's renderer is a no-op.
@@ -151,7 +151,7 @@ export default class LeaderboardController implements TabController {
       }
       this.error = null;
     } catch (error) {
-      console.warn("SolversScope leaderboard:", error);
+      console.warn("CheeseScope leaderboard:", error);
       this.error = "Can't reach the leaderboard server. Your matches are saved here and upload later.";
     } finally {
       this.fetching = false;

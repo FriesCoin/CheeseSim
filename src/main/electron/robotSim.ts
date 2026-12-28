@@ -38,7 +38,7 @@ function ensure(window: BrowserWindow, send: Send): UtilityProcess {
       : path.join(__dirname, "..", "simRuntime");
   const cache = path.join(app.getPath("userData"), "robotSim", window.id.toString());
   const child = utilityProcess.fork(path.join(__dirname, "robotSimProcess.js"), [runtime, cache], {
-    serviceName: "SolversScope Drive Sim"
+    serviceName: "CheeseScope Drive Sim"
   });
   running[window.id] = child;
   child.on("message", (message: FromSim) => {

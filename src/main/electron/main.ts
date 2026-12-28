@@ -41,7 +41,7 @@ import { Field2dCameraMode } from "../../shared/Field2dCameraMode";
 import LineGraphFilter from "../../shared/LineGraphFilter";
 import NamedMessage from "../../shared/NamedMessage";
 import Preferences, { DEFAULT_PREFS, getLiveModeName, LiveMode, mergePreferences } from "../../shared/Preferences";
-import { SolversScopeAssets } from "../../shared/SolversScopeAssets";
+import { CheeseScopeAssets } from "../../shared/CheeseScopeAssets";
 import { SourceListConfig, SourceListItemState, SourceListTypeMemory } from "../../shared/SourceListConfig";
 import TabType, { getDefaultTabTitle, getNewTabTypes, getTabAccelerator, getTabIcon } from "../../shared/TabType";
 import { BUILD_DATE, COPYRIGHT, DISTRIBUTION, Distribution } from "../../shared/buildConstants";
@@ -96,6 +96,7 @@ import { copyBundledOwlet } from "./owletStorage";
 import { checkHootIsPro, convertHoot, CTRE_LICENSE_URL } from "./owletInterface";
 import { importRobotCad, promptRobotCad } from "./robotCad";
 import { handleAsk, stopAsk } from "./ask";
+import { renameOldFields } from "./carryOver";
 import { handleRobotSim, stopRobotSim } from "./robotSim";
 import { listRuns } from "./runsFolder";
 import {
@@ -133,7 +134,7 @@ let updater = new Updater(() => {
 });
 let firstOpenPath: string | null = null; // Cache path to open immediately
 
-let solversScopeAssets: SolversScopeAssets = {
+let cheeseScopeAssets: CheeseScopeAssets = {
   field2ds: [],
   field3ds: [],
   robots: [],
@@ -177,7 +178,7 @@ function sendMessage(window: BrowserWindow, name: string, data?: any): boolean {
 /** Sends the current preferences to all windows (including USB menu bar setting) */
 function sendAllPreferences() {
   let data: Preferences = jsonfile.readFileSync(PREFS_FILENAME);
-  nativeTheme.themeSource = solversThemeSource(data.theme);
+  nativeTheme.themeSource = appThemeSource(data.theme);
   CinematicMain.broadcast("set-preferences", data);
   hubWindows.forEach((window) => {
     if (!window.isDestroyed()) {
@@ -193,7 +194,7 @@ function sendAllPreferences() {
   });
   if (downloadWindow !== null && !downloadWindow.isDestroyed()) sendMessage(downloadWindow, "set-preferences", data);
   if (menuTemplate !== null) {
-    // Found by label, not position: SolversScope adds items to these menus (e.g. Compare Runs)
+    // Found by label, not position: CheeseScope adds items to these menus (e.g. Compare Runs)
     const appItems = menuTemplate[0].submenu as Electron.MenuItemConstructorOptions[];
     const fileItems = menuTemplate[1].submenu as Electron.MenuItemConstructorOptions[];
     const item = (items: Electron.MenuItemConstructorOptions[], label: string) =>
@@ -219,17 +220,17 @@ function sendAllPreferences() {
 
 /** Sends the current set of assets to all windows. */
 function sendAssets() {
-  CinematicMain.broadcast("set-assets", solversScopeAssets);
+  CinematicMain.broadcast("set-assets", cheeseScopeAssets);
   Object.values(satelliteWindows).forEach((windowCollection) => {
     windowCollection.forEach((window) => {
       if (!window.isDestroyed()) {
-        sendMessage(window, "set-assets", solversScopeAssets);
+        sendMessage(window, "set-assets", cheeseScopeAssets);
       }
     });
   });
   hubWindows.forEach((window) => {
     if (!window.isDestroyed()) {
-      sendMessage(window, "set-assets", solversScopeAssets);
+      sendMessage(window, "set-assets", cheeseScopeAssets);
     }
   });
 }
@@ -628,7 +629,7 @@ async function handleHubMessage(window: BrowserWindow, message: NamedMessage) {
             title: "Alert",
             message: "Legacy Coordinate System",
             detail:
-              'This field uses a legacy coordinate system by default for compatibility with pre-2027 WPILib. If your robot code uses 2027 WPILib, you can change the "Coordinate System" option in the SolversScope preferences. See the documentation for details.',
+              'This field uses a legacy coordinate system by default for compatibility with pre-2027 WPILib. If your robot code uses 2027 WPILib, you can change the "Coordinate System" option in the CheeseScope preferences. See the documentation for details.',
             buttons: ["OK"],
             checkboxLabel: "Don't Show Again",
             icon: WINDOW_ICON
@@ -653,7 +654,7 @@ async function handleHubMessage(window: BrowserWindow, message: NamedMessage) {
             title: "Alert",
             message: "Systemcore Coordinate System",
             detail:
-              'This field uses the Systemcore coordinate system by default. If your robot code uses the traditional FTC coordinate system, you can change the "Coordinate System" option in the SolversScope preferences. See the documentation for details.',
+              'This field uses the Systemcore coordinate system by default. If your robot code uses the traditional FTC coordinate system, you can change the "Coordinate System" option in the CheeseScope preferences. See the documentation for details.',
             buttons: ["OK"],
             checkboxLabel: "Don't Show Again",
             icon: WINDOW_ICON
@@ -1403,7 +1404,7 @@ async function handleHubMessage(window: BrowserWindow, message: NamedMessage) {
       break;
 
     case "choose-run-for-field":
-      // SolversScope Multi Field: "Browse files…" in the run picker (the system file window)
+      // CheeseScope Multi Field: "Browse files…" in the run picker (the system file window)
       dialog
         .showOpenDialog(window, {
           title: "Choose the run(s) to show",
@@ -1420,7 +1421,7 @@ async function handleHubMessage(window: BrowserWindow, message: NamedMessage) {
       break;
 
     case "runs-chosen":
-      // SolversScope Multi Field: runs ticked in the in-app run picker (src/hub/runPicker.ts)
+      // CheeseScope Multi Field: runs ticked in the in-app run picker (src/hub/runPicker.ts)
       deliverChosenRuns(window, message.data.files, message.data.uuid, message.data.pane);
       break;
 
@@ -1429,7 +1430,7 @@ async function handleHubMessage(window: BrowserWindow, message: NamedMessage) {
       break;
 
     case "list-sim-autos":
-      // SolversScope Multisim: the robot code's autos (RunAutos.java) for the auto picker (src/hub/autoPicker.ts)
+      // CheeseScope Multisim: the robot code's autos (RunAutos.java) for the auto picker (src/hub/autoPicker.ts)
       sendMessage(
         window,
         "sim-autos-list",
@@ -1438,7 +1439,7 @@ async function handleHubMessage(window: BrowserWindow, message: NamedMessage) {
       break;
 
     case "run-sim-autos": {
-      // SolversScope Multisim: run the ticked autos (each from its branch) in the robot sim, then show
+      // CheeseScope Multisim: run the ticked autos (each from its branch) in the robot sim, then show
       // their runs side by side
       if (isRunningSimAutos()) break;
       const asked: SimAutoPick[] = (message.data.picks ?? []).slice(0, 3);
@@ -1495,40 +1496,40 @@ async function handleHubMessage(window: BrowserWindow, message: NamedMessage) {
       break;
 
     case "prompt-robot-cad":
-      // SolversScope: sim log drawn with a generic robot; ask for the team's CAD (see robotCad.ts)
+      // CheeseScope: sim log drawn with a generic robot; ask for the team's CAD (see robotCad.ts)
       promptRobotCad(window).then(async (name) => {
         if (name === null) return;
-        solversScopeAssets = await loadAssets();
+        cheeseScopeAssets = await loadAssets();
         sendAssets();
         sendMessage(window, "robot-cad-installed", name);
       });
       break;
 
     case "robot-sim":
-      // SolversScope Drive Sim: messages for the simulated robot, and its file dialogs (see robotSim.ts)
+      // CheeseScope Drive Sim: messages for the simulated robot, and its file dialogs (see robotSim.ts)
       handleRobotSim(window, message.data, sendMessage, async () => {
-        solversScopeAssets = await loadAssets();
+        cheeseScopeAssets = await loadAssets();
         sendAssets();
       });
       break;
 
     case "ask":
-      // SolversScope Ask tab: setting up the model and its process (see ask.ts)
+      // CheeseScope Ask tab: setting up the model and its process (see ask.ts)
       handleAsk(window, message.data, sendMessage);
       break;
 
     case "import-robot-cad":
-      // SolversScope: top-bar "Import Robot CAD" ({ file: dropped path } or {} to browse; see robotCad.ts)
+      // CheeseScope: top-bar "Import Robot CAD" ({ file: dropped path } or {} to browse; see robotCad.ts)
       importRobotCad(window, typeof message.data?.file === "string" ? message.data.file : null).then(async (name) => {
         if (name === null) return;
-        solversScopeAssets = await loadAssets();
+        cheeseScopeAssets = await loadAssets();
         sendAssets();
         sendMessage(window, "robot-cad-installed", name);
       });
       break;
 
     case "export-telemetry-report":
-      // SolversScope: Telemetry tab's Markdown report ({ fileName, content })
+      // CheeseScope: Telemetry tab's Markdown report ({ fileName, content })
       dialog
         .showSaveDialog(window, {
           title: "Save telemetry report",
@@ -1577,7 +1578,7 @@ async function handleHubMessage(window: BrowserWindow, message: NamedMessage) {
             title: "Warning",
             message: "Incomplete data for export",
             detail:
-              'Some fields will not be available in the exported data. To save all fields from the server, the "Logging" live mode must be selected. Check the SolversScope documentation for details.',
+              'Some fields will not be available in the exported data. To save all fields from the server, the "Logging" live mode must be selected. Check the CheeseScope documentation for details.',
             buttons: ["Continue", "Cancel"],
             icon: WINDOW_ICON
           })
@@ -1642,15 +1643,15 @@ setInterval(() => {
 }, RLOG_HEARTBEAT_DELAY_MS);
 
 /**
- * SolversScope is black and gold: "Match System" (the old default, still in saved prefs) shows the
+ * CheeseScope is black and gold: "Match System" (the old default, still in saved prefs) shows the
  * dark theme too. Only an explicit "Always Light" gives the light theme.
  */
-function solversThemeSource(theme: Preferences["theme"]): "light" | "dark" {
+function appThemeSource(theme: Preferences["theme"]): "light" | "dark" {
   return theme === "light" ? "light" : "dark";
 }
 
 /**
- * SolversScope Multi Field: what to do with the runs picked for a field. One run fills that field;
+ * CheeseScope Multi Field: what to do with the runs picked for a field. One run fills that field;
  * two or three make the tab show exactly those runs, one field each.
  */
 function deliverChosenRuns(window: BrowserWindow, files: string[], uuid: string, pane: number) {
@@ -1672,7 +1673,7 @@ function deliverChosenRuns(window: BrowserWindow, files: string[], uuid: string,
   }
 }
 
-/** SolversScope Compare Runs: pick up to three logs, shown side by side in one Multi Field tab. */
+/** CheeseScope Compare Runs: pick up to three logs, shown side by side in one Multi Field tab. */
 function compareRunsDialog(window: BrowserWindow) {
   dialog
     .showOpenDialog(window, {
@@ -2314,7 +2315,7 @@ function setupMenu() {
       label: isMac ? "" : "App",
       submenu: [
         {
-          label: "About SolversScope",
+          label: "About CheeseScope",
           click() {
             createAboutWindow();
           }
@@ -2329,7 +2330,7 @@ function setupMenu() {
             openPreferences(window);
           }
         },
-        ...(DISTRIBUTION === Distribution.Solvers
+        ...(DISTRIBUTION === Distribution.CheeseScope
           ? [
               {
                 label: "Check for Updates...",
@@ -2362,7 +2363,7 @@ function setupMenu() {
             let prefs: Preferences = await jsonfile.readFile(PREFS_FILENAME);
             if (isCustom) {
               let result = await dialog.showOpenDialog({
-                title: "Select folder containing custom SolversScope assets",
+                title: "Select folder containing custom CheeseScope assets",
                 buttonLabel: "Open",
                 properties: ["openDirectory", "createDirectory", "dontAddToRecent"]
               });
@@ -2373,7 +2374,7 @@ function setupMenu() {
               prefs.userAssetsFolder = null;
             }
             await jsonfile.writeFile(PREFS_FILENAME, prefs);
-            solversScopeAssets = await loadAssets();
+            cheeseScopeAssets = await loadAssets();
             sendAllPreferences();
             sendAssets();
           }
@@ -2458,7 +2459,7 @@ function setupMenu() {
           }
         },
         {
-          // SolversScope: opens the Import Robot CAD dialog (hub/robotCadImport.ts)
+          // CheeseScope: opens the Import Robot CAD dialog (hub/robotCadImport.ts)
           label: "Import Robot CAD...",
           click(_, baseWindow) {
             const window = baseWindow as BrowserWindow | undefined;
@@ -2467,7 +2468,7 @@ function setupMenu() {
           }
         },
         {
-          // SolversScope: up to three logs side by side in one Multi Field tab (hub/compareRuns.ts)
+          // CheeseScope: up to three logs side by side in one Multi Field tab (hub/compareRuns.ts)
           label: "Compare Runs (up to 3)...",
           accelerator: "CmdOrCtrl+Alt+O",
           click(_, baseWindow) {
@@ -2632,7 +2633,7 @@ function setupMenu() {
             dialog
               .showSaveDialog({
                 title: "Select export location for layout file",
-                defaultPath: "SolversScope " + formatDate() + ".json",
+                defaultPath: "CheeseScope " + formatDate() + ".json",
                 properties: ["createDirectory", "showOverwriteConfirmation", "dontAddToRecent"],
                 filters: [{ name: "JSON files", extensions: ["json"] }]
               })
@@ -2656,7 +2657,7 @@ function setupMenu() {
               })
               .then((files) => {
                 if (files.filePaths.length > 0) {
-                  let data = jsonfile.readFileSync(files.filePaths[0]);
+                  let data = renameOldFields(jsonfile.readFileSync(files.filePaths[0]));
 
                   // Check for required fields
                   if (
@@ -2674,7 +2675,7 @@ function setupMenu() {
                       title: "Error",
                       message: "Failed to import layout",
                       detail: oldLayout
-                        ? "The selected layout file uses an older format which is not compatible with the current version of SolversScope."
+                        ? "The selected layout file uses an older format which is not compatible with the current version of CheeseScope."
                         : "The selected layout file was not a recognized format.",
                       icon: WINDOW_ICON
                     });
@@ -2684,7 +2685,7 @@ function setupMenu() {
                   // Merge additional layout files
                   if (files.filePaths.length > 1) {
                     for (const file of files.filePaths.slice(1)) {
-                      let additionalLayout = jsonfile.readFileSync(file);
+                      let additionalLayout = renameOldFields(jsonfile.readFileSync(file));
                       if (
                         "version" in additionalLayout &&
                         "hubs" in additionalLayout &&
@@ -2708,7 +2709,7 @@ function setupMenu() {
                       title: "Warning",
                       message: "Version mismatch",
                       detail:
-                        "The layout file was generated by a different version of SolversScope. Compatibility is not guaranteed.",
+                        "The layout file was generated by a different version of CheeseScope. Compatibility is not guaranteed.",
                       buttons: ["Continue", "Cancel"],
                       icon: WINDOW_ICON
                     });
@@ -2820,7 +2821,7 @@ function setupMenu() {
         { role: "togglefullscreen" },
         { type: "separator" },
         {
-          // SolversScope: the plain app, without the sim tabs, sim layout or Auto Check
+          // CheeseScope: the plain app, without the sim tabs, sim layout or Auto Check
           label: "Plain Mode",
           type: "checkbox",
           checked: prefs.plainMode,
@@ -2964,7 +2965,7 @@ function setupMenu() {
       role: "help",
       submenu: [
         {
-          label: "How to Use SolversScope",
+          label: "How to Use CheeseScope",
           accelerator: "F1",
           click() {
             openGuide();
@@ -2990,7 +2991,7 @@ function setupMenu() {
 
 let guideWindow: BrowserWindow | null = null;
 
-/** SolversScope: opens the "How to Use SolversScope" guide (www/guide/guide.md), at a section if given. */
+/** CheeseScope: opens the "How to Use CheeseScope" guide (www/guide/guide.md), at a section if given. */
 function openGuide(section?: string) {
   const hash = section !== undefined && /^[a-z0-9-]+$/.test(section) ? section : undefined;
   if (guideWindow !== null && !guideWindow.isDestroyed()) {
@@ -3004,7 +3005,7 @@ function openGuide(section?: string) {
     height: 900,
     minWidth: 400,
     minHeight: 300,
-    title: "How to Use SolversScope",
+    title: "How to Use CheeseScope",
     icon: WINDOW_ICON,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#0b0a06" : "#f3eed3",
     show: false
@@ -3019,11 +3020,15 @@ function openGuide(section?: string) {
   guideWindow.loadFile(path.join(__dirname, "../www/guide/index.html"), { hash });
 }
 
-/** Creates the "About SolversScope" window. */
+const CREDITS =
+  "Made by FTC Team 11997 Chopped Cheese in Space. Based on SolversScope by FTC Team 23511 Seattle Solvers, " +
+  "which is based on AdvantageScope by Littleton Robotics.";
+
+/** Creates the "About CheeseScope" window. */
 function createAboutWindow() {
   let detailLines: string[] = [];
   detailLines.push("Version: " + (app.isPackaged ? APP_VERSION : "Development"));
-  detailLines.push("Distribution: " + (DISTRIBUTION === Distribution.WPILib ? "WPILib" : "Seattle Solvers"));
+  detailLines.push("Distribution: " + (DISTRIBUTION === Distribution.WPILib ? "WPILib" : "CheeseScope"));
   detailLines.push("Platform: " + process.platform + "-" + process.arch);
   detailLines.push("Build Date: " + BUILD_DATE);
   detailLines.push("Electron: " + process.versions.electron);
@@ -3034,8 +3039,8 @@ function createAboutWindow() {
     .showMessageBox({
       type: "info",
       title: "About",
-      message: "SolversScope",
-      detail: COPYRIGHT + "\n\n" + detail,
+      message: "CheeseScope",
+      detail: COPYRIGHT + "\n\n" + CREDITS + "\n\n" + detail,
       buttons: ["Close", process.platform === "win32" ? "Copy and Close" : "Copy & Close"],
       defaultId: 0,
       icon: WINDOW_ICON
@@ -3086,7 +3091,7 @@ function createHubWindow(state?: WindowState, layoutOverride?: any) {
       prefs.titleBarStyle = "hiddenInset";
       break;
     case "win32":
-      // SolversScope uses a solid themed background instead of acrylic: the half-transparent
+      // CheeseScope uses a solid themed background instead of acrylic: the half-transparent
       // sidebar over acrylic showed whatever was behind the window and turned the sidebar gray.
       prefs.backgroundColor = nativeTheme.shouldUseDarkColors ? "#0b0a06" : "#f3eed3"; // Seattle Solvers paper
       prefs.titleBarStyle = "hidden";
@@ -3107,7 +3112,7 @@ function createHubWindow(state?: WindowState, layoutOverride?: any) {
 
   // Create window
   let window = new BrowserWindow(prefs);
-  window.setTitle("SolversScope");
+  window.setTitle("CheeseScope");
   hubWindows.push(window);
   if (process.platform === "linux") {
     window.setMenuBarVisibility(false);
@@ -3191,7 +3196,7 @@ function createHubWindow(state?: WindowState, layoutOverride?: any) {
     }
 
     // Init messages
-    sendMessage(window, "set-assets", solversScopeAssets);
+    sendMessage(window, "set-assets", cheeseScopeAssets);
     sendMessage(window, "set-fullscreen", window.isFullScreen());
     sendMessage(window, "set-battery", powerMonitor.isOnBatteryPower());
     sendMessage(window, "set-version", {
@@ -3229,12 +3234,12 @@ function createHubWindow(state?: WindowState, layoutOverride?: any) {
             title: "Alert",
             message: (isAlpha() ? "Alpha" : "Beta") + " is complete",
             detail:
-              "The SolversScope " +
+              "The CheeseScope " +
               (isAlpha() ? "alpha" : "beta") +
               " is complete. " +
               (DISTRIBUTION === Distribution.WPILib
                 ? "Please update to the latest stable release of WPILib."
-                : "Please download the latest stable release of SolversScope from GitHub."),
+                : "Please download the latest stable release of CheeseScope from GitHub."),
             buttons: ["Quit", "Ignore"],
             defaultId: 0
           })
@@ -3249,7 +3254,7 @@ function createHubWindow(state?: WindowState, layoutOverride?: any) {
             type: "info",
             title: "Alert",
             message: "Share feedback?",
-            detail: `Please take 30 seconds to share your experience using the SolversScope ${
+            detail: `Please take 30 seconds to share your experience using the CheeseScope ${
               isAlpha() ? "alpha" : "beta"
             }. We'll keep this quick.`,
             buttons: ["Open", "Not Now"],
@@ -3711,7 +3716,7 @@ function createSatellite(
       }
     });
     port2.start();
-    sendMessage(satellite, "set-assets", solversScopeAssets);
+    sendMessage(satellite, "set-assets", cheeseScopeAssets);
     sendMessage(satellite, "set-battery", powerMonitor.isOnBatteryPower());
     if (firstLoad) {
       if (configData !== undefined) {
@@ -4093,9 +4098,9 @@ process.on("unhandledRejection", () => {});
 // Set WM_CLASS for Linux
 if (process.platform === "linux") {
   if (DISTRIBUTION === Distribution.WPILib) {
-    app.setName("SolversScope (WPILib)");
+    app.setName("CheeseScope (WPILib)");
   } else {
-    app.setName("SolversScope");
+    app.setName("CheeseScope");
   }
 }
 
@@ -4115,17 +4120,17 @@ app.whenReady().then(async () => {
   CinematicMain.configure({
     getHubWindow: () => hubWindows.find((w) => !w.isDestroyed()) ?? null,
     sendToHub: (window, name, data) => sendMessage(window, name, data),
-    getAssets: () => solversScopeAssets,
+    getAssets: () => cheeseScopeAssets,
     getPreferences: () => jsonfile.readFileSync(PREFS_FILENAME),
     getBattery: () => powerMonitor.isOnBatteryPower(),
     windowIcon: WINDOW_ICON
   });
   const cinematicPort = CinematicServer.requestedPort(process.argv, process.env);
   if (cinematicPort !== null) CinematicServer.start(cinematicPort); // Off by default: nothing listens unless asked
-  if (process.env.SOLVERS_CINEMATIC_SELFTEST) {
+  if (process.env.CHEESESCOPE_CINEMATIC_SELFTEST) {
     // Developer harness: see CinematicMain.runSelfTest
     setTimeout(() => {
-      CinematicMain.runSelfTest(process.env.SOLVERS_CINEMATIC_SELFTEST!)
+      CinematicMain.runSelfTest(process.env.CHEESESCOPE_CINEMATIC_SELFTEST!)
         .catch((error) => console.error("[cinematic-selftest] failed", error))
         .finally(() => app.quit());
     }, 3000);
@@ -4137,14 +4142,14 @@ app.whenReady().then(async () => {
   }
   if (!fs.existsSync(PREFS_FILENAME)) {
     jsonfile.writeFileSync(PREFS_FILENAME, prefs);
-    nativeTheme.themeSource = solversThemeSource(prefs.theme);
+    nativeTheme.themeSource = appThemeSource(prefs.theme);
   } else {
     mergePreferences(prefs, jsonfile.readFileSync(PREFS_FILENAME));
     if (prefs.userAssetsFolder !== null && !fs.existsSync(prefs.userAssetsFolder)) {
       prefs.userAssetsFolder = null;
     }
     jsonfile.writeFileSync(PREFS_FILENAME, prefs);
-    nativeTheme.themeSource = solversThemeSource(prefs.theme);
+    nativeTheme.themeSource = appThemeSource(prefs.theme);
   }
 
   // Count this computer as a user, once (installCount.ts)
@@ -4153,15 +4158,15 @@ app.whenReady().then(async () => {
   // Load assets
   createAssetFolders();
   startAssetDownloadLoop(async () => {
-    solversScopeAssets = await loadAssets();
+    cheeseScopeAssets = await loadAssets();
     sendAssets();
   });
   setInterval(async () => {
     // Periodically load assets in case they are updated
-    solversScopeAssets = await loadAssets();
+    cheeseScopeAssets = await loadAssets();
     sendAssets();
   }, 5000);
-  solversScopeAssets = await loadAssets();
+  cheeseScopeAssets = await loadAssets();
 
   // Install the .hoot converters that ship with the app (nothing is downloaded)
   copyBundledOwlet().catch(() => {});
@@ -4219,7 +4224,7 @@ app.whenReady().then(async () => {
   });
 
   // Download updates in the background (they start the next time the app opens)
-  if (DISTRIBUTION === Distribution.Solvers) {
+  if (DISTRIBUTION === Distribution.CheeseScope) {
     updater.start();
   }
 });

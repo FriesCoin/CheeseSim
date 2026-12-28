@@ -126,7 +126,7 @@ export class VideoProcessor {
   }
 
   private static async getFFmpegPath(window: BrowserWindow): Promise<string> {
-    // Check for SolversScope install (user data folder)
+    // Check for CheeseScope install (user data folder)
     // Not compatible with Linux due to DNS issues, force a system install
     let ffmpegPath: string;
     if (process.platform === "win32") {

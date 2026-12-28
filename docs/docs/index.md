@@ -6,7 +6,7 @@ slug: /
 
 import DocCardList from "@theme/DocCardList";
 
-SolversScope is a robot diagnostics, log review/analysis, and data visualization application for FIRST teams developed by FTC Team 23511 Seattle Solvers. It reads logs in WPILOG, Hoot (CTRE), REVLOG (REV Robotics), Road Runner, CSV, NI DS log, and RLOG file formats, plus live robot data viewing using NT4, Phoenix, RLOG, or FTC Dashboard streaming. SolversScope can be used with any WPILib project, but is also optimized for use with our [AdvantageKit](https://docs.advantagekit.org) log replay framework. Note that **AdvantageKit is not required to use SolversScope**.
+CheeseScope is a robot diagnostics, log review/analysis, and data visualization application for FIRST teams developed by FTC Team 11997 Chopped Cheese in Space, based on SolversScope by FTC Team 23511 Seattle Solvers and AdvantageScope by Littleton Robotics. It reads logs in WPILOG, Hoot (CTRE), REVLOG (REV Robotics), Road Runner, CSV, NI DS log, and RLOG file formats, plus live robot data viewing using NT4, Phoenix, RLOG, or FTC Dashboard streaming. CheeseScope can be used with any WPILib project, but is also optimized for use with Littleton Robotics' [AdvantageKit](https://docs.advantagekit.org) log replay framework. Note that **AdvantageKit is not required to use CheeseScope**.
 
 <DocCardList
 items={[
@@ -28,7 +28,7 @@ href: "/category/more-features"
 ]}
 />
 
-SolversScope includes the following tools:
+CheeseScope includes the following tools:
 
 - A wide selection of flexible graphs and charts
 - 2D and 3D field visualizations of pose data, with customizable CAD-based robots
@@ -40,5 +40,5 @@ SolversScope includes the following tools:
 - Flexible export options, with support for CSV and WPILOG
 
 
-For feedback, feature requests, or bug reports, send a message to software@seattlesolvers.com.
+For feedback, feature requests or bug reports, find the team through [the project's GitHub page](https://github.com/FriesCoin/SolversScope).
 

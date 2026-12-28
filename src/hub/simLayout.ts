@@ -6,7 +6,7 @@
 
 import { TabsState } from "../shared/HubState";
 import LoggableType from "../shared/log/LoggableType";
-import TabType, { SOLVERS_TAB_TYPES } from "../shared/TabType";
+import TabType, { CHEESESCOPE_TAB_TYPES } from "../shared/TabType";
 import { createUUID } from "../shared/util";
 import { applyFlowerAnimation } from "./flowerAnim";
 
@@ -14,9 +14,9 @@ import { applyFlowerAnimation } from "./flowerAnim";
  * Opening a BioBuzz robot-code sim log (the robot repo's `simAuto` / sim tests) with no field views set up
  * shows only an empty field, which looks like the run did nothing. When such a log loads and no
  * field or graph tab has anything assigned, this adds the team's sim layout (www/layouts/biobuzz-sim.json,
- * a copy of the robot repo's sim/solversscope/layout.json): 3D + 2D field with the robot, POLLEN in
+ * a copy of the robot repo's sim/cheesescope/layout.json): 3D + 2D field with the robot, POLLEN in
  * flight, HIVE tips and shot arcs, plus the mechanism and graph tabs. Then it plays the run from START.
- * Tabs the user configured, and the SolversScope tools, are kept. In plain mode
+ * Tabs the user configured, and the CheeseScope tools, are kept. In plain mode
  * (View menu) no Auto Check tab is added.
  */
 
@@ -87,11 +87,11 @@ function restoreHiveModels() {
 }
 
 /**
- * Saved 3D tabs can still point at `/SolversSim/Anim/<name>` sources (HIVE tips, POLLEN, NECTAR) that an older
+ * Saved 3D tabs can still point at `/CheeseSim/Anim/<name>` sources (HIVE tips, POLLEN, NECTAR) that an older
  * build wrote into the log. When this log has no such key the source draws nothing (the HIVEs vanish), so point it
  * back at the log's own `RealOutputs/Field/<name>`.
  */
-const STALE_ANIM_PREFIX = "/SolversSim/Anim/";
+const STALE_ANIM_PREFIX = "/CheeseSim/Anim/";
 /** NECTAR is its own game piece (red / blue, 3.6 in); older saved tabs drew it with the POLLEN model. */
 const NECTAR_VARIANTS: Record<string, string> = {
   "RealOutputs/Field/NectarRed": "Nectar (Red)",
@@ -132,8 +132,8 @@ function restoreRealSources() {
 }
 
 /** Auto Check's random match: missed shots (as POLLEN) and their red trails (AutoCheckController.MATCH_MISSES_KEY). */
-const MATCH_MISSES_KEY = "/SolversSim/AutoCheck/Match/Misses";
-const MATCH_TRAIL_KEYS = [0, 1, 2, 3].map((i) => "/SolversSim/AutoCheck/Match/Trail" + i);
+const MATCH_MISSES_KEY = "/CheeseSim/AutoCheck/Match/Misses";
+const MATCH_TRAIL_KEYS = [0, 1, 2, 3].map((i) => "/CheeseSim/AutoCheck/Match/Trail" + i);
 
 /** Adds the random match's missed shots to the sim 3D views (once), so misses show on the field. */
 function addMatchMissesSource() {
@@ -240,11 +240,11 @@ function checkRobotModel() {
   }
 }
 
-/** Plain mode: closes SolversScope's own tabs (Shot Lab, Drive Sim, Drive Competition, Telemetry, Auto Check). */
-export function removeSolversTabs() {
+/** Plain mode: closes CheeseScope's own tabs (Shot Lab, Drive Sim, Drive Competition, Telemetry, Auto Check). */
+export function removeCheeseScopeTabs() {
   const state = window.tabs.saveState();
   const selected = state.tabs[state.selected];
-  const tabs = state.tabs.filter((tab) => !SOLVERS_TAB_TYPES.includes(tab.type));
+  const tabs = state.tabs.filter((tab) => !CHEESESCOPE_TAB_TYPES.includes(tab.type));
   if (tabs.length === state.tabs.length) return;
   const index = tabs.indexOf(selected);
   window.tabs.restoreState({ selected: index >= 0 ? index : 0, tabs: tabs });
@@ -339,8 +339,8 @@ function startTime(): number {
   return range[0];
 }
 
-/** Where a test build of SolversScope pointed the sim views (a random match "world" this version doesn't write). */
-const OLD_MATCH_WORLD_PREFIX = "/SolversSim/AutoCheck/Match/World/";
+/** Where a test build of CheeseScope pointed the sim views (a random match "world" this version doesn't write). */
+const OLD_MATCH_WORLD_PREFIX = "/CheeseSim/AutoCheck/Match/World/";
 
 /**
  * Points sim view sources saved by that build (HIVEs, POLLEN, NECTAR under OLD_MATCH_WORLD_PREFIX) back at the
@@ -416,7 +416,7 @@ export async function maybeApplySimLayout(logName: string): Promise<void> {
     }
   }
   if (window.preferences?.plainMode) {
-    removeSolversTabs();
+    removeCheeseScopeTabs();
   } else {
     addAutoCheckTab();
     addMatchMissesSource();

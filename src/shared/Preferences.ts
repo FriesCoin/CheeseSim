@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-import { CoordinateSystem } from "./SolversScopeAssets";
+import { CoordinateSystem } from "./CheeseScopeAssets";
 
 /** A set of application preferences. */
 export default interface Preferences {
@@ -30,14 +30,14 @@ export default interface Preferences {
   hasScrolledTimeline: boolean;
   prefersFTC: boolean;
   timestamps: "start-zero" | "original";
-  /** SolversScope: plain mode (no sim tabs, auto layout or Auto Check). */
+  /** CheeseScope: plain mode (no sim tabs, auto layout or Auto Check). */
   plainMode: boolean;
-  /** SolversScope: don't ask for the robot CAD when a sim log uses a generic robot. */
+  /** CheeseScope: don't ask for the robot CAD when a sim log uses a generic robot. */
   skipRobotCadPrompt: boolean;
 }
 
 export const DEFAULT_PREFS: Preferences = {
-  theme: "dark", // SolversScope is black and gold
+  theme: "dark", // CheeseScope is black and gold
 
   robotAddress: "192.168.43.1", // REV Control Hub default
   remotePath: "/U/logs",

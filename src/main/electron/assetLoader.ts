@@ -7,8 +7,8 @@
 import fs from "fs";
 import jsonfile from "jsonfile";
 import path from "path";
+import { CheeseScopeAssets } from "../../shared/CheeseScopeAssets";
 import Preferences from "../../shared/Preferences";
-import { SolversScopeAssets } from "../../shared/SolversScopeAssets";
 import { filterAndSortAssets, parseField2d, parseField3d, parseJoystick, parseRobot } from "../assetUtil";
 import {
   AUTO_ASSETS,
@@ -19,7 +19,7 @@ import {
 } from "./ElectronConstants";
 
 const USER_ASSETS_README =
-  'This folder contains extra assets for the 2D field, 3D field, and joystick views. For more details, see the "Custom Fields/Robots/Joysticks" page in the SolversScope documentation.';
+  'This folder contains extra assets for the 2D field, 3D field, and joystick views. For more details, see the "Custom Fields/Robots/Joysticks" page in the CheeseScope documentation.';
 
 /** Returns the path to the user assets folder. */
 export function getUserAssetsPath() {
@@ -43,8 +43,8 @@ export function createAssetFolders() {
 }
 
 /** Loads all current assets (bundled, auto downloaded, and user). */
-export function loadAssets(): SolversScopeAssets {
-  let assets: SolversScopeAssets = {
+export function loadAssets(): CheeseScopeAssets {
+  let assets: CheeseScopeAssets = {
     field2ds: [],
     field3ds: [],
     robots: [],
@@ -52,9 +52,9 @@ export function loadAssets(): SolversScopeAssets {
     loadFailures: []
   };
 
-  // Highest priority is first. SolversScope never downloads assets (offline by design), so it also reads the
+  // Highest priority is first. CheeseScope never downloads assets (offline by design), so it also reads the
   // official assets `npm install` already fetched for the Lite build (e.g. the 2026-2027 FTC field). Those come
-  // from FIRST's field CAD via SolversScope's asset release and must not be committed or redistributed here.
+  // from FIRST's field CAD via CheeseScope's asset release and must not be committed or redistributed here.
   const seen = new Set<string>();
   [getUserAssetsPath(), AUTO_ASSETS, BUNDLED_ASSETS, DOWNLOADED_LITE_ASSETS].forEach((parentFolder) => {
     if (!fs.existsSync(parentFolder)) return;

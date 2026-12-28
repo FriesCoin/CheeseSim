@@ -516,7 +516,7 @@ export default class Tabs {
     this.updateControlsHeight();
   }
 
-  /** SolversScope: makes a tab's controls at least `minHeight` px tall (e.g. Multi Field "Details"). */
+  /** CheeseScope: makes a tab's controls at least `minHeight` px tall (e.g. Multi Field "Details"). */
   ensureControlsHeight(controllerUUID: string, minHeight: number) {
     const tab = this.tabList.find((entry) => entry.controller.UUID === controllerUUID);
     if (tab === undefined || tab.controlsHeight >= minHeight) return;
@@ -666,7 +666,7 @@ export default class Tabs {
       controller: controller,
       renderer: renderer,
       controlsHeight:
-        type === TabType.MultiField // SolversScope: just the field headers until Details is opened
+        type === TabType.MultiField // CheeseScope: just the field headers until Details is opened
           ? 96
           : type === TabType.CameraPov
           ? 150

@@ -239,7 +239,7 @@ export function fitFirstOrder(
         `more than ${(100 * MAX_RELATIVE_STANDARD_ERROR).toFixed(0)}%`
     );
   }
-  // SolversScope addition: friction can't push the mechanism along. A clearly negative value
+  // CheeseScope addition: friction can't push the mechanism along. A clearly negative value
   // means the power has an offset the model doesn't know about (a feedforward/closed loop, or a velocity that
   // isn't driven by this power), so none of the numbers can be trusted.
   if (includeFriction && friction < -Math.max(0.01, 2 * frictionError)) {

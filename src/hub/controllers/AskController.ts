@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * Ask tab (SolversScope): a general assistant that also answers questions about the open log and the app, from a small language
+ * Ask tab (CheeseScope): a general assistant that also answers questions about the open log and the app, from a small language
  * model on this computer. It only sees the chat and what src/hub/ask/askTools.ts looks up for it. Answers are shown as plain text.
  * Builds everything in its renderer element; the tab's renderer is a no-op.
  */
@@ -232,7 +232,7 @@ export default class AskController implements TabController {
           "",
           "Its model (" +
             gb(ASK_MODEL.bytes) +
-            ") isn't set up yet, and Ask never uses the internet, so it can't download it. Get SolversScope-Windows-model.part1 and .part2 from the SolversScope Releases page on GitHub (use the same two files on a Mac), keep them in one folder, press the button and choose either one. SolversScope joins them for you. The whole file, " +
+            ") isn't set up yet, and Ask never uses the internet, so it can't download it. Get SolversScope-Windows-model.part1 and .part2 from the SolversScope Releases page on GitHub (use the same two files on a Mac), keep them in one folder, press the button and choose either one. CheeseScope joins them for you. The whole file, " +
             ASK_MODEL.file +
             ", works too."
         )

@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * SolversScope physics checks: shots, spin, error model, BIOBUZZ preset, drive, battery and
+ * CheeseScope physics checks: shots, spin, error model, BIOBUZZ preset, drive, battery and
  * calibration. Run with `npm run test:sim` (bundles this file with Rolldown and runs it in Node).
  * Each check states what would make it fail; exits non-zero if any check fails.
  */

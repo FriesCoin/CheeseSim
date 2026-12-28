@@ -72,7 +72,7 @@ export function buildTelemetryReport(input: ReportInput, generatedAt: Date = new
 
   out.push("# Telemetry report");
   out.push("");
-  out.push("_SolversScope · FTC Team 23511 Seattle Solvers_");
+  out.push("_CheeseScope · FTC Team 11997 Chopped Cheese in Space_");
   out.push("");
   out.push("| | |");
   out.push("|---|---|");

@@ -235,8 +235,8 @@ for (const name of ["DRIVETRAIN", "BATTERY", "SHOOTER", "FLYWHEEL", "GAME_PIECES
   sections.push(
     ...chunk(
       "robot",
-      "Our robot (Seattle Solvers 23511) in SolversScope: " + name.toLowerCase().replace("_", " "),
-      'Numbers SolversScope\'s simulations use for our own robot ("source: estimate" means not measured yet).\n' +
+      "The example robot in CheeseScope: " + name.toLowerCase().replace("_", " "),
+      "Numbers CheeseScope's simulations start with, from the robot that comes with it (Seattle Solvers' robot; \"source: estimate\" means not measured).\n" +
         rows.join("\n")
     )
   );

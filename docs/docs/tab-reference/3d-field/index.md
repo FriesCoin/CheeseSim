@@ -33,14 +33,14 @@ The 2026 FRC field model is consistent with the AprilTag layout for the **welded
 
 To get started, drag a field to the "Poses" section. Delete an object using the X button, or hide it temporarily by clicking the eye icon or double-clicking the field name. To remove all objects, click the trash can near the axis title and then `Clear All`. Objects can be rearranged in the list by clicking and dragging.
 
-**To customize each object, click the colored icon or right-click on the field name.** SolversScope supports a large number of object types, many of which can be customized (such as changing colors and robot models). Some objects must be added as children to an existing object.
+**To customize each object, click the colored icon or right-click on the field name.** CheeseScope supports a large number of object types, many of which can be customized (such as changing colors and robot models). Some objects must be added as children to an existing object.
 
 :::tip
 To see a full list of supported object types, click the `?` icon. This list also includes the supported data types and whether the objects must be added as children.
 :::
 
 :::info
-SolversScope supports several sizes of AprilTags for FTC fields. Sizes are measured as the **side length of the black section of the AprilTag**, not including the required white border.
+CheeseScope supports several sizes of AprilTags for FTC fields. Sizes are measured as the **side length of the black section of the AprilTag**, not including the required white border.
 :::
 
 ## Data Format
@@ -104,7 +104,7 @@ To visualize mechanism data logged using a [`Mechanism2d`](https://docs.wpilib.o
 ### 3D Components
 
 :::warning
-Setting up 3D components can be complex and time-consuming. Consider utilizing SolversScope's `Mechanism2d` support as described above, which offers a more streamlined approach to visualize mechanisms on the 3D field.
+Setting up 3D components can be complex and time-consuming. Consider utilizing CheeseScope's `Mechanism2d` support as described above, which offers a more streamlined approach to visualize mechanisms on the 3D field.
 :::
 
 Mechanisms can be visualized with articulated components by logging a set of 3D poses that represent the robot-relative locations of each component. Add the poses to an existing robot or ghost object and set the object type to "Component".
@@ -191,6 +191,6 @@ The 3D field supports three rendering modes:
 
 ![Comparion of rendering modes](./img/3d-field-6.png)
 
-To configure the rendering mode, open the preferences window by pressing clicking `App` > `Show Preferences...` (Windows/Linux) or `SolversScope` > `Settings...` (macOS). The "3D Mode (Battery)" setting can be switched from the default to override the rendering mode used on a laptop when not charging. For example, this can be used to preserve battery while at competition.
+To configure the rendering mode, open the preferences window by pressing clicking `App` > `Show Preferences...` (Windows/Linux) or `CheeseScope` > `Settings...` (macOS). The "3D Mode (Battery)" setting can be switched from the default to override the rendering mode used on a laptop when not charging. For example, this can be used to preserve battery while at competition.
 
 <img src={PrefsImage} alt="Diagram of preferences" height="350" />

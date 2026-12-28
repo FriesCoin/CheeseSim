@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * SolversScope's code updates: the signed file format, and choosing which copy of the code runs.
+ * CheeseScope's code updates: the signed file format, and choosing which copy of the code runs.
  *
  * An update is the app's own code only (bundles/, www/, simRuntime/), kept in <userData>/updates/<version>/. Everything
  * else (Electron, node_modules, robot and field models, Ask's engine and model) stays in the installer, so an update
@@ -21,8 +21,11 @@ import fs from "fs";
 import path from "path";
 import zlib from "zlib";
 
-/** The private half is on the release computer only: ~/.config/solversscope/update-key.pem (never in git). */
-export const UPDATE_PUBLIC_KEY = "MCowBQYDK2VwAyEAF1/Fci78CNq/wxdZhKepgqLjQJC2dybj6YXNMT8ntmc=";
+/**
+ * Empty until the team makes its own key (BUILDING.md, "Automatic updates"): the app then never looks for updates. The
+ * private half is on the release computer only: ~/.config/cheesescope/update-key.pem (never in git).
+ */
+export const UPDATE_PUBLIC_KEY: string = "";
 export const MANIFEST_FILE = "update.json";
 const STATE_FILE = "state.json";
 const MAX_UNPACKED = 200e6;

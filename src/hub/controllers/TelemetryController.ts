@@ -154,9 +154,9 @@ export default class TelemetryController implements TabController {
       break;
     }
 
-    // Window title is "<log> — SolversScope"; keep just the file name
+    // Window title is "<log> — CheeseScope"; keep just the file name
     const title = (document.title.split(" — ")[0].split(/[\\/]/).pop() ?? "").trim();
-    const logName = title.length > 0 && !title.startsWith("SolversScope") ? title : "Live session";
+    const logName = title.length > 0 && !title.startsWith("CheeseScope") ? title : "Live session";
     let content = buildTelemetryReport({
       logName,
       sourceLabel: SOURCE_LABELS[source],

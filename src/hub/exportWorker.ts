@@ -201,7 +201,7 @@ function generateWPILOG(
   progress: (progress: number) => void,
   timestamps?: number[]
 ): Uint8Array {
-  let encoder = new WPILOGEncoder("SolversScope");
+  let encoder = new WPILOGEncoder("CheeseScope");
   fields.forEach((field, fieldIndex) => {
     let fieldData = log.getRange(field, -Infinity, Infinity);
     let fieldType = log.getType(field);
@@ -247,11 +247,11 @@ function generateWPILOG(
       }
     }
     if (metadata === "") {
-      metadata = JSON.stringify({ exporter: "SolversScope" });
+      metadata = JSON.stringify({ exporter: "CheeseScope" });
     } else {
       try {
         let metadataParsed = JSON.parse(metadata);
-        metadataParsed.exporter = "SolversScope";
+        metadataParsed.exporter = "CheeseScope";
         metadata = JSON.stringify(metadataParsed);
       } catch {}
     }
@@ -342,7 +342,7 @@ async function generateMCAP(
   let logBuffer = new TempBuffer();
   const writer = new McapWriter({ writable: logBuffer });
   await writer.start({
-    library: "SolversScope",
+    library: "CheeseScope",
     profile: ""
   });
 

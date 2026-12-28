@@ -36,7 +36,7 @@ export const SOURCES: { [source: string]: string } = {
   frc: "WPILib docs, for FRC: the ideas apply but its classes are not in FTC",
   sample: "FTC SDK sample code",
   parts: "part numbers",
-  robot: "Seattle Solvers robot"
+  robot: "example robot"
 };
 
 const SECTION_CHARS = 1300;
@@ -131,9 +131,9 @@ const FTC_WORDS =
 /** FLOWER, GARDEN and CELL are also everyday words: they count in capitals or next to a game word. */
 const GAME_PLACES =
   /\b(FLOWERS?|GARDENS?|CELLS?)\b|\b(flower|garden|cell)s?\b.*\b(score|scor\w+|points?|worth|own\w*)\b|\b(points?|score|scoring|own|tall|big|high)\b.*\b(flower|garden|cell)s?\b/;
-/** Questions about what happened in the open log, or about SolversScope itself: other lookups answer those. */
+/** Questions about what happened in the open log, or about CheeseScope itself: other lookups answer those. */
 const NOT_LIBRARY =
-  /\b(did|was|were|happened|this (run|log|auto)|the log|open log|solversscope|shot lab|multisim|compare|drive sim|drive competition|auto check|leaderboard|telemetry tab|camera pov|tabs?|cad)\b|\bat \d+(\.\d+)? ?(s|sec|seconds)\b/i;
+  /\b(did|was|were|happened|this (run|log|auto)|the log|open log|cheesescope|shot lab|multisim|compare|drive sim|drive competition|auto check|leaderboard|telemetry tab|camera pov|tabs?|cad)\b|\bat \d+(\.\d+)? ?(s|sec|seconds)\b/i;
 
 /** Whether the library should be searched before answering. The model is too small to decide that reliably. */
 export function isFtcQuestion(question: string, library?: LibraryIndex): boolean {
@@ -142,7 +142,7 @@ export function isFtcQuestion(question: string, library?: LibraryIndex): boolean
   return FTC_WORDS.test(question) || GAME_PLACES.test(question) || (library?.closeness(question) ?? 0) >= CLOSE;
 }
 
-/** Whether the library could answer it at all: not about the open log or SolversScope. */
+/** Whether the library could answer it at all: not about the open log or CheeseScope. */
 export function mayBeFtc(question: string): boolean {
   return !NOT_LIBRARY.test(question);
 }

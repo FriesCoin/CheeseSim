@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 import type { LiveScore } from "../../hub/liveScore";
-import { CoordinateSystem } from "../SolversScopeAssets";
+import { CoordinateSystem } from "../CheeseScopeAssets";
 import { AnnotatedPose3d, ModuleVelocity } from "../geometry";
 import { MechanismState } from "../log/LogMechanismState";
 import Field3dRendererImpl from "./Field3dRendererImpl";

@@ -15,7 +15,7 @@ export const OWLET_STORAGE = path.join(app.getPath("userData"), "owlet");
 const OWLET_BUNDLED_STORAGE = path.join(INSTALLED_FILES, "owlet", getElectronPlatform());
 
 /**
- * Updates stored copies of owlet (CTRE's .hoot converter) from the ones shipped with the app. SolversScope never checks
+ * Updates stored copies of owlet (CTRE's .hoot converter) from the ones shipped with the app. CheeseScope never checks
  * for or downloads newer ones: only the build step does (npm run download-owlet).
  */
 export async function copyBundledOwlet(): Promise<void> {

@@ -59,7 +59,7 @@ import TabController from "./TabController";
 
 const DEG = Math.PI / 180;
 
-export const DRIVE_SIM_LOG_PREFIX = "/SolversSim/Drive";
+export const DRIVE_SIM_LOG_PREFIX = "/CheeseSim/Drive";
 
 export interface DriveSimConfig {
   drivetrain: DrivetrainConfig;
@@ -1228,7 +1228,7 @@ export default class DriveSimController implements TabController {
       '<details class="play-server"><summary>Robot &amp; online</summary>' +
       '<label title="Your robot in Solo and in matches. Others see it if they have the same robot installed (else the team CAD).">Your robot CAD <select class="play-cad"></select></label>' +
       '<label class="check"><input type="checkbox" class="play-counted" /> Count me as online</label>' +
-      '<div class="play-server-note">Matches run only on the Seattle Solvers server, up to 4 players per field. When a field is full, the next players get a new one.</div>' +
+      '<div class="play-server-note">Matches run on the server of Seattle Solvers, so you also meet SolversScope players. Up to 4 players per field; when one is full, the next players get a new one.</div>' +
       "</details>";
     this.form.addNote(panel);
     this.playPanel = panel;
@@ -1312,7 +1312,7 @@ export default class DriveSimController implements TabController {
       .forEach((button) => button.classList.toggle("active", button.dataset.mode === this.playMode));
     const onlineText =
       online.status === "online" && online.count !== null
-        ? '<span class="dot on"></span>' + online.count + " online in SolversScope"
+        ? '<span class="dot on"></span>' + online.count + " online in CheeseScope"
         : online.status === "connecting"
         ? '<span class="dot wait"></span>Connecting…'
         : online.status === "error"

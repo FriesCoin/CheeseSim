@@ -7,7 +7,7 @@
 /**
  * "Choose your robot CAD" prompt. When a robot-sim log is drawn with a generic robot (no team CAD
  * installed), the hub asks for this. The chosen model is copied into the user assets folder as an
- * SolversScope robot, so it is there from then on.
+ * CheeseScope robot, so it is there from then on.
  */
 
 import { BrowserWindow, dialog } from "electron";
@@ -21,14 +21,14 @@ import { PREFS_FILENAME } from "./ElectronConstants";
 /**
  * Copies a robot model into the user assets folder and returns its name.
  *
- * - `model.glb` inside an SolversScope robot folder (one with config.json): the whole folder is copied.
+ * - `model.glb` inside a CheeseScope robot folder (one with config.json): the whole folder is copied.
  * - Any other .glb (e.g. exported from Onshape/Fusion, Y-up in meters): a robot folder is made for it.
  *   Adjust `rotations`/`position` in its config.json if it sits wrong.
  */
 export function installRobotCad(file: string): string {
   if (path.extname(file).toLowerCase() !== ".glb") {
     throw new Error(
-      "SolversScope reads robot CAD as .glb files. Export your robot from Onshape, Fusion or SolidWorks as glTF/GLB " +
+      "CheeseScope reads robot CAD as .glb files. Export your robot from Onshape, Fusion or SolidWorks as glTF/GLB " +
         "(or convert a STEP file at products.aspose.app/3d/conversion or in Blender), then add it again."
     );
   }

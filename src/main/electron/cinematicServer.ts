@@ -6,7 +6,7 @@
 
 /**
  * Cinematic command server: JSON over a WebSocket on 127.0.0.1 only. Off unless started (`--cinematic-server[=port]`
- * or SOLVERS_CINEMATIC_SERVER=1 / SOLVERS_CINEMATIC_PORT); with it off, none of this runs.
+ * or CHEESESCOPE_CINEMATIC_SERVER=1 / CHEESESCOPE_CINEMATIC_PORT); with it off, none of this runs.
  *
  * Protocol:  request  {"id": <number|string>, "cmd": "<name>", "params": {...}}
  *            response {"id": <same>, "ok": true,  "result": {...}}
@@ -15,7 +15,7 @@
  * Security (any web page can open a WebSocket to 127.0.0.1, and render_clip writes files):
  *  - Connections carrying an Origin header with a web origin (http/https/...) are refused. Native clients send none.
  *  - A per-launch random token is written to <userData>/cinematic-token (mode 0600) and must be sent in the
- *    `x-solverscope-token` header (browsers cannot set it). A pointer file ~/.solverscope/cinematic.json tells local
+ *    `x-cheesescope-token` header (browsers cannot set it). A pointer file ~/.cheesescope/cinematic.json tells local
  *    tools the port and where the token file is; it never holds the token.
  *  - Output paths are never taken from callers: renders go to the renders directory under a validated name.
  *    Replays are opened by path, but only with a log-file extension.
@@ -47,8 +47,8 @@ export namespace CinematicServer {
     const flag = argv.find((a) => a === "--cinematic-server" || a.startsWith("--cinematic-server="));
     let port: number | null = null;
     if (flag !== undefined) port = flag.includes("=") ? Number(flag.split("=")[1]) : DEFAULT_PORT;
-    else if (env.SOLVERS_CINEMATIC_PORT) port = Number(env.SOLVERS_CINEMATIC_PORT);
-    else if (env.SOLVERS_CINEMATIC_SERVER === "1") port = DEFAULT_PORT;
+    else if (env.CHEESESCOPE_CINEMATIC_PORT) port = Number(env.CHEESESCOPE_CINEMATIC_PORT);
+    else if (env.CHEESESCOPE_CINEMATIC_SERVER === "1") port = DEFAULT_PORT;
     if (port !== null && (!Number.isInteger(port) || port < 1 || port > 65535)) {
       console.error(`[cinematic] invalid port for the command server: ${port}`);
       return null;
@@ -69,7 +69,7 @@ export namespace CinematicServer {
 
     httpServer = http.createServer((_req, res) => {
       res.writeHead(426, { "Content-Type": "text/plain" });
-      res.end("SolversScope cinematic server: connect with a WebSocket client.");
+      res.end("CheeseScope cinematic server: connect with a WebSocket client.");
     });
     wss = new WebSocketServer({
       server: httpServer,
@@ -77,7 +77,7 @@ export namespace CinematicServer {
       verifyClient: (info, done) => {
         const origin = info.origin;
         if (origin !== undefined && origin !== "") return done(false, 403, "Browser origins are not allowed");
-        const sent = info.req.headers["x-solverscope-token"];
+        const sent = info.req.headers["x-cheesescope-token"];
         const given = Buffer.from(typeof sent === "string" ? sent : "");
         const want = Buffer.from(token);
         if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return done(false, 401, "Bad token");
@@ -91,7 +91,7 @@ export namespace CinematicServer {
     httpServer.listen(port, "127.0.0.1", () => {
       console.log(`[cinematic] command server listening on ws://127.0.0.1:${port} (token file: ${tokenFilePath()})`);
       try {
-        const dir = path.join(os.homedir(), ".solverscope");
+        const dir = path.join(os.homedir(), ".cheesescope");
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(
           path.join(dir, "cinematic.json"),
@@ -111,9 +111,9 @@ export namespace CinematicServer {
     httpServer = null;
   }
 
-  /** Default replay folder: $SOLVERS_REPLAY_DIR, else the newest `<project>/TeamCode/build/sim` up to two levels under home. */
+  /** Default replay folder: $CHEESESCOPE_REPLAY_DIR, else the newest `<project>/TeamCode/build/sim` up to two levels under home. */
   function findSimFolder(): string | null {
-    if (process.env.SOLVERS_REPLAY_DIR) return process.env.SOLVERS_REPLAY_DIR;
+    if (process.env.CHEESESCOPE_REPLAY_DIR) return process.env.CHEESESCOPE_REPLAY_DIR;
     const found: { folder: string; modified: number }[] = [];
     const dirs = (dir: string) => {
       try {

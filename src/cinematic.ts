@@ -16,7 +16,7 @@
  */
 
 import * as THREE from "three";
-import { SolversScopeAssets } from "./shared/SolversScopeAssets";
+import { CheeseScopeAssets } from "./shared/CheeseScopeAssets";
 import NamedMessage from "./shared/NamedMessage";
 import Preferences from "./shared/Preferences";
 import Selection from "./shared/Selection";
@@ -27,7 +27,7 @@ import { Field3dRendererCommand } from "./shared/renderers/Field3dRenderer";
 
 declare global {
   interface Window {
-    assets: SolversScopeAssets | null;
+    assets: CheeseScopeAssets | null;
     preferences: Preferences | null;
     isBattery: boolean;
     selection: Selection;

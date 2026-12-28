@@ -26,7 +26,7 @@ import type { RobotSimView } from "../../shared/physics/robotsim/RobotSim";
 import { teamRobot } from "../../shared/physics/robotsim/TeamRobot";
 import type { GamepadStatus } from "../../shared/renderers/DriveSimRenderer";
 import { RobotSimRendererCommand } from "../../shared/renderers/RobotSimRenderer";
-import type { Config3dRobot } from "../../shared/SolversScopeAssets";
+import type { Config3dRobot } from "../../shared/CheeseScopeAssets";
 import { createUUID } from "../../shared/util";
 import { openCadPartPicker } from "../cadPartPicker";
 import RobotHardwarePanel from "../robotHardware";
@@ -37,7 +37,7 @@ import DriveSimController from "./DriveSimController";
 import Field3dController from "./Field3dController";
 import TabController from "./TabController";
 
-export const ROBOT_SIM_LOG_PREFIX = "/SolversSim/RobotSim";
+export const ROBOT_SIM_LOG_PREFIX = "/CheeseSim/RobotSim";
 const IN = 0.0254;
 /** The robot you set up is kept here too, so closing the tab doesn't lose it. */
 const SAVED_KEY = "solversscope.robotSimSetup";

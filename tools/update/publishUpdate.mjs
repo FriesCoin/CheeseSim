@@ -1,16 +1,16 @@
-// Sends the packed update to every installed SolversScope: `npm run update:publish`. It goes on the "updates"
+// Sends the packed update to every installed CheeseScope: `npm run update:publish`. It goes on the "updates"
 // pre-release, never "latest", so the README's releases/latest/download links keep pointing at the installers.
 // Installed apps download it within the hour (or when next opened) and run it the time after that.
 import fs from "fs";
 import os from "os";
 import path from "path";
 
-const REPO = "FTC-23511/SolversScope";
+const REPO = "FriesCoin/SolversScope";
 const TAG = "updates";
 const folder = path.join(import.meta.dirname, "../../dist/update");
-const text = fs.readFileSync(path.join(folder, "SolversScope-Update.json"), "utf-8");
+const text = fs.readFileSync(path.join(folder, "CheeseScope-Update.json"), "utf-8");
 const manifest = JSON.parse(JSON.parse(text).manifest);
-const token = fs.readFileSync(path.join(os.homedir(), ".config/solversscope/github-token"), "utf-8").trim();
+const token = fs.readFileSync(path.join(os.homedir(), ".config/cheesescope/github-token"), "utf-8").trim();
 
 async function github(url, options = {}) {
   const response = await fetch(url.startsWith("https:") ? url : `https://api.github.com/repos/${REPO}/${url}`, {
@@ -23,7 +23,7 @@ async function github(url, options = {}) {
 }
 
 const publicUrl = `https://github.com/${REPO}/releases/download/${TAG}/`;
-const live = await fetch(publicUrl + "SolversScope-Update.json", { cache: "no-store" });
+const live = await fetch(publicUrl + "CheeseScope-Update.json", { cache: "no-store" });
 if (live.ok) {
   const current = JSON.parse(JSON.parse(await live.text()).manifest).version;
   const number = (version) => version.split(".").reduce((sum, part) => sum * 1e4 + Number(part), 0);
@@ -40,7 +40,7 @@ const release =
     body: JSON.stringify({
       tag_name: TAG,
       name: "Automatic updates",
-      body: "Installed copies of SolversScope read these files by themselves. To install SolversScope, use the latest release instead.",
+      body: "Installed copies of CheeseScope read these files by themselves. To install CheeseScope, use the latest release instead.",
       prerelease: true,
       make_latest: "false"
     })
@@ -58,7 +58,7 @@ async function upload(name, data) {
 
 // The description last: apps never see a version whose files aren't there yet
 await upload(manifest.package.name, fs.readFileSync(path.join(folder, manifest.package.name)));
-await upload("SolversScope-Update.json", text);
+await upload("CheeseScope-Update.json", text);
 
 const check = await fetch(publicUrl + manifest.package.name);
 if (!check.ok || (await check.arrayBuffer()).byteLength !== manifest.package.size) {

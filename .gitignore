@@ -130,5 +130,5 @@ xcuserdata
 
 .emsdk/
 
-# Private keys: the update signing key lives in ~/.config/solversscope, never here
+# Private keys: the update signing key lives in ~/.config/cheesescope, never here
 *.pem

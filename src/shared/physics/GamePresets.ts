@@ -26,10 +26,10 @@ const IN = 0.0254;
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Positions written to the log use FTC's traditional field frame (SolversScope "center-rotated"),
+ * Positions written to the log use FTC's traditional field frame (CheeseScope "center-rotated"),
  * the frame the bundled 2026-2027 FTC field declares. The 2D/3D field tabs then place simulated
  * robots, pieces and trajectories exactly where the sim had them. Mapping (sim -> log):
- * (x, y) -> (-y, x), heading + 90 deg. SolversScope maps back with (x, y) -> (y, -x).
+ * (x, y) -> (-y, x), heading + 90 deg. CheeseScope maps back with (x, y) -> (y, -x).
  */
 export function simToLogTranslation<T extends number[]>(p: T): T {
   const out = [...p] as T;

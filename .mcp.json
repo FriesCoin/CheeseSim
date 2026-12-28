@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "solverscope": {
+    "cheesescope": {
       "type": "stdio",
       "command": "node",
       "args": [
-        "tools/solverscope-mcp/dist/index.js"
+        "tools/cheesescope-mcp/dist/index.js"
       ],
       "env": {}
     }

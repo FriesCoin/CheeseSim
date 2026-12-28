@@ -12,8 +12,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { Config3dRobot } from "../shared/CheeseScopeAssets";
 import { rotationSequenceToQuaternion } from "../shared/geometry";
-import type { Config3dRobot } from "../shared/SolversScopeAssets";
 
 export type CadPart = { name: string; nodes: number[] };
 

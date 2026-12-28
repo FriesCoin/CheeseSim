@@ -1,6 +1,6 @@
-# SolversScope Capabilities
+# CheeseScope Capabilities
 
-SolversScope is the robot log viewer, field visualizer, and simulator built for **FTC Team 23511 Seattle Solvers**. This is a plain list of what it can do.
+CheeseScope is the robot log viewer, field visualizer, and simulator built for **FTC Team 11997 Chopped Cheese in Space**. This is a plain list of what it can do.
 
 ---
 
@@ -35,7 +35,7 @@ SolversScope is the robot log viewer, field visualizer, and simulator built for 
 
 ## Check your shots (Auto Check)
 
-- Pulls every launch out of a sim log and re-flies it in SolversScope physics:
+- Pulls every launch out of a sim log and re-flies it in CheeseScope physics:
   - without spin,
   - with spin,
   - and thousands of times with realistic errors.
@@ -75,9 +75,9 @@ SolversScope is the robot log viewer, field visualizer, and simulator built for 
 
 ## Ask
 
-- Ask questions about the open log, SolversScope, FTC rules, code or anything else.
+- Ask questions about the open log, CheeseScope, FTC rules, code or anything else.
 - Looks up general facts in an offline Wikipedia (about half of each top article), with no internet.
-- The AI model comes with SolversScope, runs on your computer and never uses the internet.
+- The AI model comes with CheeseScope, runs on your computer and never uses the internet.
 - Searches a built-in library: this season's rules in our own words, FTC Docs, SDK samples, Game Manual 0 and more.
 - Keeps things suitable for students: turns down inappropriate questions and removes inappropriate answers. Homework help is fine.
 - Add the official Competition Manual PDF to search its exact words.
@@ -96,16 +96,14 @@ SolversScope is the robot log viewer, field visualizer, and simulator built for 
 
 ## Ease of use
 
-- Built-in **user guide** (Help → How to Use SolversScope, or F1) written for new members.
+- Built-in **user guide** (Help → How to Use CheeseScope, or F1) written for new members.
 - Big buttons that do the whole job (Choose run…, Compare Runs).
-- **Plain Mode** hides the extra Solvers tabs for a simpler app.
-- Black-and-gold Seattle Solvers theme, plus a light theme option.
-- Installers for Mac (Apple chips) and Windows (64-bit).
-- Updates itself in the background, and goes back by itself if a new version can't start.
+- **Plain Mode** hides CheeseScope's extra tabs for a simpler app.
+- Soft purple and green look with big, rounded buttons, in dark or light.
+- Brings over your settings, tabs and robots from SolversScope the first time it opens.
 
 ## Privacy
 
 - No tracking.
-- The only things sent online: one anonymous install count on first launch, and multiplayer/leaderboard data when you choose to use those.
-- It looks on GitHub for new versions and downloads them; nothing about you is sent with that.
+- The only things sent online: multiplayer and leaderboard data, when you choose to use those.
 - Log data is never uploaded.

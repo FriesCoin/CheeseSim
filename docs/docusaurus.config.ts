@@ -9,7 +9,7 @@ import type { Config } from "@docusaurus/types";
 import { themes as prismThemes } from "prism-react-renderer";
 
 const config: Config = {
-  title: "SolversScope",
+  title: "CheeseScope",
   favicon: "img/favicon.ico",
 
   // Set the production url of your site here
@@ -103,9 +103,9 @@ const config: Config = {
   themeConfig: {
     image: "img/social.png",
     navbar: {
-      title: "SolversScope Documentation",
+      title: "CheeseScope Documentation",
       logo: {
-        alt: "SolversScope Logo",
+        alt: "CheeseScope Logo",
         src: "img/logo.png"
       },
       items: [
@@ -127,7 +127,7 @@ const config: Config = {
     announcementBar: {
       id: "offline_info",
       content:
-        "This documentation is available <b>offline</b> by clicking the 📖 icon in the tab bar of SolversScope.",
+        "This documentation is available <b>offline</b> by clicking the 📖 icon in the tab bar of CheeseScope.",
       backgroundColor: "#446ce3",
       textColor: "#ffffff",
       isCloseable: true
@@ -140,7 +140,7 @@ const config: Config = {
     algolia: {
       appId: "GBP8QKXFZG",
       apiKey: "a9a4c90f61d9bb34e8d54e71acaccd60",
-      indexName: "solversscope"
+      indexName: "cheesescope"
     }
   } satisfies Preset.ThemeConfig
 };

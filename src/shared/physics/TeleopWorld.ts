@@ -6,7 +6,7 @@
 
 /**
  * The BIOBUZZ field's moving parts for the Drive Competition: the same world the robot repo's auto sim runs
- * (BioBuzz-2026 `sim/BioBuzzField` + `BioBuzzSim`), in the SolversScope sim frame (see GamePresets).
+ * (BioBuzz-2026 `sim/BioBuzzField` + `BioBuzzSim`), in the CheeseScope sim frame (see GamePresets).
  *
  * - Two HIVE bars that tip about their pivots. The torque model is a straight port: each bar has its own weight,
  *   damping and a hard stop at 30 deg, and the POLLEN / NECTAR resting in its CELLs weigh it down. A tip finishes

@@ -55,12 +55,12 @@ exports.default = async function (context) {
   if (context.electronPlatformName === "darwin") {
     const model = path.join(root, "askModel", "gemma-4-e2b.gguf");
     if (!fs.existsSync(model) || fs.statSync(model).size !== 3349516256) {
-      throw new Error("Installer would be missing the Ask model. Put gemma-4-e2b.gguf in askModel/ (see README).");
+      throw new Error("Installer would be missing the Ask model. Put gemma-4-e2b.gguf in askModel/ (see BUILDING.md).");
     }
   }
   // Ask's offline Wikipedia
   if (engine !== undefined && !fs.existsSync(path.join(root, "askWikipedia", "wikipedia.db"))) {
-    throw new Error("Installer would be missing askWikipedia/wikipedia.db. Run `npm run ask:wikipedia` (see README).");
+    throw new Error("Installer would be missing askWikipedia/wikipedia.db. Run `npm run ask:wikipedia` (see BUILDING.md).");
   }
   for (const file of engine ?? []) {
     if (!fs.existsSync(path.join(root, "askEngine", file))) {

@@ -1,7 +1,7 @@
-# How to Use SolversScope
+# How to Use CheeseScope
 
-SolversScope lets you **watch, check and compare robot runs** without the robot. You open a _log_ (a recording of
-everything the robot did) and SolversScope plays it back on a 3D field, checks every shot, and shows the numbers.
+CheeseScope lets you **watch, check and compare robot runs** without the robot. You open a _log_ (a recording of
+everything the robot did) and CheeseScope plays it back on a 3D field, checks every shot, and shows the numbers.
 
 This guide is for everyone on the team, including people who have never used it. Every section says **what it's for**
 and then **exactly what to click**.
@@ -15,43 +15,36 @@ and then **exactly what to click**.
 
 ## Words you'll see
 
-| Word              | What it means                                                                                                                            |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Run** / **log** | One recording of the robot, saved as a file (usually `.rlog`). One auto = one log.                                                       |
-| **Sim**           | A pretend match. Our robot code runs on the computer instead of the robot and records a log.                                             |
-| **Auto**          | The 30-second autonomous part of the match. AutoMax, AutoPro, TwoTip, etc. are our autos.                                                |
-| **HIVE / CELL**   | The tipping goal in BioBuzz. Each HIVE has CELLs; the **mouth** is the open side the POLLEN goes into.                                   |
-| **Timeline**      | The bar across the top with seconds on it. It's the "video scrubber" for the run.                                                        |
-| **Tab**           | Each view (3D Field, Auto Check, Shot Lab…) is a tab along the top, like a web browser.                                                  |
-| **Magnus**        | Spin on the ball curves its flight. Backspin makes it float a little.                                                                    |
-| **Match error**   | Real robots aren't perfect: battery sag, flywheel wobble, aim error… SolversScope adds these in to show what a _real_ match would score. |
+| Word              | What it means                                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Run** / **log** | One recording of the robot, saved as a file (usually `.rlog`). One auto = one log.                                                      |
+| **Sim**           | A pretend match. Our robot code runs on the computer instead of the robot and records a log.                                            |
+| **Auto**          | The 30-second autonomous part of the match. AutoMax, AutoPro, TwoTip, etc. are our autos.                                               |
+| **HIVE / CELL**   | The tipping goal in BioBuzz. Each HIVE has CELLs; the **mouth** is the open side the POLLEN goes into.                                  |
+| **Timeline**      | The bar across the top with seconds on it. It's the "video scrubber" for the run.                                                       |
+| **Tab**           | Each view (3D Field, Auto Check, Shot Lab…) is a tab along the top, like a web browser.                                                 |
+| **Magnus**        | Spin on the ball curves its flight. Backspin makes it float a little.                                                                   |
+| **Match error**   | Real robots aren't perfect: battery sag, flywheel wobble, aim error… CheeseScope adds these in to show what a _real_ match would score. |
 
 <a id="install"></a>
 
 ## Get it running
 
-**Easiest: the installer.** Everything is inside it, nothing to set up.
-
-- **Mac (Apple chip: M1 or newer, not Intel):** download `SolversScope-Mac.dmg` **and** `SolversScope-Mac.002.dmgpart` into the same folder, open the `.dmg`, drag SolversScope to **Applications**, then the first time macOS blocks it:
-  double-click it and close the warning, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
-- **Windows:** download `SolversScope-Windows.exe` and both `SolversScope-Windows-model` files into the same folder, then run the `.exe`. If SmartScreen warns, click **More info**, then **Run anyway**.
-
-**Updates install by themselves.** SolversScope downloads new versions in the background and uses them the next time you open it.
-You'll see "SolversScope was updated to version …". To look right away, choose **Check for Updates…** in the menu. If a button for a new version appears at the top
-of the window, that one needs a new installer: press it to open the download page.
-
-**To change the code, run from source** (once per computer):
+Do this once per computer:
 
 1. Install **Node.js** (the LTS version from nodejs.org) and **Git**.
-2. Get the code (`git clone https://github.com/FTC-23511/SolversScope.git`), then in a terminal run
-   `cd SolversScope`.
-3. Make sure `lite/static/bundledAssets` (the official fields, not in git) is in the folder; ask a teammate for a copy.
+2. Get the code: in a terminal run `git clone https://github.com/FriesCoin/SolversScope.git CheeseScope`, then
+   `cd CheeseScope`.
+3. Put `lite/static/bundledAssets` (the official fields and HIVEs, not in git) in that folder; ask a teammate for a copy.
    Copy `askWikipedia` too, if you want Ask to look up facts in Wikipedia.
-4. In a terminal in that folder, run these commands, one at a time:
+4. In the same terminal, run these commands, one at a time:
    - `npm install` (installs what it needs)
    - `npm run ask:engine` (gets what the Ask tab needs)
    - `npm run compile` (builds the app)
-   - `npm start` (opens SolversScope)
+   - `npm start` (opens CheeseScope)
+
+**Used SolversScope before?** The first time CheeseScope opens, it brings over your settings, tabs, added robots and
+leaderboard account. SolversScope keeps its own copy.
 
 After the first time, just run `npm start`. If someone pushed updates, run `git pull` and `npm run compile` first.
 
@@ -67,11 +60,11 @@ For example `AutoMax.rlog`, `AutoMaxBlue.rlog`, `TwoTipRed.rlog`, `ThreeTipRed.r
 
 **To open one:** File → **Open Log(s)…** (or Ctrl+O), go to that folder, pick a file, click Open.
 
-When you open one of our sim runs, SolversScope sets everything up by itself: the 3D field, the graphs, and the
+When you open one of our sim runs, CheeseScope sets everything up by itself: the 3D field, the graphs, and the
 Auto Check tab. It starts playing from the beginning of the auto.
 
 **To make a new sim run** of an auto: in the robot code folder, run
-`./gradlew.bat :TeamCode:simAuto -Pauto=AutoMax` (change `AutoMax` to the auto you want). If SolversScope is open, the
+`./gradlew.bat :TeamCode:simAuto -Pauto=AutoMax` (change `AutoMax` to the auto you want). If CheeseScope is open, the
 new run opens in it automatically.
 
 <a id="watch"></a>
@@ -91,10 +84,16 @@ Click the **3D Field** tab.
 What you're seeing: our robot (the team CAD model, or the one you imported), the POLLEN balls, the HIVEs tipping, and a **yellow arc** for the last
 shot.
 
-**Live score:** the top of the 3D Field has a small scoreboard laid out like the FTC match display (blue half on the left, red half on the right; the **Scoreboard** button at the bottom right hides it): Blue | Red totals, a
-table of LEAVE & PARK / HIVE / FLOWER / GARDEN / FOUL, and an AUTO countdown clock at the bottom. It adds up the points
-as the run plays: HIVE TIP +20 each, LEAVE +3, PARK +5. LEAVE and PARK are really judged at the end of AUTO, so they show up the moment the robot earns them and then stay (they never switch off again). FLOWER, GARDEN and FOUL stay 0 (they only score in TELEOP, and the sim has
-one robot, so the other alliance stays at 0). The score follows the timeline, so scrubbing back lowers it too.
+**Live score:** the bar at the bottom of the 3D Field is the scoreboard: red on the left, blue on the right, and the period
+and clock in the middle. It adds up the points as the run plays: HIVE TIP +20 each, LEAVE +3, PARK +5.
+
+- **More to tip:** under each score, how many more POLLEN tip that HIVE. When one tips, the bar says so.
+- **Breakdown:** click the clock to see the points for LEAVE + PARK, HIVE, FLOWER, GARDEN and FOUL. FLOWER, GARDEN and FOUL
+  stay 0 in an auto run: they only score in TELEOP.
+- **Move or hide it:** drag it anywhere, double-click to put it back, or press **Hide scoreboard** at the bottom right.
+
+LEAVE and PARK are really judged at the end of AUTO, so before then they show what the robot would get if AUTO ended now.
+The score follows the timeline, so scrubbing back lowers it too.
 
 <a id="compare"></a>
 
@@ -115,7 +114,7 @@ Use this to answer "which auto is better?", for example a 2-tip auto next to a 3
    it can take a minute or two; **Cancel** stops it). When they finish, they play side by side from the auto's START.
 4. **Overlay** puts every robot on one field: run A as itself, the others as see-through robots in their color, so
    you can see exactly where the paths split. Press it again to go back to side by side.
-5. The **Compare** panel under the fields shows each run's numbers in its color (A gold, B blue, C pink):
+5. The **Compare** panel under the fields shows each run's numbers in its color (A green, B blue, C pink):
 
    - **Scoring:** shots, scored, missed, hit rate, HIVE tips.
    - **Timing:** first and last shot and the last leg change (seconds after START), and time spent stopped.
@@ -179,7 +178,7 @@ see what the auto would really score.
 | Card                  | What it tells you                                                                                   |
 | --------------------- | --------------------------------------------------------------------------------------------------- |
 | **Robot-code sim**    | What our robot code's sim scored. Perfect robot.                                                    |
-| **Re-flown, no spin** | The same shots in SolversScope's physics. Should match the card before it.                          |
+| **Re-flown, no spin** | The same shots in CheeseScope's physics. Should match the card before it.                           |
 | **With Magnus**       | The same shots with the ball's spin. Shots near the edge of the mouth can miss.                     |
 | **With match error**  | What to **expect in a real match**, plus a range ("6–12" means most matches land between 6 and 12). |
 | **With tuned speeds** | What it _could_ score if each shot's speed were adjusted (see the Tune column).                     |
@@ -195,7 +194,7 @@ plays a **random match**: every shot once, with fresh random errors, like a real
 Misses show on the **3D Field** with a **red trail** and land where they would really go. Press **🎲 New random
 match** to roll another one; each is different, and over many rolls they average out to the "With match error" card.
 
-The gold box above the table sums it up in one sentence. The error settings it uses come from the **Shot Lab** tab.
+The green box above the table sums it up in one sentence. The error settings it uses come from the **Shot Lab** tab.
 
 > Treat the Tune numbers as a direction ("we're aiming low, aim higher"), then confirm on the real robot.
 
@@ -217,25 +216,37 @@ Click **+** → **Shot Lab**. It runs once when it opens, so you see results rig
 ## Test your robot code (Drive Sim)
 
 The **🤖 Drive Sim** tab (**Alt+O**) runs **your own TeleOp code** on a simulated robot, on the same 3D field the auto sim
-uses. SolversScope doesn't know what any button does: only your code does. If your code doesn't map a button, nothing
+uses. CheeseScope doesn't know what any button does: only your code does. If your code doesn't map a button, nothing
 happens, just like on the real robot.
 
 **You need:**
 
-- **A controller, plugged in.** Without one the tab stays covered and nothing runs. Click the SolversScope window and
-  press any button on the controller so it's found. If you unplug it while driving, the OpMode stops.
-- **Your robot code project** on this computer, and **Android Studio** (SolversScope uses its Java to build your code).
+- **Your robot code project** on this computer, and **Android Studio** (CheeseScope uses its Java to build your code).
   Your code is not changed.
+- **A controller is optional.** To use one, plug it in, click the CheeseScope window and press any button on it so it's
+  found. Without one, the keyboard is gamepad1 (below).
 
 ### Drive it
 
-1. On the **Drive** page, look under **Robot code**. SolversScope picks a project if it finds one. For another one press
+1. On the **Drive** page, look under **Robot code**. CheeseScope picks a project if it finds one. For another one press
    **Choose project…** and pick the folder with `gradlew` in it.
 2. Press **Build**. If your code has a mistake, the error shows here. Press **Build** again every time you change your
    code or the ports.
 3. Under **Driver Station**, choose your OpMode.
 4. Press **INIT**, then **▶ START**. **■ STOP** ends it.
 5. Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page.
+
+**No controller?** Click the field, then use the keyboard. Keys are all or nothing, so there is no slow, fine driving.
+
+| Key                   | Counts as                   |
+| --------------------- | --------------------------- |
+| **W A S D**           | left stick                  |
+| **← → ↑ ↓**           | right stick                 |
+| **J K L I**           | A, B, X, Y                  |
+| **Q E**               | left and right bumper       |
+| **Z C**               | left and right trigger      |
+| **1 2 3 4**           | D-pad up, down, left, right |
+| **Enter / Backspace** | Start, Back                 |
 
 **Two controllers:** press **Start + A** for gamepad1 or **Start + B** for gamepad2, like on the Driver Station. With one
 controller, use this to try the second driver's buttons.
@@ -288,7 +299,7 @@ If it says the CAD is one solid piece, export it from your CAD program again as 
 
 ### Good to know
 
-- Everything is logged under `/SolversSim/RobotSim` (motor power, current and speed, positions, battery), so you can
+- Everything is logged under `/CheeseSim/RobotSim` (motor power, current and speed, positions, battery), so you can
   graph it in a Line Graph tab.
 - Wheels slip, the battery sags, motors stall, and the hub cuts the motors if the battery drops too low. The simulator
   is only as good as the numbers on the Hardware page, and some smaller ones (friction, sensor noise) are estimates.
@@ -339,11 +350,11 @@ Loose POLLEN and NECTAR **behave like balls**: your robot shoves them ahead of i
 walls, the frame bars and the FLOWER feet, and collide with each other. Turn the intake on (**Shift** / **X**) and the
 balls go in the mouth instead of being pushed (when you have room).
 
-**Controller light** (top right of the field): grey = no controller found, **amber = connected**, **green and glowing =
+**Controller light** (top right of the field): grey = no controller found, **yellow = connected**, **green and glowing =
 input arriving** (its sticks and buttons light up as you press them). If it stays grey, plug the controller in and press
-any button on it (browsers hide a controller until then), and click the SolversScope window so it has focus.
+any button on it (browsers hide a controller until then), and click the CheeseScope window so it has focus.
 
-The 3D display records to the log (`/SolversSim/Drive/...`) as you drive, so the Telemetry and graph tabs can read it.
+The 3D display records to the log (`/CheeseSim/Drive/...`) as you drive, so the Telemetry and graph tabs can read it.
 It turns off if a robot is connected, since only one thing can drive the timeline.
 
 <a id="multiplayer"></a>
@@ -351,7 +362,7 @@ It turns off if a robot is connected, since only one thing can drive the timelin
 ### Play a match with others (Multiplayer)
 
 At the top of the Drive Competition's side panel, switch **Solo** to **Multiplayer**. Under the switch you see **how many people
-are online in SolversScope** right now.
+are online in CheeseScope** right now.
 
 - You join a lobby that has room, or start a new one if every lobby is full. A field holds up to **4 players**, 2 on
   red and 2 on blue. Once a field is full, the next player gets a new field (the panel says which one, e.g.
@@ -379,9 +390,9 @@ are online in SolversScope** right now.
   and bots, it also ends a match early and takes you back to the lobby to wait for a new one. When other people are
   playing it's greyed out until the match ends (it can't restart their match).
 
-**Server:** multiplayer only uses the Seattle Solvers server, which is built in, so it works right away (there's no
-setting to change it). If the server can't be reached, Multiplayer still works: it's you and three bots. To stop
-SolversScope from counting you as online, untick **Count me as online** under **Robot & online**.
+**Server:** matches run on Seattle Solvers' server, which is built in, so multiplayer works right away and you also meet
+SolversScope players (there's no setting to change it). If the server can't be reached, Multiplayer still works: it's you and three bots. To stop
+CheeseScope from counting you as online, untick **Count me as online** under **Robot & online**.
 
 <a id="leaderboard"></a>
 
@@ -410,14 +421,14 @@ played. Pick one with the buttons under your account. Your stats and ranks there
 ## Ask about a run (Ask)
 
 Click **+** → **Ask** (or press **Alt+A**) and type a question. It can be about anything: general questions, robotics,
-help with code, FTC rules ("How many points is a HIVE tip worth?"), the open log ("When did we miss?") or SolversScope
+help with code, FTC rules ("How many points is a HIVE tip worth?"), the open log ("When did we miss?") or CheeseScope
 ("How do I compare two runs?").
 
-- **Clear chat** erases the chat. Chats are never saved: closing the window or quitting SolversScope erases them too.
-- **The model** comes with SolversScope: it is already inside the Mac app, and the Windows installer adds it when both
-  `SolversScope-Windows-model` files are in the same folder as the installer. If Ask says it is missing on Windows, press
-  **Choose the model file…** and choose either of those two files (keep them in one folder); SolversScope joins them. Ask never downloads anything.
-- **FTC questions:** Ask searches a library that comes with SolversScope: this season's rules in our own words (from manual
+- **Clear chat** erases the chat. Chats are never saved: closing the window or quitting CheeseScope erases them too.
+- **The model** is a file you add once. Get both `SolversScope-Windows-model` files from SolversScope's Releases page on GitHub
+  (the same two work on a Mac), keep them in one folder, press **Choose the model file…** and choose either one;
+  CheeseScope joins them. Ask never downloads anything.
+- **FTC questions:** Ask searches a library that comes with CheeseScope: this season's rules in our own words (from manual
   version TU15, December 24, 2026), FTC Docs, the SDK's sample code, motor and sensor numbers,
   Game Manual 0 (building, wiring and mechanisms) and WPILib's pages on control theory. Under the answer,
   **It read** lists the rules it used. The manual changes during the season and the model can misread a rule, so look
@@ -425,7 +436,7 @@ help with code, FTC rules ("How many points is a HIVE tip worth?"), the open log
 - **Add official manual…** lets Ask search FIRST's exact words too. Get the Competition Manual PDF from FIRST,
   press the button and choose the file. It stays on your computer. Do it again after a Team Update.
 - **General facts:** for questions about history, science, places, people and so on, Ask first looks in an offline Wikipedia
-  that comes with SolversScope: about half of each of Wikipedia's top articles, without the ones that aren't suitable for school.
+  that comes with CheeseScope: about half of each of Wikipedia's top articles, without the ones that aren't suitable for school.
   **It read** lists the articles. It is a copy from December 2026, so it doesn't know anything newer.
 - **School-appropriate:** Ask turns down inappropriate questions and removes inappropriate answers. Homework is fine. The
   filter can make mistakes: if it stops a normal question, ask it another way. Nothing it stops is saved or reported.
@@ -437,7 +448,7 @@ help with code, FTC rules ("How many points is a HIVE tip worth?"), the open log
 - It runs on your computer and can only read the open log, this guide, the FTC library and the offline Wikipedia. It can't open files, change anything or use the
   internet.
 - **It is sealed off.** macOS or Windows blocks the model from the internet, your files, other apps and the clipboard before
-  it reads anything. It sees only your question and what SolversScope looks up for it.
+  it reads anything. It sees only your question and what CheeseScope looks up for it.
 - It needs a Mac with an Apple chip or a 64-bit Windows PC, with 8 GB of memory or more (16 GB is better). On Windows it
   uses the graphics card when it can, and the processor (slower) when it can't.
 
@@ -457,13 +468,13 @@ The report includes the Auto Check results when the log is a sim run.
 
 ## Something looks wrong
 
-| What you see                               | What to do                                                                                                                                                                                                          |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A plain gray robot instead of ours         | SolversScope asks you to **choose your robot's CAD** (a `.glb` file). Pick it once and it's remembered. "Use Default Robot" is fine too.                                                                            |
-| The HIVEs don't tip                        | The installer has the tipping HIVE models built in. Running from source? Check that `lite/static/bundledAssets` has `Robot_BioBuzzHiveRed` and `Blue`, or rebuild them with the robot code's `make_field_model.py`. |
-| A field shows "No run here yet"            | Press **Choose run…** under it and pick one or more logs.                                                                                                                                                           |
-| I only want the plain app                  | View → **Plain Mode**. Untick it to get the SolversScope tabs back.                                                                                                                                                 |
-| The app is light instead of black and gold | App → Preferences → Theme → **Black & Gold**.                                                                                                                                                                       |
-| Nothing happens when I press play          | Click the timeline first, or open a log (File → Open Log(s)…).                                                                                                                                                      |
-| Ask says the model is missing (Windows)    | In Ask, press **Choose the model file…** and choose either `SolversScope-Windows-model` file (keep both in one folder).                                                                                             |
-| Something else                             | Ask in the software channel, with a screenshot.                                                                                                                                                                     |
+| What you see                        | What to do                                                                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| A plain gray robot instead of ours  | CheeseScope asks you to **choose your robot's CAD** (a `.glb` file). Pick it once and it's remembered. "Use Default Robot" is fine too.    |
+| The HIVEs don't tip                 | Check that `lite/static/bundledAssets` has `Robot_BioBuzzHiveRed` and `Blue`, or rebuild them with the robot code's `make_field_model.py`. |
+| A field shows "No run here yet"     | Press **Choose run…** under it and pick one or more logs.                                                                                  |
+| I only want the plain app           | View → **Plain Mode**. Untick it to get the CheeseScope tabs back.                                                                         |
+| The app is light and I want it dark | App → Preferences → Application Theme → **Dark**.                                                                                          |
+| Nothing happens when I press play   | Click the timeline first, or open a log (File → Open Log(s)…).                                                                             |
+| Ask says the model is missing       | In Ask, press **Choose the model file…** and choose either `SolversScope-Windows-model` file (keep both in one folder).                    |
+| Something else                      | Ask in the software channel, with a screenshot.                                                                                            |

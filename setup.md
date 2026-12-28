@@ -1,19 +1,19 @@
-# SolversScope Setup Guide
+# CheeseScope Setup Guide
 
 This guide takes you from a blank computer to watching your own robot, with your own CAD, running your own code, in
-SolversScope. Do the parts in order. Each part ends with a **check** so you know it worked before you go on.
+CheeseScope. Do the parts in order. Each part ends with a **check** so you know it worked before you go on.
 
 **Parts:**
 [1. What you need](#1-what-you-need) ·
-[2. Install and start SolversScope](#2-install-and-start-solversscope) ·
+[2. Install and start CheeseScope](#2-install-and-start-cheesescope) ·
 [3. Add your robot's CAD](#3-add-your-robots-cad) ·
 [4. The field](#4-the-field) ·
-[5. Get your code's data into SolversScope](#5-get-your-codes-data-into-solversscope) ·
+[5. Get your code's data into CheeseScope](#5-get-your-codes-data-into-cheesescope) ·
 [6. Draw your robot on the field](#6-draw-your-robot-on-the-field) ·
 [7. Fix common problems](#7-fix-common-problems)
 
 For what each tab does after you are set up, see the [user guide](www/guide/guide.md) (in the app: **Help → How to Use
-SolversScope**, or **F1**).
+CheeseScope**, or **F1**).
 
 ---
 
@@ -21,41 +21,31 @@ SolversScope**, or **F1**).
 
 | You need                  | Why                                                                      |
 | ------------------------- | ------------------------------------------------------------------------ |
-| **Node.js** (LTS)         | Only to run from source. The installer needs nothing.                    |
-| **Git**                   | Only to run from source: downloads the SolversScope code.                |
-| Your **robot code**       | The thing that makes the data SolversScope shows.                        |
+| **Node.js** (LTS)         | Runs CheeseScope.                                                        |
+| **Git**                   | Downloads the CheeseScope code.                                          |
+| Your **robot code**       | The thing that makes the data CheeseScope shows.                        |
 | Your **robot's CAD**      | So you see _your_ robot, not a gray box. Optional, but worth doing.      |
 
-You do **not** need a robot to use SolversScope. You can use a log file or our robot-code simulator.
+You do **not** need a robot to use CheeseScope. You can use a log file or our robot-code simulator.
 
 ---
 
-## 2. Install and start SolversScope
+## 2. Install and start CheeseScope
 
-**Easiest: use the installer.** Every field, robot model and layout is already inside it.
-
-Download them from the [Releases page](https://github.com/FTC-23511/SolversScope/releases/latest).
-
-- **Mac (Apple Silicon: M1 or newer, not Intel):** download `SolversScope-Mac.dmg` **and** `SolversScope-Mac.002.dmgpart` into one folder, open the `.dmg` and drag SolversScope to **Applications**. The first
-  time, macOS blocks it: double-click it and close the warning, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
-- **Windows:** download `SolversScope-Windows.exe` and both `SolversScope-Windows-model` files into one folder, then run the `.exe`. If SmartScreen warns, click **More info**, then **Run anyway**.
-
-After that, SolversScope updates itself: new versions download in the background and start the next time you open it.
-
-**To change the code, run from source instead.** Do this once per computer, one command at a time. It also needs
-**Node.js** and **Git** from the table above.
+There are no CheeseScope installers yet, so it runs from source. Do this once per computer, one command at a time:
 
 ```bash
-git clone https://github.com/FTC-23511/SolversScope.git
-cd SolversScope
+git clone https://github.com/FriesCoin/SolversScope.git CheeseScope
+cd CheeseScope
 npm install        # installs dependencies and copies the committed assets (takes a few minutes)
 npm run ask:engine # gets the libraries the Ask tab needs
 npm run compile    # builds the app
-npm start          # opens SolversScope
+npm start          # opens CheeseScope
 ```
 
 The official FTC field and the tipping-HIVE sim field are FIRST CAD and are not in git. Copy the
-`lite/static/bundledAssets` folder from a teammate's computer into yours before `npm start`.
+`lite/static/bundledAssets` folder from a teammate's computer into yours before `npm start`, or take it from an installed
+SolversScope ([how](BUILDING.md#the-fields-and-hives)).
 
 Ask's offline Wikipedia, `askWikipedia/wikipedia.db`, is not in git either: copy the `askWikipedia` folder the same way. Ask works
 without it, but gets more general facts wrong.
@@ -70,30 +60,31 @@ then `npm start`.
 export PATH="$HOME/.nvm/versions/node/<your version>/bin:$PATH"
 ```
 
-**Build your own installer:** see the README ("Build the installers").
+**Build your own installer:** see [`BUILDING.md`](BUILDING.md#build-the-installers).
 
-**Mac only:** if macOS says SolversScope "quit unexpectedly" when you open a copy you built yourself, run this once:
+**Mac only:** if macOS says CheeseScope "quit unexpectedly" when you open a copy you built yourself, run this once:
 
 ```bash
-codesign --force --deep --sign - /Applications/SolversScope.app && xattr -cr /Applications/SolversScope.app
+codesign --force --deep --sign - /Applications/CheeseScope.app && xattr -cr /Applications/CheeseScope.app
 ```
 
-> **Check:** a black and gold window opens. If the window is light, go to **App → Preferences → Theme → Black & Gold**.
+> **Check:** a dark purple window with a green tab opens. If the window is light, that is the light theme: change it in
+> **App → Preferences → Application Theme**.
 
 **Two settings worth knowing now:**
 
-- **View → Plain Mode** hides the Seattle Solvers sim tabs (Auto Check, Shot Lab, Drive Sim, Drive Competition, Ask, and so on) and gives you
+- **View → Plain Mode** hides CheeseScope's own tabs (Auto Check, Shot Lab, Drive Sim, Drive Competition, Ask, and so on) and gives you
   the standard viewer. Turn it off to get them back.
-- SolversScope works **offline** and never sends your logs anywhere. It goes online only for Drive Competition (multiplayer,
-  the online count and the leaderboard), a one-time anonymous user count, and the video tool it offers to download. See
+- CheeseScope works **offline** and never sends your logs anywhere. It goes online only for Drive Competition (multiplayer,
+  the online count and the leaderboard) and the video tool it offers to download. See
   [`PRIVACY.md`](PRIVACY.md).
 
 ---
 
 ## 3. Add your robot's CAD
 
-SolversScope draws your robot from a **`.glb`** file (a 3D model in "glTF binary" format). You export your CAD, add it
-once, and SolversScope remembers it.
+CheeseScope draws your robot from a **`.glb`** file (a 3D model in "glTF binary" format). You export your CAD, add it
+once, and CheeseScope remembers it.
 
 ### 3a. Export your CAD to `.glb`
 
@@ -121,11 +112,11 @@ above.
 - If you want the turret, hood or arm to **move** with your code, export those as separate files. This is advanced, see
   [3d](#3d-moving-parts-turret-hood-intake-arms).
 
-### 3b. Add the `.glb` to SolversScope
+### 3b. Add the `.glb` to CheeseScope
 
 Use whichever of these is easiest:
 
-- **First time you open a robot-code sim log:** if your robot is drawn as a plain gray model, SolversScope asks _"No
+- **First time you open a robot-code sim log:** if your robot is drawn as a plain gray model, CheeseScope asks _"No
   robot CAD found"_. Click **Choose CAD…** and pick your `.glb`. It is copied into your assets folder and remembered.
   (Tick **Don't ask again** only if you never want this prompt.)
 - **Any time:** **File → Import Robot CAD…**, then drop your `.glb` on the dialog or click **Browse**.
@@ -136,13 +127,13 @@ Use whichever of these is easiest:
 
 ### 3c. Fix the position and rotation
 
-A new model is imported with a 90 degree rotation about X (CAD programs use Y up, SolversScope uses Z up). If your
+A new model is imported with a 90 degree rotation about X (CAD programs use Y up, CheeseScope uses Z up). If your
 robot is sideways, tilted, or floating, edit its `config.json`:
 
-1. **App → Show Assets Folder** (on Windows this is `%APPDATA%\SolversScope\userAssets`, on Mac it is
-   `~/Library/Application Support/SolversScope/userAssets`).
+1. **App → Show Assets Folder** (on Windows this is `%APPDATA%\CheeseScope\userAssets`, on Mac it is
+   `~/Library/Application Support/CheeseScope/userAssets`).
 2. Open your robot's folder (it is named `Robot_<your name>`) and open `config.json`.
-3. Change `rotations` and `position`, **save**, then restart SolversScope. Fix **rotation first, then position**,
+3. Change `rotations` and `position`, **save**, then restart CheeseScope. Fix **rotation first, then position**,
    because the rotation is applied first. Do it by trial and error: change one number, check the 3D view, repeat.
 
 ```json
@@ -163,7 +154,7 @@ robot is sideways, tilted, or floating, edit its `config.json`:
 | `isFTC`                 | Keep `true`. Puts the robot on FTC fields.                                                           |
 | `rotations`             | A list of turns, applied in order. Each is an `axis` (`x`, `y`, `z`) and `degrees`.                  |
 | `position`              | Shift in **meters** `[x, y, z]`, applied after the rotation. Lower the robot with a negative `z`.    |
-| `disableSimplification` | `true` stops SolversScope from removing small parts to save speed. Keep it on for FTC robots.        |
+| `disableSimplification` | `true` stops CheeseScope from removing small parts to save speed. Keep it on for FTC robots.        |
 | `cameras`               | Fixed camera views from the robot. Leave empty at first.                                             |
 
 **How to tell it is right:** put the robot on the **Axes** 3D field (it shows the field origin). The robot's center
@@ -200,7 +191,7 @@ Rules that prevent most mistakes:
   the turret's file), unless it also moves by itself, like the hood. Parts are numbered by the order you list them in
   `config.json`, and that order never changes.
 - **Every file is exported in the same robot frame as the body**, with the part left in its resting position. Do not
-  recenter a part on its own pivot. SolversScope moves the pivot for you in step 2.
+  recenter a part on its own pivot. CheeseScope moves the pivot for you in step 2.
 - Remove a moving part from `model.glb` completely, or you will see two copies of it.
 
 For a CAD file that is not already split, the easiest way is to export one glTF of the whole robot, then split it by part
@@ -217,7 +208,7 @@ files**: the first entry is `model_0.glb`, the second is `model_1.glb`, and so o
 ]
 ```
 
-`zeroedPosition` is how SolversScope moves the part so its **pivot sits on the origin** (the number is **minus** the pivot's
+`zeroedPosition` is how CheeseScope moves the part so its **pivot sits on the origin** (the number is **minus** the pivot's
 position, in meters). That is what lets your code say "rotate this part by 30 degrees" without knowing where it sits.
 Our turret pivots at 0.152 in behind the robot's center and 10.2 in up, which is why its entry is `[0.003861, 0, -0.25908]`
 (0.152 in is 0.003861 m, and 10.2 in is 0.25908 m). `zeroedRotations` is only needed if a part's turning axis is not
@@ -229,7 +220,7 @@ one of the model's axes. Most parts leave it empty.
    (all zeros).
 2. Select that array as the **component poses** in the 3D Field tab, and switch the field to **Axes**.
 3. The parts should sit exactly where they do on your robot. If a part sits in the wrong place, its
-   `zeroedPosition` is wrong. Fix it, restart SolversScope, and look again.
+   `zeroedPosition` is wrong. Fix it, restart CheeseScope, and look again.
 4. Now log a small rotation for one part (for example 30 degrees of yaw for the turret). It should turn **around its own
    axle**. If it swings around some other point, the `zeroedPosition` pivot is wrong.
 
@@ -247,7 +238,7 @@ with the rotation your mechanism is at right now. Log them all together as one `
 (If the Pose3d type is new to you, it is a position `x, y, z` in meters plus a `Rotation3d(roll, pitch, yaw)` in radians,
 from the AdvantageKit/WPILib geometry classes your logging library provides.)
 
-**Step 5: show them in SolversScope.** In the 3D Field tab, drag the `Pose3d[]` field onto the **Robot components**
+**Step 5: show them in CheeseScope.** In the 3D Field tab, drag the `Pose3d[]` field onto the **Robot components**
 (component poses) slot. If you added the components but nothing moves, the array is empty, in the wrong order, or not
 selected.
 
@@ -277,24 +268,23 @@ CAD is then just a `git pull`.
 
 ## 4. The field
 
-You do nothing for the fields. The official 2026-2027 FTC field and the tipping-HIVE sim field are inside the installer
-and SolversScope uses them automatically. They come from FIRST's CAD and are **not** stored in git, so never commit them
-(in a source checkout they live in `lite/static/bundledAssets/`).
+Once `lite/static/bundledAssets/` is filled (part 2), CheeseScope uses the official 2026-2027 FTC field and the tipping-HIVE
+sim field automatically. They come from FIRST's CAD and are **not** stored in git, so never commit them.
 
 Check **App → Asset Download Status...** if a field is missing. The 3D Field tab's field dropdown lists every field it
 found.
 
-**Tipping HIVEs (Seattle Solvers sim only):** the sim field with HIVE bars that tip is also built in, so robot-code
-sim runs show the HIVEs tipping with nothing to set up. (To rebuild that field after the robot repo changes, run
+**Tipping HIVEs (robot-code sim only):** the sim field with HIVE bars that tip is in the same folder, so robot-code
+sim runs show the HIVEs tipping with nothing else to set up. (To rebuild that field after the robot repo changes, run
 `python3 make_field_model.py` in `<robot repo>/TeamCode/src/test/java/org/firstinspires/ftc/teamcode/sim/advantagescope`.
-It writes an `AdvantageScope\userAssets` folder: copy the three `Field3d_` / `Robot_` folders it made into SolversScope's
+It writes an `AdvantageScope\userAssets` folder: copy the three `Field3d_` / `Robot_` folders it made into CheeseScope's
 `userAssets` folder or `lite/static/bundledAssets/`, then restart.)
 
 ---
 
-## 5. Get your code's data into SolversScope
+## 5. Get your code's data into CheeseScope
 
-SolversScope draws whatever your robot code **logs**. There are three ways to get data in. Start with **5A**, since it
+CheeseScope draws whatever your robot code **logs**. There are three ways to get data in. Start with **5A**, since it
 needs no robot.
 
 ### 5A. Run your code in the simulator (no robot needed)
@@ -312,15 +302,15 @@ see your code.
 
    Change `AutoMax` to the auto you want (`AutoMaxBlue`, `AutoPro`, and so on). The first run builds the code, which can
    take a couple of minutes.
-3. **If SolversScope is already open**, the log opens in it by itself and starts playing from the auto's START.
+3. **If CheeseScope is already open**, the log opens in it by itself and starts playing from the auto's START.
    Otherwise open it yourself: **File → Open Log(s)…** (Ctrl+O) and pick the file in
    `<robot repo>/TeamCode/build/sim/` (for example `AutoMax.rlog`).
 4. The first time, if your robot is a gray model, choose your CAD (step 3b).
 
-SolversScope automatically adds the Seattle Solvers sim tabs for these logs: **3D Field**, **Auto Check** (re-flies every
+CheeseScope automatically adds its sim tabs for these logs: **3D Field**, **Auto Check** (re-flies every
 shot with real-world error), and graphs.
 
-**Run and compare autos from inside SolversScope:** add a **Multisim** tab (**+** → Multisim), press **▶ Run autos…**,
+**Run and compare autos from inside CheeseScope:** add a **Multisim** tab (**+** → Multisim), press **▶ Run autos…**,
 tick up to three autos (or the same auto on two branches), and press **Run**. They play side by side.
 
 **In Android Studio:** the green arrow next to a method in `RunAutos.java` does the same thing as `simAuto`.
@@ -335,7 +325,7 @@ tick up to three autos (or the same auto on two branches), and press **Run**. Th
 
 ### 5B. Open a log from a real robot
 
-If your robot code records a log, copy the file to your computer and open it: **File → Open Log(s)…**. SolversScope
+If your robot code records a log, copy the file to your computer and open it: **File → Open Log(s)…**. CheeseScope
 reads these FTC-friendly formats:
 
 | Format                   | Where it comes from                                                      |
@@ -364,8 +354,8 @@ logged shows up in that list.
 
 ## 6. Draw your robot on the field
 
-SolversScope needs a **pose** (x, y, heading) from your code to know where to put the robot. If you ran the Seattle
-Solvers sim (5A), this is already set up for you. For your own code or logs:
+CheeseScope needs a **pose** (x, y, heading) from your code to know where to put the robot. If you ran the
+robot-code sim (5A), this is already set up for you. For your own code or logs:
 
 1. Open a log, then open a **3D Field** (or **2D Field**) tab.
 2. Drag your robot's **pose** field from the left sidebar onto the tab's **Robot** list. (A 2D pose is x, y, heading.
@@ -375,7 +365,7 @@ Solvers sim (5A), this is already set up for you. For your own code or logs:
    field turned the FTC way). Pedro Pathing and Road Runner poses usually need a conversion. If the robot appears in
    the wrong spot or mirrored, open the tab's settings and change the coordinate system. See
    `docs/docs/more-features/coordinate-systems.md`.
-5. Check the **units**. SolversScope draws in meters. If your pose is in inches, set the field's unit option so the
+5. Check the **units**. CheeseScope draws in meters. If your pose is in inches, set the field's unit option so the
    numbers are converted, or the robot will look tiny or far away.
 
 > **Check:** press play. The robot should drive where it drove in real life, facing the way it was facing. If it drives
@@ -388,16 +378,16 @@ Solvers sim (5A), this is already set up for you. For your own code or logs:
 | What you see                                | What to do                                                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `npm: command not found`                    | Install Node.js, or add it to your path (see part 2).                                                        |
-| `npm install` fails, or a field is missing  | Installer: reinstall it. Source: check `lite/static/bundledAssets`, then **App → Asset Download Status...**.                   |
+| `npm install` fails, or a field is missing  | Check `lite/static/bundledAssets` (part 2), then **App → Asset Download Status...**.                         |
 | Robot is a plain gray model                 | Add your CAD (part 3b). **Use Default Robot** is fine if you do not have a `.glb`.                           |
 | Robot is sideways, tilted, or floating      | Edit `rotations` and `position` in `config.json` (part 3c), then restart.                                    |
 | Robot is huge or tiny                       | The model is in the wrong units. Export in meters, or scale it in your CAD program before exporting.         |
 | Robot is in the wrong place or mirrored     | Check the pose field, its units, and the coordinate system (part 6).                                         |
 | Nothing happens when you press play         | Click the timeline first, or make sure a log is open (**File → Open Log(s)…**).                              |
-| HIVEs do not tip                            | Installer: reinstall it. Source: check that `lite/static/bundledAssets` has the HIVE models (part 4).        |
+| HIVEs do not tip                            | Check that `lite/static/bundledAssets` has the HIVE models (part 4).                                         |
 | Ask says the model is missing (Windows)     | In Ask, press **Choose the model file…** and choose either `SolversScope-Windows-model` file (keep both in one folder). |
-| Ask says "The model stopped" (Windows)      | Versions 1.2.0 and 1.2.1 have a bug: install 1.2.2 or newer. Otherwise close some programs and ask again.    |
-| `simAuto` does not open the log             | Open SolversScope **first**, then run `simAuto` again, or open the `.rlog` by hand.                          |
+| Ask says "The model stopped" (Windows)      | Close some programs and ask again.                                                                           |
+| `simAuto` does not open the log             | Open CheeseScope **first**, then run `simAuto` again, or open the `.rlog` by hand.                          |
 | A field shows "No run here yet"             | Press **Choose run…** under that field and pick a log.                                                       |
 | Live connection stays on "Searching"        | Check the Wi-Fi, the robot address, and that your code is actually streaming.                                |
 | Something else                              | Ask in the software channel with a screenshot.                                                               |

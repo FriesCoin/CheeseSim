@@ -89,7 +89,7 @@ export default class AutoCheckRenderer implements TabRenderer {
       this.CARDS.appendChild(el);
     };
     card("Robot-code sim", r.robotSimIn + " / " + n, "perfect robot, as logged");
-    card("Re-flown, no spin", r.noSpinIn + " / " + n, "SolversScope physics, drag only");
+    card("Re-flown, no spin", r.noSpinIn + " / " + n, "CheeseScope physics, drag only");
     card(
       "With Magnus",
       r.spinIn + " / " + n,

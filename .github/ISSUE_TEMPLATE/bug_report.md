@@ -24,7 +24,7 @@ A clear and concise description of what you expected to happen.
 If applicable, add screenshots to help explain your problem.
 
 **Version (required):**
-Copy and paste the contents of the "About SolversScope" window or add a screenshot. On Windows/Linux, click "Help" > "About SolversScope". On macOS, click "SolversScope" > "About SolversScope" in the menu bar.
+Copy and paste the contents of the "About CheeseScope" window or add a screenshot. On Windows/Linux, click "Help" > "About CheeseScope". On macOS, click "CheeseScope" > "About CheeseScope" in the menu bar.
 
 **Additional context**
 Add any other context about the problem here.

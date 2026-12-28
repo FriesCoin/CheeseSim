@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * Counts each new user once. The first time an installed SolversScope opens, it sends the team's Supabase (server 0)
+ * Counts each new user once (off until the servers are our own: COUNT_INSTALLS in supabaseServers.ts). The first time an installed CheeseScope opens, it sends the team's Supabase (server 0)
  * one message: a random id made on this computer, mac/windows/linux and the app version. Nothing else (no name, no
  * log data). When the server confirms it, `install.json` in the user data folder is marked counted and it never sends
  * again; offline, it tries again on the next launch. Development runs (`npm start`) are not counted.
@@ -16,12 +16,12 @@ import crypto from "crypto";
 import { app } from "electron";
 import fs from "fs";
 import path from "path";
-import { SUPABASE_SERVERS } from "../../shared/supabaseServers";
+import { COUNT_INSTALLS, SUPABASE_SERVERS } from "../../shared/supabaseServers";
 
 type InstallFile = { id: string; counted: boolean };
 
 export function countInstallOnce() {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || !COUNT_INSTALLS) return;
   const file = path.join(app.getPath("userData"), "install.json");
   let data: InstallFile | null = null;
   try {

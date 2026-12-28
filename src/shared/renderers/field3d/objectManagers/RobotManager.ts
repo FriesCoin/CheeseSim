@@ -9,7 +9,7 @@ import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import WorkerManager from "../../../../hub/WorkerManager";
-import { SolversScopeAssets } from "../../../SolversScopeAssets";
+import { CheeseScopeAssets } from "../../../CheeseScopeAssets";
 import { ModuleVelocity, rotationSequenceToQuaternion } from "../../../geometry";
 import { MechanismState } from "../../../log/LogMechanismState";
 import { Units } from "../../../units";
@@ -62,7 +62,7 @@ export default class RobotManager extends ObjectManager<
   private dummyConfigPose = new THREE.Object3D();
   private dummyUserPose = new THREE.Group().add(this.dummyConfigPose);
   private dummyRobotPose = new THREE.Group().add(this.dummyUserPose);
-  private assetsOverride: SolversScopeAssets | null = null;
+  private assetsOverride: CheeseScopeAssets | null = null;
   private hideRobotModels = false;
   private hasNewAssets = false;
   private lastModel = "";
@@ -121,7 +121,7 @@ export default class RobotManager extends ObjectManager<
     this.hasNewAssets = true;
   }
 
-  setAssetsOverride(assets: SolversScopeAssets | null) {
+  setAssetsOverride(assets: CheeseScopeAssets | null) {
     this.assetsOverride = assets;
   }
 

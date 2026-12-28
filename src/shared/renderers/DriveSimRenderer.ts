@@ -525,7 +525,7 @@ export default class DriveSimRenderer implements TabRenderer {
     const ctx = canvas.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const colors = palette(window.matchMedia("(prefers-color-scheme: dark)").matches);
-    ctx.fillStyle = themeColor("--ss-bg", colors.bg);
+    ctx.fillStyle = themeColor("--cs-bg", colors.bg);
     ctx.fillRect(0, 0, w, h);
 
     // Field fit (leave room for the HUD bars top and bottom)

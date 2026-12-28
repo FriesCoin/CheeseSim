@@ -1,6 +1,6 @@
 ---
 name: Question
-about: Ask about features or parts of SolversScope
+about: Ask about features or parts of CheeseScope
 title: ""
 labels: question
 assignees: ""

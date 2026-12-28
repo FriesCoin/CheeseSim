@@ -168,7 +168,7 @@ export default class AskEngine {
 
     const find = (pattern: RegExp) => {
       const name = fs.readdirSync(engineFolder).find((file) => pattern.test(file));
-      if (name === undefined) throw new Error("The Ask engine is missing files. Reinstall SolversScope.");
+      if (name === undefined) throw new Error("The Ask engine is missing files. Reinstall CheeseScope.");
       return path.join(engineFolder, name);
     };
     // In dependency order, so Windows finds each one already loaded

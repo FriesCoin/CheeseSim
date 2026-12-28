@@ -7,7 +7,7 @@
 /**
  * Shot Lab: the glue between the UI and the physics. Turns a flat, serializable config into a
  * scenario, solves the nominal shot, runs the Monte Carlo + error budget, and writes everything
- * into a Log under /SolversSim/ShotLab so the normal 3D field, line graph and table tabs can show it.
+ * into a Log under /CheeseSim/ShotLab so the normal 3D field, line graph and table tabs can show it.
  *
  * Kept free of DOM code so it can be tested from Node.
  */
@@ -55,7 +55,7 @@ import { RPM_TO_RAD_PER_SEC, SpinMode, computeLaunchState } from "./ShotLaunch";
 import { Vector3, length } from "./vector";
 
 const DEG = Math.PI / 180;
-export const SHOT_LAB_LOG_PREFIX = "/SolversSim/ShotLab";
+export const SHOT_LAB_LOG_PREFIX = "/CheeseSim/ShotLab";
 
 // ---------------------------------------------------------------------------------------------
 // Config (flat + plain units so it can be saved in tab state and bound to inputs)
@@ -521,7 +521,7 @@ function safeKey(label: string): string {
  * Writes a run into the log. Old Shot Lab output is removed first so stale trajectories never mix
  * with new ones. Time-series data starts at `startTime` (seconds, log time base).
  *
- * Layout (all under /SolversSim/ShotLab):
+ * Layout (all under /CheeseSim/ShotLab):
  *   Robot                    Pose2d             robot pose the shot was taken from
  *   Target                   Translation3d      target center
  *   Nominal/Ball             Translation3d      animated error-free shot (drag to 3D Field as a game piece)

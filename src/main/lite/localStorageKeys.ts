@@ -8,11 +8,11 @@ import { Distribution, DISTRIBUTION, LITE_VERSION } from "../../shared/buildCons
 import { BETA_CONFIG } from "../betaConfig";
 
 export namespace LocalStorageKeys {
-  const PREFIX = DISTRIBUTION === Distribution.LiteDS ? "SolversScopeLiteDS/" : "SolversScopeLite/";
+  const PREFIX = DISTRIBUTION === Distribution.LiteDS ? "CheeseScopeLiteDS/" : "CheeseScopeLite/";
   export const STATE = PREFIX + LITE_VERSION + "/state";
   export const PREFS = PREFIX + "prefs";
   export const TYPE_MEMORY = PREFIX + "type-memory";
   export const RECENT_UNITS = PREFIX + "recent-units";
   export const BETA_STATE = PREFIX + "beta-" + (BETA_CONFIG === null ? "NA" : BETA_CONFIG.year);
-  export const SIDEBAR_WIDTH = "SolversScopeLite/sidebar-width"; // Shared with DS lite
+  export const SIDEBAR_WIDTH = "CheeseScopeLite/sidebar-width"; // Shared with DS lite
 }

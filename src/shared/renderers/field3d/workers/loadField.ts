@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { Config3dField } from "../../../SolversScopeAssets";
+import { Config3dField } from "../../../CheeseScopeAssets";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import optimizeGeometries from "../OptimizeGeometries";
 import { prepareTransfer } from "./prepareTransfer";

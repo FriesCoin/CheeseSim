@@ -8,13 +8,14 @@ import CameraControls from "camera-controls";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import WorkerManager from "../../hub/WorkerManager";
+import { BuiltIn3dFields, CheeseScopeAssets, Config3dField, CoordinateSystem } from "../CheeseScopeAssets";
 import { Rotation3d, rotationSequenceToQuaternion } from "../geometry";
-import { BuiltIn3dFields, Config3dField, CoordinateSystem, SolversScopeAssets } from "../SolversScopeAssets";
 import { themeColor } from "../themeColors";
 import { Units } from "../units";
 import { checkArrayType, clampValue } from "../util";
 import AllianceTags from "./field3d/AllianceTags";
 import makeAxesField from "./field3d/AxesField";
+import BeachArena from "./field3d/BeachArena";
 import makeEvergreenField from "./field3d/EvergreenField";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
 import ObjectManager from "./field3d/ObjectManager";
@@ -25,7 +26,6 @@ import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
 import HeatmapManager from "./field3d/objectManagers/HeatmapManager";
 import RobotManager from "./field3d/objectManagers/RobotManager";
 import TrajectoryManager from "./field3d/objectManagers/TrajectoryManager";
-import SolversArena from "./field3d/SolversArena";
 import {
   Field3dRendererCommand,
   Field3dRendererCommand_AnyObj,
@@ -146,10 +146,10 @@ export default class Field3dRendererImpl implements TabRenderer {
   private lastDevicePixelRatio: number | null = null;
   private lastIsDark: boolean | null = null;
   private lastBackground: string | null = null;
-  /** SolversScope backdrop: dome, floor and fog in the team colors. */
-  private arena = new SolversArena();
+  /** CheeseScope backdrop: dome, floor and fog in the team colors. */
+  private arena = new BeachArena();
   private lastCommandString: string = "";
-  private lastAssets: SolversScopeAssets | null = null;
+  private lastAssets: CheeseScopeAssets | null = null;
   private lastFieldId: string = "";
   private lastIsFTC: boolean | null = null;
   private lastCoordinateSystem: CoordinateSystem | null = null;
@@ -1123,12 +1123,12 @@ export default class Field3dRendererImpl implements TabRenderer {
         entry.manager.setResolution(this.resolutionVector);
       });
     }
-    const background = themeColor("--ss-bg", isDark ? "#222222" : "#ffffff");
+    const background = themeColor("--cs-bg", isDark ? "#222222" : "#ffffff");
     if (background !== this.lastBackground) {
       this.lastBackground = background;
       this.scene.background = new THREE.Color(background);
     }
-    this.arena.update(background, themeColor("--ss-accent", "#f2ce00"), isDark);
+    this.arena.update(background, themeColor("--cs-accent", "#f2ce00"), isDark);
     this.renderer.setPixelRatio(devicePixelRatio);
     if (this.cinematic !== null) {
       this.cinematic.draw(this.renderer, this.scene, this.camera);

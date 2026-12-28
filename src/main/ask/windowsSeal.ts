@@ -16,7 +16,7 @@
 type Koffi = any;
 
 /** The container's name. Its ID (SID) is worked out from this, so file permissions granted to it stay good. */
-const CONTAINER = "solversscope.ask";
+const CONTAINER = "cheesescope.ask";
 
 const EXTENDED_STARTUPINFO_PRESENT = 0x80000;
 const CREATE_UNICODE_ENVIRONMENT = 0x400;
@@ -107,7 +107,7 @@ function api(koffi: Koffi) {
  */
 export function registerContainer(koffi: Koffi) {
   const out = koffi.alloc("void *", 1);
-  const result: number = api(koffi).CreateProfile(CONTAINER, "SolversScope Ask", "SolversScope Ask", null, 0, out);
+  const result: number = api(koffi).CreateProfile(CONTAINER, "CheeseScope Ask", "CheeseScope Ask", null, 0, out);
   if (result !== 0 && result >>> 0 !== 0x800700b7) throw new Error("Windows couldn't make the sealed container.");
 }
 

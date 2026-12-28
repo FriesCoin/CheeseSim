@@ -5,14 +5,14 @@
 // at the root directory of this project.
 
 // End-to-end check of the cinematic command server. Start the app first:
-//   SOLVERS_FFMPEG=<ffmpeg> npx electron bundles/main.js --cinematic-server <log.rlog>
+//   CHEESESCOPE_FFMPEG=<ffmpeg> npx electron bundles/main.js --cinematic-server <log.rlog>
 // then: node test/cinematic/serverCheck.mjs
 import fs from "fs";
 import os from "os";
 import path from "path";
 import WebSocket from "ws";
 
-const info = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".solverscope", "cinematic.json"), "utf-8"));
+const info = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".cheesescope", "cinematic.json"), "utf-8"));
 const token = fs.readFileSync(info.tokenFile, "utf-8");
 const url = `ws://${info.host}:${info.port}`;
 let failures = 0;
@@ -29,10 +29,10 @@ const attempt = (headers) =>
     ws.on("error", () => resolve("error"));
   });
 check("no token is rejected (401)", (await attempt({})) === 401);
-check("wrong token is rejected (401)", (await attempt({ "x-solverscope-token": "nope" })) === 401);
-check("web Origin is rejected (403) even with the right token", (await attempt({ "x-solverscope-token": token, Origin: "http://evil.example" })) === 403);
+check("wrong token is rejected (401)", (await attempt({ "x-cheesescope-token": "nope" })) === 401);
+check("web Origin is rejected (403) even with the right token", (await attempt({ "x-cheesescope-token": token, Origin: "http://evil.example" })) === 403);
 
-const ws = new WebSocket(url, { headers: { "x-solverscope-token": token } });
+const ws = new WebSocket(url, { headers: { "x-cheesescope-token": token } });
 await new Promise((r) => ws.on("open", r));
 let nextId = 1;
 const pending = new Map();

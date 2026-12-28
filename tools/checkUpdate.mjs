@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-// Checks that an installed SolversScope updates itself: serves a packed update (dist/update) from this computer, opens the
+// Checks that an installed CheeseScope updates itself: serves a packed update (dist/update) from this computer, opens the
 // app, waits for the download, opens it again and looks for the new version and its notice. Leaves the updated app open.
 // Usage: node checkUpdate.mjs <app program> <folder with the update> <its user data folder> <port> [--user-data-dir]
 import { spawn } from "child_process";
@@ -14,7 +14,7 @@ import path from "path";
 
 const [program, folder, userData, port, ownFolder] = process.argv.slice(2);
 const { version } = JSON.parse(
-  JSON.parse(fs.readFileSync(path.join(folder, "SolversScope-Update.json"), "utf-8")).manifest
+  JSON.parse(fs.readFileSync(path.join(folder, "CheeseScope-Update.json"), "utf-8")).manifest
 );
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -27,7 +27,7 @@ await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 
 const open = () =>
   spawn(program, [`--remote-debugging-port=${port}`, ...(ownFolder ? [`--user-data-dir=${userData}`] : [])], {
-    env: { ...process.env, SOLVERSSCOPE_UPDATE_URL: `http://127.0.0.1:${server.address().port}/` },
+    env: { ...process.env, CHEESESCOPE_UPDATE_URL: `http://127.0.0.1:${server.address().port}/` },
     detached: true,
     stdio: "ignore"
   });

@@ -5,6 +5,7 @@
 // at the root directory of this project.
 
 import {
+  CheeseScopeAssets,
   Config2d,
   Config3dField,
   Config3dField_AprilTag,
@@ -18,9 +19,8 @@ import {
   ConfigJoystick_Joystick,
   ConfigJoystick_Touchpad,
   DEFAULT_DRIVER_STATIONS_FRC,
-  DEFAULT_DRIVER_STATIONS_FTC,
-  SolversScopeAssets
-} from "../shared/SolversScopeAssets";
+  DEFAULT_DRIVER_STATIONS_FTC
+} from "../shared/CheeseScopeAssets";
 import { checkArrayType } from "../shared/util";
 
 export function parseField2d(configRaw: unknown): Config2d | "invalid" | "skip" {
@@ -659,9 +659,9 @@ export function parseJoystick(configRaw: unknown): ConfigJoystick | "invalid" {
   return "invalid";
 }
 
-export function filterAndSortAssets(assets: SolversScopeAssets): SolversScopeAssets {
+export function filterAndSortAssets(assets: CheeseScopeAssets): CheeseScopeAssets {
   // Remove duplicate names
-  let uniqueAssets: SolversScopeAssets = {
+  let uniqueAssets: CheeseScopeAssets = {
     field2ds: [],
     field3ds: [],
     robots: [],

@@ -5,12 +5,12 @@
 // at the root directory of this project.
 
 /**
- * SolversScope's only online feature: Supabase Realtime for the Drive Competition's multiplayer matches and the "N online" count.
+ * CheeseScope's only online feature: Supabase Realtime for the Drive Competition's multiplayer matches and the "N online" count.
  *
- * It only ever talks to the Seattle Solvers project below: there is no way to point it at another server (old builds
+ * It only ever talks to the projects in supabaseServers.ts: there is no way to point it at another server (old builds
  * let people paste a URL + key; those saved values are deleted on start). Nothing touches the network until someone
  * opens Drive Competition. Then:
- * - one presence channel (`solversscope-online`) that every SolversScope window joins while "Count me as online" is on:
+ * - one presence channel (`solversscope-online`) that every CheeseScope window joins while "Count me as online" is on:
  *   its members are the online count, and lobby hosts advertise their open lobbies in their presence data (that is how a
  *   player finds a lobby to join without any database table);
  * - one channel per lobby (`solversscope-lobby-<id>`): presence = who is in it, broadcast = the host's snapshots,
@@ -22,6 +22,9 @@
  * (no names, accounts, email or file data): players are shown by alliance. The one exception is the leaderboard
  * (src/hub/leaderboard/Leaderboard.ts): server 0 has its tables + functions from supabase/leaderboard.sql.
  *
+ * The channels keep their SolversScope names: that is how players of the two apps find each other. Saved ids below keep
+ * their old names too, so nobody loses their account.
+ *
  * supabase-js is loaded on first use (dynamic import), so the app's startup bundle doesn't grow.
  */
 
@@ -29,8 +32,7 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_SERVERS } from "../../shared/supabaseServers";
 
 /**
- * The Seattle Solvers Supabase projects, the only servers SolversScope connects to (publishable keys are public by
- * design). Each project has its own message limit, so fields are spread over them: server 0 also carries the online
+ * The Supabase projects matches run on (supabaseServers.ts). Each project has its own message limit, so fields are spread over them: server 0 also carries the online
  * count and the lobby list (very few messages), and each new field goes on the server with the fewest fields.
  * Add a project here (same team account, Realtime public access on, no tables) for more room.
  */
@@ -145,7 +147,7 @@ export class OnlineService {
   }
 
   status: OnlineStatus = "off";
-  /** People online in SolversScope right now (distinct installs), or null when not connected. */
+  /** People online in CheeseScope right now (distinct installs), or null when not connected. */
   count: number | null = null;
   readonly clientId = getClientId();
 
@@ -223,7 +225,7 @@ export class OnlineService {
         this.clients.set(server, client);
         return client;
       } catch (error) {
-        console.error("SolversScope online: could not load Supabase", error);
+        console.error("CheeseScope online: could not load Supabase", error);
         this.status = "error";
         this.emit();
         return null;
@@ -309,7 +311,7 @@ export class OnlineService {
     try {
       await this.presence.track(meta);
     } catch (error) {
-      console.warn("SolversScope online: presence update failed", error);
+      console.warn("CheeseScope online: presence update failed", error);
     }
   }
 
@@ -421,7 +423,7 @@ export class LobbyChannel {
     channel.on("system", {}, (message: any) => {
       if (message?.status === "ok") return;
       if (/too many/i.test(String(message?.message))) this.throttledUntil = Date.now() + THROTTLE_MS;
-      console.warn("SolversScope online: lobby server notice", JSON.stringify(message));
+      console.warn("CheeseScope online: lobby server notice", JSON.stringify(message));
     });
     channel.on("presence", { event: "sync" }, () => {
       if (this.channel !== channel) return;
@@ -462,7 +464,7 @@ export class LobbyChannel {
             this.onStatus?.(true);
           });
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          console.warn("SolversScope online: lobby channel " + status, err?.message ?? "");
+          console.warn("CheeseScope online: lobby channel " + status, err?.message ?? "");
           const wasIn = settled && this.joined > 0;
           if (!settled) resolve(false);
           settled = true;

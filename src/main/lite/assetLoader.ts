@@ -4,12 +4,12 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-import { SolversScopeAssets } from "../../shared/SolversScopeAssets";
+import { CheeseScopeAssets } from "../../shared/CheeseScopeAssets";
 import { filterAndSortAssets, parseField2d, parseField3d, parseJoystick, parseRobot } from "../assetUtil";
 
 /** Loads all current assets. */
-export async function loadAssets(): Promise<SolversScopeAssets> {
-  let assets: SolversScopeAssets = {
+export async function loadAssets(): Promise<CheeseScopeAssets> {
+  let assets: CheeseScopeAssets = {
     field2ds: [],
     field3ds: [],
     robots: [],

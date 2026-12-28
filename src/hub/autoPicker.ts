@@ -205,7 +205,7 @@ export function handleSimAutosList(data: SimAutosList) {
         "runpicker-empty",
         (data.error ?? "No autos found.") +
           (data.repo === null
-            ? " Open a run from the robot project once (Choose runs… → Change folder… → its TeamCode\\build\\sim) so SolversScope knows where it is."
+            ? " Open a run from the robot project once (Choose runs… → Change folder… → its TeamCode\\build\\sim) so CheeseScope knows where it is."
             : "")
       )
     );

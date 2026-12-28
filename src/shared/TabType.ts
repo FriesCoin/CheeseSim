@@ -38,8 +38,8 @@ export function getAllTabTypes(): TabType[] {
   return Object.values(TabType).filter((tabType) => typeof tabType === "number") as TabType[];
 }
 
-/** SolversScope's own tabs (hidden from the New Tab menus in plain mode). */
-export const SOLVERS_TAB_TYPES = [
+/** CheeseScope's own tabs (hidden from the New Tab menus in plain mode). */
+export const CHEESESCOPE_TAB_TYPES = [
   TabType.ShotLab,
   TabType.DriveSim,
   TabType.Telemetry,
@@ -51,11 +51,11 @@ export const SOLVERS_TAB_TYPES = [
   TabType.Ask
 ];
 
-/** Tab types offered in the New Tab menus (everything but Documentation; plain mode drops SolversScope's tabs). */
+/** Tab types offered in the New Tab menus (everything but Documentation; plain mode drops CheeseScope's tabs). */
 export function getNewTabTypes(plainMode: boolean): TabType[] {
   return getAllTabTypes()
     .slice(1)
-    .filter((tabType) => !plainMode || !SOLVERS_TAB_TYPES.includes(tabType));
+    .filter((tabType) => !plainMode || !CHEESESCOPE_TAB_TYPES.includes(tabType));
 }
 
 export const LITE_COMPATIBLE_TABS =

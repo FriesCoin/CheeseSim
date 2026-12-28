@@ -1,5 +1,5 @@
-// Counts SolversScope installer downloads from GitHub Releases (GitHub tracks each asset's download_count).
-// Run on a developer machine, never from the app: SolversScope itself stays offline.
+// Counts CheeseScope installer downloads from GitHub Releases (GitHub tracks each asset's download_count).
+// Run on a developer machine, never from the app: CheeseScope itself stays offline.
 // Usage: npm run downloads [-- owner/repo]   (set GITHUB_TOKEN to avoid rate limits / read private repos)
 import { execSync } from "node:child_process";
 
@@ -18,7 +18,7 @@ if (!repo) {
   process.exit(1);
 }
 
-const headers = { Accept: "application/vnd.github+json", "User-Agent": "solversscope-downloads" };
+const headers = { Accept: "application/vnd.github+json", "User-Agent": "cheesescope-downloads" };
 if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
 
 const releases = [];
@@ -81,7 +81,7 @@ try {
       Object.entries(saved.users_by_platform ?? {})
         .map(([k, v]) => `${k} ${v}`)
         .join(", ") || "none";
-    console.log(`\nUSERS (each computer that opened SolversScope, counted once): ${saved.users ?? 0}  (${users})`);
+    console.log(`\nUSERS (each computer that opened CheeseScope, counted once): ${saved.users ?? 0}  (${users})`);
     const newDays = (saved.users_daily ?? []).slice(-7);
     if (newDays.length > 0) console.log("  New users by day: " + newDays.map((d) => `${d.day} +${d.new}`).join(", "));
     const platforms =

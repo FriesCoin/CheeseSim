@@ -24,7 +24,7 @@ window.addEventListener("message", (event) => {
       let config: SourceListConfig = message.data;
 
       // Update title
-      document.title = config.title + " Help \u2014 SolversScope";
+      document.title = config.title + " Help \u2014 CheeseScope";
 
       // Add items
       let usedColors: string[] = [];

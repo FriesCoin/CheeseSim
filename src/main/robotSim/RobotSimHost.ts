@@ -245,7 +245,7 @@ export class RobotSimHost {
       this.status("building", "Building your robot code…");
       const windows = process.platform === "win32";
       const script = path.join(this.project.root, windows ? "gradlew.bat" : "gradlew");
-      const init = path.join(this.runtimeDir, "solversscope.init.gradle");
+      const init = path.join(this.runtimeDir, "cheesescope.init.gradle");
       const args = [
         "--init-script",
         init,
@@ -253,7 +253,7 @@ export class RobotSimHost {
         "--no-configuration-cache",
         "-Dorg.gradle.daemon.idletimeout=600000",
         "-q",
-        ":" + this.project.module + ":solversScopeClasspath"
+        ":" + this.project.module + ":cheeseScopeClasspath"
       ];
       // .bat files need a shell; quote anything it could trip over (spaces, "&" or "(" in a folder name)
       const quoted = windows ? args.map((a) => (/^[\w:.=-]+$/.test(a) ? a : '"' + a + '"')) : args;
@@ -400,7 +400,7 @@ export class RobotSimHost {
     if (javaVersion(java) >= 23) flags.push("--sun-misc-unsafe-memory-access=allow");
     const child = spawn(
       tool(java, "java"),
-      [...flags, "-cp", [this.runtime, asm].join(path.delimiter), "org.solversscope.sim.boot.Boot", args],
+      [...flags, "-cp", [this.runtime, asm].join(path.delimiter), "org.cheesescope.sim.boot.Boot", args],
       { cwd: storage, windowsHide: true }
     );
     this.java = child;

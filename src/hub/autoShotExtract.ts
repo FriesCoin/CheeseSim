@@ -19,7 +19,7 @@ import { Vector3 } from "../shared/physics/vector";
  *    frames of its flight and fitted to p0 + v0 t - g t^2 / 2 (drag is negligible over 0.1 s).
  *  - robot velocity: from RealOutputs/Field/Robot.
  *
- * Field/ keys are in SolversScope's FTC frame (+X toward the audience, +Y toward the blue wall);
+ * Field/ keys are in CheeseScope's FTC frame (+X toward the audience, +Y toward the blue wall);
  * they are turned into the sim frame (+X toward blue, +Y away from the audience): (x, y) -> (y, -x).
  */
 

@@ -11,7 +11,7 @@ import {
   FRC_STANDARD_FIELD_WIDTH,
   FTC_STANDARD_FIELD_LENGTH,
   FTC_STANDARD_FIELD_WIDTH
-} from "../../SolversScopeAssets";
+} from "../../CheeseScopeAssets";
 import makeAxesTemplate from "./AxesTemplate";
 
 export default function makeAxesField(

@@ -188,7 +188,7 @@ export class Leaderboard {
             p_result: item.result
           });
         } catch (error) {
-          console.warn("SolversScope leaderboard: upload failed, will retry", error);
+          console.warn("CheeseScope leaderboard: upload failed, will retry", error);
           break;
         }
         if (status === "limit") break;
@@ -210,7 +210,7 @@ export class Leaderboard {
     try {
       status = await this.rpc<string>("lb_register", { p_id: this.id, p_secret: this.secret, p_name: clean });
     } catch (error) {
-      console.warn("SolversScope leaderboard: register failed", error);
+      console.warn("CheeseScope leaderboard: register failed", error);
       return "offline";
     }
     if (status === "ok") {

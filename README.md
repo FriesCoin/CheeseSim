@@ -1,8 +1,8 @@
-# SolversScope
+# CheeseScope
 
-**See what your robot actually did.** SolversScope is a desktop app for FTC and FRC teams to replay robot logs, graph live data and practice driving in simulation. It is built by **FTC Team 23511 Seattle Solvers** on top of [AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope) by Littleton Robotics.
+**See what your robot actually did.** CheeseScope is the desktop app **FTC Team 11997 Chopped Cheese in Space** uses to replay robot logs, graph live data and practice driving in simulation. It works for any FTC or FRC team.
 
-**[Download for Mac or Windows](#install-nothing-else-to-set-up)** · [User guide](www/guide/guide.md) · [All features](CAPABILITIES.md) · [Build from source](BUILDING.md)
+[Get it running](#get-it-running) · [User guide](www/guide/guide.md) · [All features](CAPABILITIES.md) · [Build and release](BUILDING.md)
 
 ## What it does
 
@@ -12,39 +12,42 @@
 - **Ask questions:** an AI model on your computer answers questions about the open log or FTC rules, with no internet needed.
 - **Dig deeper:** Shot Lab, Auto Check, Telemetry reports, Multisim run comparison, Camera POV and export to CSV or WPILOG.
 
-## Install (nothing else to set up)
+## Get it running
 
-Every field, robot model, layout and texture is inside the installer. Open it and go.
+There are no CheeseScope installers yet, so run it from source. You need [Node.js](https://nodejs.org) (LTS) and [Git](https://git-scm.com).
 
-| Computer | File | First launch |
-| -------- | ---- | ------------ |
-| **Mac** (Apple Silicon: M1 or newer, macOS 13 or newer; not Intel Macs) | [**SolversScope-Mac.dmg**](https://github.com/FTC-23511/SolversScope/releases/latest/download/SolversScope-Mac.dmg) and [**SolversScope-Mac.002.dmgpart**](https://github.com/FTC-23511/SolversScope/releases/latest/download/SolversScope-Mac.002.dmgpart) | Put both in the same folder, open the `.dmg` and drag SolversScope to **Applications**. The first time, macOS blocks it because it is not notarized: double-click it and close the warning, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. |
-| **Windows** (64-bit) | [**SolversScope-Windows.exe**](https://github.com/FTC-23511/SolversScope/releases/latest/download/SolversScope-Windows.exe), [**model part 1**](https://github.com/FTC-23511/SolversScope/releases/latest/download/SolversScope-Windows-model.part1) and [**model part 2**](https://github.com/FTC-23511/SolversScope/releases/latest/download/SolversScope-Windows-model.part2) | Put all three in the same folder and run the `.exe`. If SmartScreen warns, click **More info**, then **Run anyway** (it is not code-signed). It installs for your user only; no admin rights needed. |
+```bash
+git clone https://github.com/FriesCoin/SolversScope.git CheeseScope
+cd CheeseScope
+npm install
+npm run compile
+npm start
+```
 
-The extra files carry the 3.3 GB model for the **Ask** tab (GitHub limits each file to 2 GB). After installing you can delete the downloads. Ask needs 8 GB of memory or more.
+**Add the fields and HIVEs once.** They are FIRST's CAD, so they are not in this repository. Copy the `lite/static/bundledAssets` folder from a teammate, or [take it from an installed SolversScope](BUILDING.md#the-fields-and-hives).
 
-You do not need a robot. Open a log file, or drive in Drive Competition.
+**To update:** `git pull`, `npm run compile`, `npm start`.
 
-The installer includes the Seattle Solvers robot CAD. To use a different robot, choose **File → Import Robot CAD…** (see [`setup.md`](setup.md), part 3).
+**Coming from SolversScope?** The first time CheeseScope opens, it brings over your settings, tabs, added robots and leaderboard account. SolversScope keeps its own copy.
 
-All downloads, with release notes, are on the [Releases page](https://github.com/FTC-23511/SolversScope/releases). After you install it, SolversScope [updates itself](BUILDING.md#automatic-updates). For **Linux**, Vihaan ported SolversScope: get [the v1.1.0 AppImage](https://github.com/FTC-23511/SolversScope/releases/download/v1.1.0/SolversScope-Linux.AppImage) (it is older than the current Mac and Windows installers).
+You do not need a robot. Open a log file, or drive in Drive Competition. A few features need more:
 
-Needs more than the install:
 - **Drive Competition multiplayer and the leaderboard:** an internet connection.
 - **Drive Sim (your own TeleOp code):** your robot-code project and Android Studio on that computer. A controller is optional: without one, the keyboard drives (WASD, arrows to turn).
-- **Multisim and running autos from the app:** the team's robot-code repository checked out on that computer.
-
----
+- **Multisim and running autos from the app:** the robot-code repository checked out on that computer.
+- **Ask:** a 3.3 GB model file, and 8 GB of memory or more ([how to add it](BUILDING.md#run-from-source)).
 
 ## Documentation
 
-- [`CAPABILITIES.md`](CAPABILITIES.md): a plain list of everything SolversScope can do
-- [`www/guide/guide.md`](www/guide/guide.md): the user guide for new members (in the app: **Help, How to Use SolversScope**, or **F1**)
+- [`CAPABILITIES.md`](CAPABILITIES.md): a plain list of everything CheeseScope can do
+- [`www/guide/guide.md`](www/guide/guide.md): the user guide for new members (in the app: **Help, How to Use CheeseScope**, or **F1**)
 - [`setup.md`](setup.md): add your robot's CAD, run your code's sim, fix common problems
-- [`MCP_CINEMATIC_SHOTS.md`](MCP_CINEMATIC_SHOTS.md) and [`tools/solverscope-mcp/README.md`](tools/solverscope-mcp/README.md): render cinematic clips of replays with the SolversScope MCP server
+- [`MCP_CINEMATIC_SHOTS.md`](MCP_CINEMATIC_SHOTS.md) and [`tools/cheesescope-mcp/README.md`](tools/cheesescope-mcp/README.md): render cinematic clips of replays with the CheeseScope MCP server
 - [`PRIVACY.md`](PRIVACY.md): what is (and isn't) sent online
 - [`BUILDING.md`](BUILDING.md): run from source, build installers and publish updates
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to contribute
 - [`CLAUDE.md`](CLAUDE.md): developer guide to the code layout and conventions
 
-For questions, feedback, or support, contact FTC Team 23511 Seattle Solvers at **software@seattlesolvers.com**.
+## Credits and license
+
+CheeseScope is a modified version of [SolversScope](https://github.com/FTC-23511/SolversScope) by FTC Team 23511 Seattle Solvers, which is built on [AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope) by Littleton Robotics. Thank you to both teams. Their copyright notices and [license](LICENSE) stay with the code.

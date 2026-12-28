@@ -55,8 +55,8 @@ jobs:
           name: docs
           path: docs/build/
 
-  compile-solvers:
-    name: Compile for Seattle Solvers
+  compile-cheesescope:
+    name: Compile for CheeseScope
     if: github.event.release.tag_name != 'updates'
     runs-on: ubuntu-latest
 
@@ -150,23 +150,23 @@ jobs:
           ASCOPE_DISTRIBUTION: LITE
       - name: Prepare artifact (desktop)
         run: |
-          mkdir solversscopelite-desktop
-          cp lite/lite_server.py solversscopelite-desktop/lite_server.py
-          cp -rL lite/static solversscopelite-desktop/static
+          mkdir cheesescopelite-desktop
+          cp lite/lite_server.py cheesescopelite-desktop/lite_server.py
+          cp -rL lite/static cheesescopelite-desktop/static
       - name: Upload development artifact (desktop)
         uses: actions/upload-artifact@v7
         with:
-          name: solversscopelite-desktop
-          path: solversscopelite-desktop/
+          name: cheesescopelite-desktop
+          path: cheesescopelite-desktop/
       - name: Build IPK (Systemcore)
         run: cd lite/ipk && ./build.sh
       - name: Prepare artifact (Systemcore)
-        run: mv lite/ipk/solversscope-lite_*.ipk lite/ipk/solversscopelite-systemcore.ipk
+        run: mv lite/ipk/cheesescope-lite_*.ipk lite/ipk/cheesescopelite-systemcore.ipk
       - name: Upload development artifact (Systemcore)
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: lite/ipk/solversscopelite-systemcore.ipk
+          path: lite/ipk/cheesescopelite-systemcore.ipk
       - name: "Release: Get release info"
         if: github.event_name == 'release'
         id: get_release_info
@@ -174,7 +174,7 @@ jobs:
         with:
           token: ${{ github.token }}
       - name: "Release: Prepare artifact (Systemcore)"
-        run: mv lite/ipk/solversscopelite-systemcore.ipk temp.ipk
+        run: mv lite/ipk/cheesescopelite-systemcore.ipk temp.ipk
       - name: "Release: Upload artifact (Systemcore)"
         if: github.event_name == 'release'
         uses: actions/upload-release-asset@v1
@@ -183,7 +183,7 @@ jobs:
         with:
           upload_url: ${{ steps.get_release_info.outputs.upload_url }}
           asset_path: temp.ipk
-          asset_name: solversscope-lite-${{ steps.get_release_info.outputs.tag_name }}.ipk
+          asset_name: cheesescope-lite-${{ steps.get_release_info.outputs.tag_name }}.ipk
           asset_content_type: "application/octet-stream"
 
   compile-lite-ds:
@@ -216,12 +216,12 @@ jobs:
       - name: Prepare artifact
         run: |
           mkdir docs/build
-          cp -rL lite/static solversscopelite-ds
+          cp -rL lite/static cheesescopelite-ds
       - name: Upload development artifact
         uses: actions/upload-artifact@v7
         with:
-          name: solversscopelite-ds
-          path: solversscopelite-ds/
+          name: cheesescopelite-ds
+          path: cheesescopelite-ds/
       - name: "Release: Get release info"
         if: github.event_name == 'release'
         id: get_release_info
@@ -230,8 +230,8 @@ jobs:
           token: ${{ github.token }}
       - name: "Release: Prepare artifact"
         run: |
-          cd solversscopelite-ds
-          zip -r ../solversscopelite-ds.zip ./*
+          cd cheesescopelite-ds
+          zip -r ../cheesescopelite-ds.zip ./*
           cd ..
       - name: "Release: Upload artifact"
         if: github.event_name == 'release'
@@ -240,13 +240,13 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           upload_url: ${{ steps.get_release_info.outputs.upload_url }}
-          asset_path: solversscopelite-ds.zip
-          asset_name: solversscope-lite-ds-${{ steps.get_release_info.outputs.tag_name }}.zip
+          asset_path: cheesescopelite-ds.zip
+          asset_name: cheesescope-lite-ds-${{ steps.get_release_info.outputs.tag_name }}.zip
           asset_content_type: "application/octet-stream"
 
   build-win:
     name: Build for Windows (${{ matrix.arch }})
-    needs: compile-solvers
+    needs: compile-cheesescope
     runs-on: windows-latest
 
     strategy:
@@ -290,22 +290,22 @@ jobs:
           ELECTRON_BUILDER_7Z_FILTER: BCJ # https://github.com/electron-userland/electron-builder/issues/9983
       - name: Prepare artifact
         run: |
-          Move-Item -Path "dist\SolversScope*.exe" -Destination "solversscope-win-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.exe"
+          Move-Item -Path "dist\CheeseScope*.exe" -Destination "cheesescope-win-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.exe"
       - name: Upload development artifact
         if: github.event_name != 'release'
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: solversscope-win-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.exe
+          path: cheesescope-win-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.exe
       - name: "Release: Upload artifact"
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v3
         with:
-          files: solversscope-win-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.exe
+          files: cheesescope-win-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.exe
 
   build-mac:
     name: Build for macOS (${{ matrix.arch }})
-    needs: compile-solvers
+    needs: compile-cheesescope
     runs-on: macos-latest
 
     strategy:
@@ -354,22 +354,22 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
       - name: Prepare artifact
         run: |
-          mv dist/SolversScope-*.dmg solversscope-mac-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.dmg
+          mv dist/CheeseScope-*.dmg cheesescope-mac-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.dmg
       - name: Upload development artifact
         if: github.event_name != 'release'
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: solversscope-mac-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.dmg
+          path: cheesescope-mac-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.dmg
       - name: "Release: Upload artifact"
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v3
         with:
-          files: solversscope-mac-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.dmg
+          files: cheesescope-mac-${{ matrix.arch }}-${{ env.VERSION_SUFFIX }}.dmg
 
   build-linux:
     name: Build for Linux/${{ matrix.format }} (${{ matrix.arch.electronArch }})
-    needs: compile-solvers
+    needs: compile-cheesescope
     runs-on: ubuntu-latest
 
     strategy:
@@ -422,18 +422,18 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
       - name: Prepare artifact
         run: |
-          mv dist/*.${{ matrix.format }} solversscope-linux-${{ matrix.arch.electronArch }}-${{ env.VERSION_SUFFIX }}.${{ matrix.format }}
+          mv dist/*.${{ matrix.format }} cheesescope-linux-${{ matrix.arch.electronArch }}-${{ env.VERSION_SUFFIX }}.${{ matrix.format }}
       - name: Upload development artifact
         if: github.event_name != 'release'
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: solversscope-linux-${{ matrix.arch.electronArch }}-${{ env.VERSION_SUFFIX }}.${{ matrix.format }}
+          path: cheesescope-linux-${{ matrix.arch.electronArch }}-${{ env.VERSION_SUFFIX }}.${{ matrix.format }}
       - name: "Release: Upload artifact"
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v3
         with:
-          files: solversscope-linux-${{ matrix.arch.electronArch }}-${{ env.VERSION_SUFFIX }}.${{ matrix.format }}
+          files: cheesescope-linux-${{ matrix.arch.electronArch }}-${{ env.VERSION_SUFFIX }}.${{ matrix.format }}
 
   build-wpilib-win:
     name: "WPILib: Build for Windows (${{ matrix.arch }})"
@@ -482,20 +482,20 @@ jobs:
       - name: Prepare artifact
         run: |
           Set-Location -Path "dist\win*"
-          Move-Item -Path "SolversScope.exe" -Destination "SolversScope (WPILib).exe"
+          Move-Item -Path "CheeseScope.exe" -Destination "CheeseScope (WPILib).exe"
           Set-Location -Path "..\.."
-          Compress-Archive -Path "dist\win*\*" -DestinationPath "solversscope-wpilib-win-${{ matrix.arch }}.zip"
+          Compress-Archive -Path "dist\win*\*" -DestinationPath "cheesescope-wpilib-win-${{ matrix.arch }}.zip"
       - name: Upload development artifact
         if: github.event_name != 'release'
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: solversscope-wpilib-win-${{ matrix.arch }}.zip
+          path: cheesescope-wpilib-win-${{ matrix.arch }}.zip
       - name: "Release: Upload artifact"
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v3
         with:
-          files: solversscope-wpilib-win-${{ matrix.arch }}.zip
+          files: cheesescope-wpilib-win-${{ matrix.arch }}.zip
 
   build-wpilib-mac:
     name: "WPILib: Build for macOS (${{ matrix.arch }})"
@@ -550,22 +550,22 @@ jobs:
       - name: Prepare artifact
         run: |
           if [ "${{ matrix.arch }}" == "arm64" ]; then
-            mv dist/mac-arm64/SolversScope.app "SolversScope (WPILib).app"
+            mv dist/mac-arm64/CheeseScope.app "CheeseScope (WPILib).app"
           else
-            mv dist/mac/SolversScope.app "SolversScope (WPILib).app"
+            mv dist/mac/CheeseScope.app "CheeseScope (WPILib).app"
           fi
-          tar --no-mac-metadata --no-xattrs -zcvf solversscope-wpilib-mac-${{ matrix.arch }}.tar.gz "SolversScope (WPILib).app"
+          tar --no-mac-metadata --no-xattrs -zcvf cheesescope-wpilib-mac-${{ matrix.arch }}.tar.gz "CheeseScope (WPILib).app"
       - name: Upload development artifact
         if: github.event_name != 'release'
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: solversscope-wpilib-mac-${{ matrix.arch }}.tar.gz
+          path: cheesescope-wpilib-mac-${{ matrix.arch }}.tar.gz
       - name: "Release: Upload artifact"
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v3
         with:
-          files: solversscope-wpilib-mac-${{ matrix.arch }}.tar.gz
+          files: cheesescope-wpilib-mac-${{ matrix.arch }}.tar.gz
 
   build-wpilib-linux:
     name: "WPILib: Build for Linux (${{ matrix.arch }})"
@@ -604,20 +604,20 @@ jobs:
       - name: Prepare artifact
         run: |
           cd dist/linux*
-          mv solversscope solversscope-wpilib
-          zip -r ../../solversscope-wpilib-linux-${{ matrix.arch }}.zip ./*
+          mv cheesescope cheesescope-wpilib
+          zip -r ../../cheesescope-wpilib-linux-${{ matrix.arch }}.zip ./*
           cd ../..
       - name: Upload development artifact
         if: github.event_name != 'release'
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: solversscope-wpilib-linux-${{ matrix.arch }}.zip
+          path: cheesescope-wpilib-linux-${{ matrix.arch }}.zip
       - name: "Release: Upload artifact"
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v3
         with:
-          files: solversscope-wpilib-linux-${{ matrix.arch }}.zip
+          files: cheesescope-wpilib-linux-${{ matrix.arch }}.zip
 
   finalize-release:
     name: Finalize Release
@@ -636,7 +636,7 @@ jobs:
       - name: Publish AppArmor profile
         uses: softprops/action-gh-release@v3
         with:
-          files: solversscope.AppArmor
+          files: cheesescope.AppArmor
       - name: Edit release
         uses: irongut/EditRelease@v1.2.0
         with:

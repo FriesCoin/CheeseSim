@@ -128,7 +128,7 @@ export default class Field2dController implements TabController {
 
   /** Selects the default field based on whether the user prefers FTC. */
   private selectDefaultField() {
-    let prefersFTC = window.preferences?.prefersFTC ?? true; // SolversScope is FTC-first
+    let prefersFTC = window.preferences?.prefersFTC ?? true; // CheeseScope is FTC-first
     let primaryGroup = prefersFTC
       ? (this.FIELD_SELECT.lastElementChild as HTMLElement)
       : (this.FIELD_SELECT.firstElementChild as HTMLElement);
@@ -494,7 +494,7 @@ export default class Field2dController implements TabController {
 }
 
 /**
- * SolversScope: default to the current season's field (e.g. "Field2d_20262027FTCFieldV1" for
+ * CheeseScope: default to the current season's field (e.g. "Field2d_20262027FTCFieldV1" for
  * BIOBUZZ) rather than the generic Evergreen field. Picks the option whose id/name has the latest
  * season year; falls back to the first option.
  */

@@ -42,7 +42,7 @@ const MAX_RESULT = 1800;
 const MAX_LIBRARY = 5200;
 const MAX_ROWS = 12;
 /** Drawing data and per-item array entries: noise in a list of fields. */
-const HIDDEN = /\/\.|\/Mechanisms\/|\/\d+(\/|$)|\/length$|^\/SolversSim\/Anim\/|\/Pollen/;
+const HIDDEN = /\/\.|\/Mechanisms\/|\/\d+(\/|$)|\/length$|^\/CheeseSim\/Anim\/|\/Pollen/;
 const READABLE = [LoggableType.Number, LoggableType.Boolean, LoggableType.String];
 const TYPE_NAMES: { [type: number]: string } = {
   [LoggableType.Number]: "number",
@@ -364,7 +364,7 @@ export const ASK_TOOLS: AskTool[] = [
   },
   {
     name: "search_guide",
-    description: "Searches the guide for how to use SolversScope: its tabs, buttons and features.",
+    description: "Searches the guide for how to use CheeseScope: its tabs, buttons and features.",
     parameters: { search: { type: "STRING", description: "Words to look for, such as compare runs", required: true } },
     label: (args) => "Searched the guide for “" + String(args.search ?? "") + "”",
     run: (args, { guide }) => {

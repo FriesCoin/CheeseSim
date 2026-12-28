@@ -20,9 +20,9 @@ import TabType from "../shared/TabType";
 
 export const POLLEN_BY_ID_KEY = "RealOutputs/Field/PollenById";
 export const POLLEN_LIST_KEY = "RealOutputs/Field/Pollen";
-export const MASKED_POLLEN_KEY = "/SolversSim/Anim/Pollen";
+export const MASKED_POLLEN_KEY = "/CheeseSim/Anim/Pollen";
 /** The POLLEN list with the FLOWER pickups animated (flowerAnim.ts). */
-export const FLOWER_POLLEN_KEY = "/SolversSim/Anim/FlowerPollen";
+export const FLOWER_POLLEN_KEY = "/CheeseSim/Anim/FlowerPollen";
 const PARKED: [number, number, number] = [1e4, 1e4, -1000];
 
 /**

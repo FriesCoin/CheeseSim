@@ -1,4 +1,4 @@
-# Checks SolversScope on a real Windows machine: the Ask model's seal, the test suites and the Drive Sim.
+# Checks CheeseScope on a real Windows machine: the Ask model's seal, the test suites and the Drive Sim.
 # Runs by hand (Actions tab) or on a push to the windows-test branch.
 name: Windows checks
 
@@ -41,7 +41,7 @@ jobs:
         with:
           path: model
           key: gemma-fa401b55
-      - name: Get the model (Google's own file, the one SolversScope accepts)
+      - name: Get the model (Google's own file, the one CheeseScope accepts)
         if: steps.model.outputs.cache-hit != 'true'
         shell: bash
         timeout-minutes: 8

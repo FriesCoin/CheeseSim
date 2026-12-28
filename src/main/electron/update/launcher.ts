@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * The first code an installed SolversScope runs (package.json "main"; `npm start` goes straight to main.js). It runs the
+ * The first code an installed CheeseScope runs (package.json "main"; `npm start` goes straight to main.js). It runs the
  * newest update in the user's folder, or the code inside the installer. Updates can't change this file, so keep it small:
  * a mistake here can only be fixed with a new installer.
  */

@@ -1,8 +1,8 @@
-# 📸 Taking Cinematic Robot Shots with Claude Code & SolversScope MCP
+# 📸 Taking Cinematic Robot Shots with Claude Code & CheeseScope MCP
 
-SolversScope includes a built-in **Model Context Protocol (MCP)** server bridge in `tools/solverscope-mcp`. It lets an AI assistant such as **Claude Code** direct SolversScope's cinematic renderer: set up camera shots, look at preview frames, revise them, and render the final clip to an `.mp4`. It reads replays you already have (for example a robot-code sim log) and renders them offline; it does not run your robot code.
+CheeseScope includes a built-in **Model Context Protocol (MCP)** server bridge in `tools/cheesescope-mcp`. It lets an AI assistant such as **Claude Code** direct CheeseScope's cinematic renderer: set up camera shots, look at preview frames, revise them, and render the final clip to an `.mp4`. It reads replays you already have (for example a robot-code sim log) and renders them offline; it does not run your robot code.
 
-The full reference (setup, security model, every tool, coordinate conventions, known limits) is in [`tools/solverscope-mcp/README.md`](https://github.com/FTC-23511/SolversScope/blob/main/tools/solverscope-mcp/README.md).
+The full reference (setup, security model, every tool, coordinate conventions, known limits) is in [`tools/cheesescope-mcp/README.md`](https://github.com/FriesCoin/SolversScope/blob/main/tools/cheesescope-mcp/README.md).
 
 ---
 
@@ -11,11 +11,11 @@ The full reference (setup, security model, every tool, coordinate conventions, k
 From the repository root:
 
 ```bash
-cd tools/solverscope-mcp && npm install && npm run build      # build the bridge (once)
+cd tools/cheesescope-mcp && npm install && npm run build      # build the bridge (once)
 cd ../..
-claude mcp add --scope project --transport stdio solverscope -- node tools/solverscope-mcp/dist/index.js
+claude mcp add --scope project --transport stdio cheesescope -- node tools/cheesescope-mcp/dist/index.js
 npm run compile
-npx electron bundles/main.js --cinematic-server <path to a .rlog>   # start SolversScope with the command server on
+npx electron bundles/main.js --cinematic-server <path to a .rlog>   # start CheeseScope with the command server on
 ```
 
 The log must produce a 3D Field tab (BioBuzz sim logs add one automatically). You also need **ffmpeg with libx264** to render clips; previews work without it. The command server only listens on `127.0.0.1` and needs a per-launch token.
@@ -38,4 +38,4 @@ The assistant uses these tools: `get_scene`, `list_replays`, `load_replay`, `set
 
 - Renders are deterministic: frame `k` is drawn at exactly `start + k / fps`, and a preview matches the rendered frame.
 - Game pieces do not roll or spin in offline renders (positions are exact).
-- With the flag off, nothing listens and SolversScope behaves normally.
+- With the flag off, nothing listens and CheeseScope behaves normally.

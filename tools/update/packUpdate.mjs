@@ -1,5 +1,5 @@
 // Makes the signed update of the version in package.json: `npm run update:pack` (compiles first). Writes
-// dist/update/SolversScope-Update.json and SolversScope-Update-<version>.bin; `npm run update:publish` sends them out.
+// dist/update/CheeseScope-Update.json and CheeseScope-Update-<version>.bin; `npm run update:publish` sends them out.
 import crypto from "crypto";
 import fs from "fs";
 import { createRequire } from "module";
@@ -14,7 +14,7 @@ const read = (file) => fs.readFileSync(path.join(root, file));
 // Another version or folder only for tests
 const version = process.env.UPDATE_VERSION ?? JSON.parse(read("package.json")).version;
 const out = process.env.UPDATE_OUT ?? path.join(root, "dist/update");
-const keyFile = path.join(os.homedir(), ".config/solversscope/update-key.pem");
+const keyFile = path.join(os.homedir(), ".config/cheesescope/update-key.pem");
 
 const changed = changedParts();
 if (changed.length > 0) {
@@ -61,12 +61,12 @@ const data = zlib.gzipSync(Buffer.concat(contents), { level: 9 });
 const manifest = JSON.stringify({
   version,
   base: JSON.parse(read("src/main/electron/update/base.json")).base,
-  package: { name: `SolversScope-Update-${version}.bin`, size: data.length, sha256: sha256(data) },
+  package: { name: `CheeseScope-Update-${version}.bin`, size: data.length, sha256: sha256(data) },
   files: names.map((name, i) => ({ path: name, size: contents[i].length, sha256: sha256(contents[i]) }))
 });
 const signature = crypto.sign(null, Buffer.from(manifest, "utf-8"), fs.readFileSync(keyFile)).toString("base64");
 
 fs.mkdirSync(out, { recursive: true });
-fs.writeFileSync(path.join(out, `SolversScope-Update-${version}.bin`), data);
-fs.writeFileSync(path.join(out, "SolversScope-Update.json"), JSON.stringify({ manifest, signature }));
+fs.writeFileSync(path.join(out, `CheeseScope-Update-${version}.bin`), data);
+fs.writeFileSync(path.join(out, "CheeseScope-Update.json"), JSON.stringify({ manifest, signature }));
 console.log(`Update ${version}: ${names.length} files, ${(data.length / 1e6).toFixed(1)} MB, in ${out}`);

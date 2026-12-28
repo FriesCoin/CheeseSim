@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 export enum Distribution {
-  Solvers,
+  CheeseScope,
   WPILib,
   Lite,
   LiteDS

@@ -6,7 +6,7 @@
   at the root directory of this project.
 */
 
-// SolversScope boot screen: the icon's lens spins like a loading symbol, then the app is revealed. Hides when the
+// CheeseScope boot screen: the icon's lens spins like a loading symbol, then the app is revealed. Hides when the
 // animation has finished AND the page has loaded (or after a failsafe timeout).
 (function () {
   var screen = document.getElementById("boot-screen");

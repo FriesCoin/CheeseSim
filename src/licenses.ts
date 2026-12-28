@@ -13,8 +13,8 @@ window.addEventListener("load", () => {
     let moduleElement = document.createElement("div");
     moduleElement.classList.add("module-text");
     let moduleText = license.module;
-    if (IS_LITE && moduleText === "SolversScope") {
-      moduleText = "SolversScope Lite";
+    if (IS_LITE && moduleText === "CheeseScope") {
+      moduleText = "CheeseScope Lite";
     }
     moduleElement.innerText = moduleText;
     document.body.appendChild(moduleElement);
