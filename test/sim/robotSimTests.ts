@@ -8,7 +8,7 @@
 
 import { cellMouth } from "../../src/shared/physics/GamePresets";
 import { EMULATOR } from "../../src/shared/physics/RobotConstants";
-import { MOTORS } from "../../src/shared/physics/robotsim/MotorCatalog";
+import { MOTORS, SERVOS } from "../../src/shared/physics/robotsim/MotorCatalog";
 import {
   RobotSetup,
   emptySetup,
@@ -23,6 +23,12 @@ import {
 } from "../../src/shared/physics/robotsim/RobotSetup";
 import { HubOutput, RobotSim } from "../../src/shared/physics/robotsim/RobotSim";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
+import {
+  addSensors,
+  removeMissing,
+  setupQuestions,
+  unusedDevices
+} from "../../src/shared/physics/robotsim/setupQuestions";
 
 type Check = (name: string, ok: boolean, detail: string) => void;
 
@@ -539,6 +545,63 @@ export function robotSimTests(check: Check) {
         motorSpec(mergeSetup(old).devices[0])?.freeRpm === 500,
         ""
       );
+    }
+    {
+      // A team's own configuration on top of the ready-made robot, answered question by question
+      const mine = teamRobot();
+      Object.assign(mine, readRobotConfig(writeRobotConfig(mine)));
+      const rename: Record<string, string> = { launchMotor: "shooter", launchMotor2: "shooter2" };
+      for (const d of mine.devices) d.name = rename[d.name] ?? d.name;
+      mine.devices = mine.devices.filter((d) => !/turret|hood|stopper|pollinator|intake/i.test(d.name));
+      mine.sensors = [];
+      const before = setupQuestions(mine);
+      check(
+        "the drive wheels' motors are one question",
+        before.models[0].devices.length === 4 && before.models[0].label === "Drive motors",
+        before.models.map((q) => q.label).join()
+      );
+      const [first, second] = before.turnedBy.filter((q) => q.part.kind === "flywheel");
+      first.drive.device = "shooter";
+      second.drive.device = "shooter2";
+      check(
+        "motors that turn something aren't offered again",
+        unusedDevices(mine).every((d) => !d.name.startsWith("shooter")),
+        unusedDevices(mine)
+          .map((d) => d.name)
+          .join()
+      );
+      removeMissing(mine);
+      addSensors(mine);
+      for (const { devices, kind } of setupQuestions(mine).models)
+        for (const d of devices) d.model = kind === "motor" ? "gobilda-312" : SERVOS[0].id;
+      const after = setupQuestions(mine);
+      const ids = new Set(mine.mechanisms.map((m) => m.id));
+      const { balls } = mine;
+      const mentions = [...balls.rollers, ...balls.gates, balls.flower].map((r) => r.mechanism);
+      mentions.push(
+        balls.intakeRoller,
+        ...Object.values(balls.shooter)
+          .filter((v) => typeof v === "string" && ids.has(v))
+          .map(String)
+      );
+      check(
+        "after the last answer nothing is left to ask, and removed parts are gone everywhere",
+        after.turnedBy.length + after.models.length + after.sensors.length === 0 &&
+          mine.mechanisms.length === 5 &&
+          mentions.every((id) => id === "" || ids.has(id)) &&
+          balls.shooter.turret === "" &&
+          balls.shooter.flywheel !== "",
+        mine.mechanisms.map((m) => m.name).join() + "; " + setupProblems(mine).join(" | ")
+      );
+      const sim = new RobotSim(mergeSetup(JSON.parse(JSON.stringify(mine))), START);
+      sim.setOutputs(
+        outputs(
+          4,
+          [0, 1, 2, 3].map((port) => [0, port, 1])
+        )
+      );
+      sim.advance(1);
+      check("and that robot runs", Number.isFinite(sim.view().pose[0]), "");
     }
     check(
       "the team robot has nothing left to set up",

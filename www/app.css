@@ -420,6 +420,11 @@ main {
   border-radius: var(--cs-r);
 }
 
+.problems .note,
+.problems .buttons {
+  margin: 7px 0 3px;
+}
+
 .problems.ok {
   background-color: var(--cs-go-soft);
 }

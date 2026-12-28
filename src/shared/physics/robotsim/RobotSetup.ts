@@ -580,8 +580,11 @@ export function writeRobotConfig(setup: RobotSetup): string {
 
 // ------------------------------------------------------------------------------------------------ Checks
 
-/** Things still missing before the robot can work, in plain words (shown in the Hardware panel). */
-export function setupProblems(setup: RobotSetup): string[] {
+/**
+ * Things still missing before the robot can work, in plain words (shown in the Hardware panel).
+ * @param asked - Leave out what setupQuestions() asks about.
+ */
+export function setupProblems(setup: RobotSetup, asked = false): string[] {
   const out: string[] = [];
   const byName = new Map(setup.devices.map((d) => [d.name, d]));
   if (setup.devices.length === 0) out.push("No devices yet. Import your robot configuration or add devices.");
@@ -590,7 +593,7 @@ export function setupProblems(setup: RobotSetup): string[] {
     ["servo", "servo", servoSpec]
   ] as const) {
     const unknown = setup.devices.filter((d) => deviceClass(d.tag) === cls && spec(d) === null).map((d) => d.name);
-    if (unknown.length > 0)
+    if (unknown.length > 0 && !asked)
       out.push(
         "Say which " + what + " these are, under Ports (they won't turn until you do): " + unknown.join(", ") + "."
       );
@@ -609,7 +612,7 @@ export function setupProblems(setup: RobotSetup): string[] {
     for (const d of m.drives) {
       if (d.device === "") continue;
       const device = byName.get(d.device);
-      if (device === undefined)
+      if (device === undefined && !asked)
         out.push('"' + m.name + '" uses "' + d.device + "\", which isn't in the configuration.");
       const other = used.get(d.device);
       if (other !== undefined) out.push('"' + d.device + '" turns both "' + other + '" and "' + m.name + '".');
@@ -624,7 +627,7 @@ export function setupProblems(setup: RobotSetup): string[] {
       out.push('"' + d.name + "\" isn't connected to a mechanism: it will spin without moving anything.");
     }
     const kind = sensorKindFor(d.tag);
-    if (kind !== null && !setup.sensors.some((s) => s.device === d.name)) {
+    if (kind !== null && !asked && !setup.sensors.some((s) => s.device === d.name)) {
       out.push('"' + d.name + "\" isn't set up under Sensors: it will read nothing.");
     }
   }

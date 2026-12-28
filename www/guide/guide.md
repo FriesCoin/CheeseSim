@@ -126,7 +126,11 @@ The simulator has to know how your robot is built. It starts with a ready-made r
 Seattle Solvers. To start from something else, use the
 **Copy settings…** list: a configuration in your project, a file, or **An empty robot**.
 
-The box at the top lists what is **still to do**. Then work down the page:
+**The quickest way:** pick your project's configuration there. Wheels find their motors by name ("leftFront", "BR"), and the box at the
+top asks the rest: what turns each part, which motor models you have, and which sensors to set up. **My robot doesn't have these**
+removes the parts you don't have. When the box is green, your robot is ready to drive.
+
+To check or change the numbers, work down the page:
 
 1. **Ports:** every motor, servo and sensor, its name in your code, and the port it's plugged into. For each motor and
    servo, pick its **model**. That fills in its RPM, gearbox, encoder counts, torque and current. If yours isn't listed or a

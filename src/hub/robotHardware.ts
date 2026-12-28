@@ -32,6 +32,7 @@ import {
   setupProblems
 } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
+import { addSensors, removeMissing, setupQuestions, unusedDevices } from "../shared/physics/robotsim/setupQuestions";
 
 type Option = [value: string | number | boolean, label: string];
 
@@ -100,16 +101,70 @@ export default class RobotHardwarePanel {
 
   private showProblems() {
     if (this.problems === null) return;
-    const list = setupProblems(this.host.setup());
-    this.problems.replaceChildren();
+    const setup = this.host.setup();
+    const list = setupProblems(setup, true);
+    const { turnedBy, models, sensors } = setupQuestions(setup);
+    const count = list.length + turnedBy.length + models.length + sensors.length;
+    const box = this.problems;
+    box.replaceChildren();
     const title = document.createElement("b");
-    title.textContent = list.length === 0 ? "✓ Everything is connected" : "Still to do (" + list.length + ")";
-    this.problems.appendChild(title);
-    this.problems.classList.toggle("ok", list.length === 0);
+    title.textContent = count === 0 ? "✓ Everything is connected" : "Still to do (" + count + ")";
+    box.appendChild(title);
+    box.classList.toggle("ok", count === 0);
+    /** A list to choose an answer from. */
+    const ask = (label: string, options: Option[], help: string, answered: (answer: string) => void) => {
+      const on = { answer: "" };
+      this.select(box, label, on, "answer", [["", "choose…"], ...options], help);
+      box.lastElementChild!.addEventListener("change", () => {
+        if (on.answer === "") return;
+        answered(on.answer);
+        this.changed(true);
+      });
+    };
+
+    if (turnedBy.length > 0) {
+      this.note(box, "What turns these on your robot?");
+      const free = unusedDevices(setup).map((d) => [d.name, d.name] as Option);
+      for (const { label, drive } of turnedBy) {
+        ask(label, free, "It was " + drive.device + " before", (name) => (drive.device = name));
+      }
+      this.buttons(box, [
+        "My robot doesn't have " + (turnedBy.length > 1 ? "these" : "this"),
+        "Removes what is in this list from the robot",
+        () => {
+          removeMissing(setup);
+          this.changed(true);
+        }
+      ]);
+    }
+    if (models.length > 0) {
+      this.note(box, "Which model are these? They don't turn until you say.");
+      for (const { label, kind, devices } of models) {
+        const specs: (MotorSpec | ServoSpec)[] = kind === "motor" ? MOTORS : SERVOS;
+        ask(
+          label,
+          specs.map((m) => [m.id, m.name]),
+          devices.map((d) => d.name).join(", "),
+          (model) => devices.forEach((d) => Object.assign(d, { model, spec: null }))
+        );
+      }
+    }
+    if (sensors.length > 0) {
+      this.note(box, "Your code can't read these yet: " + sensors.map((d) => d.name).join(", ") + ".");
+      this.buttons(box, [
+        "Set " + (sensors.length > 1 ? "them" : "it") + " up",
+        "Gives them the usual settings. Check where they are on your robot under Sensors",
+        () => {
+          addSensors(setup);
+          this.open.add("sensors");
+          this.changed(true);
+        }
+      ]);
+    }
     for (const text of list) {
       const line = document.createElement("div");
       line.textContent = "• " + text;
-      this.problems.appendChild(line);
+      box.appendChild(line);
     }
   }
 

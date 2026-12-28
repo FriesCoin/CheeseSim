@@ -323,6 +323,8 @@ export default class DriveSim {
         }
         const setup = { ...this.config.setup, ...read };
         const wheels = linkWheels(setup);
+        // The sensors of the robot it was before
+        setup.sensors = setup.sensors.filter((s) => read.devices.some((d) => d.name === s.device));
         this.useSetup(setup);
         this.addLog(["Read " + read.devices.length + " devices from " + m.name + ".xml", ...wheels].join("\n"), false);
         this.opState = null;
