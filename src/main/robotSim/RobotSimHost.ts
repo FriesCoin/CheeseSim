@@ -69,6 +69,9 @@ function javaVersion(java: string): number {
   }
 }
 
+/** Exit code of the Java side: FTC Dashboard couldn't start (Runner.startWithoutDashboard). */
+const NO_DASHBOARD = 5;
+
 /** Finds the FTC project at (or just above) a folder, its app module and the robot configurations in it. */
 export function readProject(folder: string): {
   root: string;
@@ -377,7 +380,7 @@ export class RobotSimHost {
 
   // ------------------------------------------------------------------------------------------ The robot code's process
 
-  private launch(java: string) {
+  private launch(java: string, dashboard = true) {
     const run = this.run;
     this.status("starting", "Starting your robot code…");
     if (this.sim === null) this.applySetup(this.setup, this.start);
@@ -397,7 +400,8 @@ export class RobotSimHost {
         "RT " + this.runtime + path.sep,
         "STORAGE " + storage,
         "CONFIG " + config,
-        "OPTIONS " + options
+        "OPTIONS " + options,
+        ...(dashboard ? [] : ["NO_DASHBOARD 1"])
       ].join("\n") + "\n"
     );
     const asm = this.paths("EXTRA").find((file) => path.basename(file).startsWith("asm-")) ?? "";
@@ -444,6 +448,7 @@ export class RobotSimHost {
       this.outputs = null;
       this.sim?.setOutputs(null);
       this.send({ t: "dash", list: [] });
+      if (code === NO_DASHBOARD) return this.launch(java, false);
       this.send({ t: "state", s: "stopped", name: this.opMode?.name ?? "" });
       if (!fatal) this.status("error", "The robot code's process stopped (code " + code + ").", errors);
       else if (this.stuck) {

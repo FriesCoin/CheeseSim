@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.*;
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.cheesescope.sim.boot.Boot;
 
 /** Stand-ins for the parts of the phone/Control Hub app that don't exist on a computer. */
@@ -105,6 +106,27 @@ public final class Fakes {
         }
         apkWritten = true;
         return file;
+    }
+
+    public static Object dashboard() throws ClassNotFoundException {
+        return make(Class.forName("com.acmerobotics.dashboard.FtcDashboard", false, Boot.loader));
+    }
+
+    /** A Telemetry that shows nothing. */
+    public static Object telemetry() {
+        return made.computeIfAbsent(Telemetry.class, Fakes::silent);
+    }
+
+    private static Object silent(Class<?> type) {
+        return Proxy.newProxyInstance(Boot.loader, new Class<?>[] {type}, (proxy, method, args) -> {
+            Class<?> r = method.getReturnType();
+            if (method.getName().equals("equals")) return proxy == args[0];
+            if (r == boolean.class) return true;
+            if (r == int.class) return 0;
+            if (r == String.class) return "";
+            if (r.isInstance(proxy)) return proxy;
+            return r.isInterface() ? silent(r) : null;
+        });
     }
 
     /** Saved settings, kept in memory while the sim runs. */

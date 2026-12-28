@@ -17,7 +17,8 @@ import java.util.*;
  *
  * Arguments: a text file with one "KEY value" per line. RT (the compiled runtime classes), CLASSES (the team's classes),
  * JAR (a library), EXTRA (the real org.json and asm), BOOT (android.jar, whose methods only throw), ASSETS, STORAGE (a
- * folder that plays the Robot Controller's SD card), CONFIG (the robot configuration XML), OPTIONS (a JSON file).
+ * folder that plays the Robot Controller's SD card), CONFIG (the robot configuration XML), OPTIONS (a JSON file), NO_DASHBOARD
+ * (FTC Dashboard couldn't start the last time).
  */
 public final class Boot {
     /** The real standard output: messages to CheeseScope. System.out is given to the robot code's prints. */

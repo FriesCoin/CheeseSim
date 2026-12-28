@@ -31,6 +31,13 @@ public final class SimClassLoader extends URLClassLoader {
             new HashSet<>(Arrays.asList("start", "stop", "run", "onRegister", "onEnablePanels", "onDisablePanels"));
     /** An abstract class of Android's that something has to be an instance of. */
     private static final String PACKAGES = "android/content/pm/PackageManager";
+    /** FTC Dashboard, when it couldn't start: its telemetry calls do nothing, so the robot code runs without it. */
+    private static final String DASHBOARD = "com/acmerobotics/dashboard/FtcDashboard";
+    /**
+     * Sinister (Dairy, Sloth) puts its own list of OpModes in the SDK's place on a robot, and newer Panels reads that one. It
+     * isn't started here: this list is given our OpModes.
+     */
+    private static final String SINISTER_OP_MODES = "dev/frozenmilk/sinister/sdk/opmodes/SinisterRegisteredOpModes";
     private static final String WEB_SERVER = "fi/iki/elonen/NanoHTTPD";
     private final Set<String> bootUrls = new HashSet<>();
     private final Map<String, Set<String>> shims = new HashMap<>();
@@ -160,6 +167,7 @@ public final class SimClassLoader extends URLClassLoader {
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         boolean off = SWITCHED_OFF.contains(owner);
+        boolean mute = owner.equals(DASHBOARD) && Boot.arg("NO_DASHBOARD") != null;
         Set<String> shim = androidStub || SDK_SHIMS.contains(owner) ? shimMethods(owner) : Collections.emptySet();
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
             @Override
@@ -172,6 +180,37 @@ public final class SimClassLoader extends URLClassLoader {
                 int access = owner.equals(PACKAGES) ? flags & ~Opcodes.ACC_ABSTRACT : flags;
                 boolean hasCode = (access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0;
                 boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
+                if (owner.equals(SINISTER_OP_MODES) && name.equals("<clinit>")) {
+                    MethodVisitor out = super.visitMethod(access, name, desc, sig, ex);
+                    out.visitCode();
+                    out.visitLdcInsn(Type.getObjectType(owner));
+                    out.visitMethodInsn(Opcodes.INVOKESTATIC, "org/cheesescope/sim/rt/Fakes", "make", "(Ljava/lang/Class;)Ljava/lang/Object;", false);
+                    out.visitTypeInsn(Opcodes.CHECKCAST, owner);
+                    out.visitFieldInsn(Opcodes.PUTSTATIC, owner, "INSTANCE", "L" + owner + ";");
+                    out.visitInsn(Opcodes.RETURN);
+                    out.visitMaxs(0, 0);
+                    out.visitEnd();
+                    return null;
+                }
+                if (owner.equals(SINISTER_OP_MODES) && (name + desc).equals("getOpModes()Ljava/util/List;")) {
+                    MethodVisitor out = super.visitMethod(access, name, desc, sig, ex);
+                    out.visitCode();
+                    out.visitMethodInsn(Opcodes.INVOKESTATIC, "org/cheesescope/sim/rt/Runner", "opModes", desc, false);
+                    out.visitInsn(Opcodes.ARETURN);
+                    out.visitMaxs(0, 0);
+                    out.visitEnd();
+                    return null;
+                }
+                if (mute && hasCode) {
+                    if (name.equals("<clinit>")) return null;
+                    if (!name.equals("<init>")) {
+                        MethodVisitor out = super.visitMethod(access, name, desc, sig, ex);
+                        if (desc.endsWith(")L" + DASHBOARD + ";")) callFake(out, "dashboard", DASHBOARD);
+                        else if (desc.endsWith("/Telemetry;")) callFake(out, "telemetry", "org/firstinspires/ftc/robotcore/external/Telemetry");
+                        else emptyBody(out, desc);
+                        return null;
+                    }
+                }
                 if (off && hasCode && SWITCHES.contains(name)) {
                     emptyBody(super.visitMethod(access, name, desc, sig, ex), desc);
                     return null;
@@ -249,6 +288,15 @@ public final class SimClassLoader extends URLClassLoader {
             }
         }, 0);
         return writer.toByteArray();
+    }
+
+    private static void callFake(MethodVisitor out, String method, String type) {
+        out.visitCode();
+        out.visitMethodInsn(Opcodes.INVOKESTATIC, "org/cheesescope/sim/rt/Fakes", method, "()Ljava/lang/Object;", false);
+        out.visitTypeInsn(Opcodes.CHECKCAST, type);
+        out.visitInsn(Opcodes.ARETURN);
+        out.visitMaxs(0, 0);
+        out.visitEnd();
     }
 
     private static void emptyBody(MethodVisitor out, String desc) {

@@ -61,6 +61,13 @@ public final class Runner implements SimOpModeHost.Listener {
         System.exit(2);
     }
 
+    /** CheeseScope starts the code again, with FTC Dashboard's calls doing nothing. */
+    static void startWithoutDashboard() {
+        Link.log(5, "Drive Sim", "FTC Dashboard couldn't start here, so your code runs without it. The reason is in the lines above.");
+        Link.flushLog();
+        Runtime.getRuntime().halt(5);
+    }
+
     static String trace(Throwable e) {
         StringWriter text = new StringWriter();
         e.printStackTrace(new PrintWriter(text));
@@ -76,7 +83,13 @@ public final class Runner implements SimOpModeHost.Listener {
         AppUtil.onApplicationStart(app);
         AppUtil.CONFIG_FILES_DIR.mkdirs();
         Activity activity = Fakes.make(Activity.class);
-        for (String field : new String[] {"rootActivity", "currentActivity"}) set(AppUtil.class, AppUtil.getInstance(), field, activity);
+        for (String field : new String[] {"rootActivity", "currentActivity"}) {
+            try {
+                set(AppUtil.class, AppUtil.getInstance(), field, activity);
+            } catch (ReflectiveOperationException e) {
+                Link.log(3, "Drive Sim", "This SDK has no " + field); // Only dashboards use it
+            }
+        }
         ClassScan.run();
         ConfigurationTypeManager types = ConfigurationTypeManager.getInstance();
         types.filterAllClassesStart();

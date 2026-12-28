@@ -90,7 +90,7 @@ final class ClassScan {
                 if (desc.endsWith("/eventloop/opmode/Disabled;")) is[1] = true;
                 if (desc.contains("/hardware/configuration/")) is[2] = true;
                 boolean auto = desc.endsWith("/eventloop/opmode/Autonomous;");
-                if (!auto && !desc.endsWith("/eventloop/opmode/TeleOp;")) return null;
+                if (!auto && !desc.endsWith("/eventloop/opmode/TeleOp;") && !desc.endsWith("/eventloop/opmode/Utility;")) return null;
                 is[0] = true;
                 entry.auto = auto;
                 return new AnnotationVisitor(Opcodes.ASM9) {
@@ -105,8 +105,8 @@ final class ClassScan {
 
             @Override
             public MethodVisitor visitMethod(int access, String method, String methodDesc, String sig, String[] ex) {
-                // The SDK's own aren't for a computer
-                if (sdk || (access & Opcodes.ACC_STATIC) == 0) return null;
+                // The SDK's own aren't for a computer, and Sinister would take over loading the code
+                if (sdk || name.startsWith("dev.frozenmilk.sinister.") || (access & Opcodes.ACC_STATIC) == 0) return null;
                 return new MethodVisitor(Opcodes.ASM9) {
                     @Override
                     public AnnotationVisitor visitAnnotation(String desc, boolean visible) {

@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.*;
 import com.qualcomm.robotcore.robocol.TelemetryMessage;
 import java.util.*;
 import java.util.concurrent.*;
+import org.cheesescope.sim.rt.Link;
 import org.firstinspires.ftc.robotcore.internal.opmode.OpModeServices;
 
 /**
@@ -55,8 +56,8 @@ public final class SimOpModeHost {
         stopped.hardwareMap = map;
         manager.setActiveOpMode(stopped, OpModeManagerImpl.DEFAULT_OP_MODE_NAME);
         List<OpModeManagerNotifier.Notifications> all = listeners();
-        for (OpModeManagerNotifier.Notifications n : all) n.onOpModePreInit(stopped);
-        for (OpModeManagerNotifier.Notifications n : all) n.onOpModePreStart(stopped);
+        tell(all, n -> n.onOpModePreInit(stopped));
+        tell(all, n -> n.onOpModePreStart(stopped));
     }
 
     public void setHardwareMap(HardwareMap map) {
@@ -91,14 +92,14 @@ public final class SimOpModeHost {
         manager.setActiveOpMode(opMode, name);
         manager.resetHardwareForOpMode();
         opMode.resetRuntime();
-        for (OpModeManagerNotifier.Notifications n : notified()) n.onOpModePreInit(opMode);
+        tell(notified(), n -> n.onOpModePreInit(opMode));
         opMode.internalInit();
         listener.state("init", name, null);
     }
 
     public void start() {
         if (active == null || running) return;
-        for (OpModeManagerNotifier.Notifications n : notified()) n.onOpModePreStart(active);
+        tell(notified(), n -> n.onOpModePreStart(active));
         if (!check()) return;
         active.internalStart();
         running = true;
@@ -156,6 +157,17 @@ public final class SimOpModeHost {
         return false;
     }
 
+    /** A library that fails here doesn't take the robot down with it. */
+    private static void tell(List<OpModeManagerNotifier.Notifications> listeners, java.util.function.Consumer<OpModeManagerNotifier.Notifications> what) {
+        for (OpModeManagerNotifier.Notifications n : listeners) {
+            try {
+                what.accept(n);
+            } catch (Throwable e) {
+                Link.log(6, "Drive Sim", n.getClass().getName() + " failed: " + e);
+            }
+        }
+    }
+
     private List<OpModeManagerNotifier.Notifications> listeners() {
         List<OpModeManagerNotifier.Notifications> all = new ArrayList<>();
         synchronized (manager.listeners) {
@@ -207,7 +219,7 @@ public final class SimOpModeHost {
                 error = e;
             }
         }
-        for (OpModeManagerNotifier.Notifications n : notified()) n.onOpModePostStop(stopping);
+        tell(notified(), n -> n.onOpModePostStop(stopping));
         for (RobotCoreLynxModule m : map.getAll(RobotCoreLynxModule.class)) m.attemptFailSafeAndIgnoreErrors();
         idle();
         listener.state("stopped", name, error);

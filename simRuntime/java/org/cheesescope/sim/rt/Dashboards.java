@@ -39,14 +39,23 @@ final class Dashboards {
 
     /** Before the hardware is set up: libraries' own start-up, and the OpModes that code registers itself. */
     static void create(Context context) {
-        call("OnCreate", context);
+        boolean muted = Boot.arg("NO_DASHBOARD") != null;
+        if (!muted) call("OnCreate", context);
+        String dashboard = KNOWN[0][0];
+        if (!muted && ClassScan.classNames.contains(dashboard)) {
+            try {
+                if (Class.forName(dashboard, true, Boot.loader).getMethod("getInstance").invoke(null) == null) Runner.startWithoutDashboard();
+            } catch (Throwable e) {
+                Runner.startWithoutDashboard();
+            }
+        }
         call("OpModeRegistrar", new OpModeList());
         ClassScan.opModes.sort(Comparator.comparing(o -> o.name));
     }
 
     /** Once the robot is ready to run. */
     static void connect(Context context, OpModeManagerImpl manager) {
-        if (ClassScan.hooks.isEmpty()) return;
+        if (ClassScan.hooks.isEmpty() || Boot.arg("NO_DASHBOARD") != null) return;
         try {
             FtcEventLoop loop = Fakes.allocate(FtcEventLoop.class);
             for (Class<?> c = FtcEventLoop.class; c != null; c = c.getSuperclass()) {
