@@ -87,10 +87,14 @@ export const LOOSE_BALLS = {
  */
 export const FEED = {
   source: "estimate: nobody has filmed a burst yet",
-  /** A full robot empties itself this fast at most, however fast its rollers spin: from there on they only slip on the balls. */
+  /**
+   * A full robot empties itself this fast, however fast its rollers spin: from there on they only slip on the balls. Only where the
+   * Hardware page starts: a team types in its own, as high as it likes.
+   */
   ballsPerSecond: 6,
-  /** How quickly slipping rollers bring a ball up to speed (in/s^2): 400 takes a little over half an inch to reach 22 in/s. */
+  /** How quickly slipping rollers bring a ball up to speed (in/s^2), and in what way at the latest, however fast that is (in). */
   gripInPerSec2: 400,
+  gripIn: 0.6,
   /** How quickly a ball stops where no roller touches it and no other ball pushes it (in/s^2). */
   coastInPerSec2: 150,
   /** Balls in a row turn against each other where they touch: each one more slows all of them by this share. */
@@ -100,9 +104,7 @@ export const FEED = {
   /** What it takes a roller to move one ball or to slip on it (N at its surface). */
   dragNewtons: 1,
   /** How far around the flywheel a ball goes, from the first touch until it leaves the hood (deg). */
-  wrapDeg: 90,
-  /** Two balls never leave closer together than this (s), whatever numbers a team types in. */
-  leastBetweenShotsSec: 0.09
+  wrapDeg: 90
 };
 
 // ------------------------------------------------------------------------------------------------ Drive Sim (robot emulator)

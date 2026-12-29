@@ -9,7 +9,6 @@
  * way through the robot, weight and battery (RobotSetup.ts). It says how the robot is built, never what it does.
  */
 
-import { FEED } from "../shared/physics/RobotConstants";
 import { ENCODERS, MOTORS, MotorSpec, ODOMETRY_PODS, SERVOS, ServoSpec } from "../shared/physics/robotsim/MotorCatalog";
 import {
   DEVICE_TAGS,
@@ -1684,16 +1683,7 @@ export default class RobotHardwarePanel {
     this.num(section, "Preloaded", b, "preload", "balls", "", 0);
     const pace =
       "How fast your robot empties itself with the rollers at full speed. An estimate: film your robot shooting and count";
-    this.num(
-      section,
-      "Shoots up to",
-      b,
-      "pace",
-      "balls a second",
-      pace,
-      0.5,
-      Math.floor(1 / FEED.leastBetweenShotsSec)
-    );
+    this.num(section, "Shoots up to", b, "pace", "balls a second", pace, 0.5);
     const intake = this.group(section, "ballsIn", "Intake");
     this.select(intake, "Roller", b, "intakeRoller", rollers, "What pulls balls in");
     this.num(intake, "Reaches from", b, "intakeFrom", "in ahead");

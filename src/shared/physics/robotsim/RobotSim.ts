@@ -309,8 +309,6 @@ export class RobotSim {
   private cameraNoise: Random;
   private feedNoise: Random;
   private exitSpeed = 0;
-  /** When the last ball left the flywheel (s). */
-  private lastShot = -Infinity;
   private shots: ShotRecord[] = [];
   private shotCount = 0;
   private touching = false;
@@ -1203,7 +1201,7 @@ export class RobotSim {
 
   /**
    * Moves the balls in the robot. Rollers push them by friction: a ball needs a moment to get up to speed, a fast roller mostly slips on it,
-   * and balls in a row rub against each other. The first one at the flywheel goes around it, one at a time.
+   * and balls in a row rub against each other. The first one at the flywheel goes around it, the next as soon as there is room behind it.
    */
   private moveBalls(dt: number) {
     const { path } = this;
@@ -1227,8 +1225,8 @@ export class RobotSim {
       let grip = FEED.coastInPerSec2;
       let want = 0;
       if (feed !== null) {
-        grip = FEED.gripInPerSec2;
         want = this.pathSpeed(0, feed, row) * ball.grip;
+        grip = Math.max(FEED.gripInPerSec2, want ** 2 / (2 * FEED.gripIn));
         feed.roller.ballDrag += FEED.dragNewtons * feed.roller.radius;
       }
       ball.v += Math.max(-grip * dt, Math.min(grip * dt, want - ball.v));
@@ -1236,6 +1234,7 @@ export class RobotSim {
       // Where nothing else moves it, the next ball pushes it along
       if (feed === null && behind !== undefined && touches(i + 1)) ball.v = Math.max(ball.v, behind.v);
       let to = ball.s + ball.v * dt;
+      const came = ball.v;
       if (ball.v > 0) {
         let end = this.wayEnds(ball.s, diameterOf(ball));
         if (ahead !== undefined && ahead.s - gap(ahead, ball) < end) {
@@ -1250,7 +1249,8 @@ export class RobotSim {
       ball.s = to;
       // Into line with the others, once it is its turn
       if (ball.s > -POLLEN_DIAMETER_IN / 2) ball.off = ball.off.map((v) => v * (1 - dt / 0.05)) as Vector3;
-      if (i === 0 && ball.s >= this.pathLength - 1e-6) this.takeByWheel(ball);
+      const isFree = ahead === undefined || (ahead.shot !== null && ahead.s - ball.s >= gap(ahead, ball) - 1e-6);
+      if (isFree && ball.s >= this.pathLength - 1e-6) this.takeByWheel(ball, came);
       else if (ball.v < 0 && ball.s < -0.01) {
         path.splice(i--, 1);
         this.dropAtIntake(-ball.v, ball.nectar, ball.off[1]);
@@ -1265,8 +1265,8 @@ export class RobotSim {
     return ((wheel?.radius ?? 0) / IN + diameterOf(ball) / 2) * FEED.wrapDeg * DEG;
   }
 
-  /** The first ball is at the flywheel. It goes in if the wheel is fast enough to take it and the one before is out. */
-  private takeByWheel(ball: PathBall) {
+  /** This ball came to the flywheel at that speed (in/s). It goes in if the wheel is fast enough to take it. */
+  private takeByWheel(ball: PathBall, came: number) {
     const g = this.setup.balls.shooter;
     const wheel = this.byId.get(g.flywheel);
     if (wheel === undefined) return;
@@ -1274,9 +1274,8 @@ export class RobotSim {
     if (surface < EMULATOR.minLaunchSpeedMps) return;
     const out = ((surface / 2) * g.efficiency) / IN;
     // It speeds up evenly from how it came in to how it leaves
-    const seconds = (2 * this.wrapLength(ball)) / (ball.v + out);
-    if (this.time + seconds < this.lastShot + FEED.leastBetweenShotsSec) return;
-    ball.shot = { surface, from: ball.v, to: out, t: this.time, seconds };
+    const seconds = (2 * this.wrapLength(ball)) / (came + out);
+    ball.shot = { surface, from: came, to: out, t: this.time, seconds };
   }
 
   /** Moves a ball on between the flywheel and the hood. True once it has left. */
@@ -1398,7 +1397,6 @@ export class RobotSim {
         time: 0
       }
     });
-    this.lastShot = this.time;
     this.fired++;
     this.exitSpeed = speed;
   }

@@ -163,7 +163,7 @@ export interface BallPath {
   nectar: boolean;
   /** Balls loaded before the match. */
   preload: number;
-  /** A full robot shoots this many balls a second at most, however fast its rollers spin. */
+  /** A full robot shoots this many balls a second, however fast its rollers spin. (No limit: it is the team's number) */
   pace: number;
   /** Pickup zone on the floor (in, ahead of the pose point) and the roller that pulls balls in. */
   intakeFrom: number;

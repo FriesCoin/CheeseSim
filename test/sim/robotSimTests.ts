@@ -700,6 +700,17 @@ export function robotSimTests(check: Check) {
       fast.held === 4 && fast.shots.length === 4 && within(fast.between, 0.1, 0.2),
       ms(fast.between)
     );
+    // A team's own number has no limit
+    for (const pace of [15, 40]) {
+      const setup = fastFeed();
+      setup.balls.pace = pace;
+      const { held, between } = burst(setup, 3200);
+      check(
+        "a robot that shoots up to " + pace + " balls a second does",
+        held === 4 && between.length === 3 && within(between, 0.7 / pace, 1.6 / pace),
+        ms(between)
+      );
+    }
     const ready = burst(team, 5500);
     check(
       "the ready-made robot's come 0.2 to 0.3 s apart",
