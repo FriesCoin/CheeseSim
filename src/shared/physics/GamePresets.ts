@@ -268,16 +268,23 @@ export function hiveAngleFor(upCell: HiveCell): number {
 }
 
 const solidsCache = new Map<string, FieldSolid[]>();
+/** The frame never moves. */
+let frameSolids: FieldSolid[] | null = null;
+/** The last answer: mostly nothing has moved since. */
+let last = { red: NaN, blue: NaN, solids: [] as FieldSolid[] };
 
 /** Both HIVEs and the frame at these bar angles (rad, + raises the rear CELL). Shared: don't change the result. */
 export function hiveSolids(angles: { red: number; blue: number }): FieldSolid[] {
+  if (angles.red === last.red && angles.blue === last.blue) return last.solids;
   const key = angles.red.toFixed(4) + "," + angles.blue.toFixed(4);
   let solids = solidsCache.get(key);
   if (solids === undefined) {
-    solids = [...hiveBarSolids("red", angles.red), ...hiveBarSolids("blue", angles.blue), ...hiveFrameSolids()];
+    frameSolids ??= hiveFrameSolids();
+    solids = [...hiveBarSolids("red", angles.red), ...hiveBarSolids("blue", angles.blue), ...frameSolids];
     if (solidsCache.size > 200) solidsCache.clear();
     solidsCache.set(key, solids);
   }
+  last = { red: angles.red, blue: angles.blue, solids };
   return solids;
 }
 

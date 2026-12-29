@@ -13,7 +13,7 @@
  * Everything is in the sim frame, metres. A piece is a sphere (POLLEN 2.8 in, NECTAR 3.6 in). Pure functions: no DOM, no log.
  */
 
-import { FieldSolid, solidContact } from "./FieldSolids";
+import { FieldSolid, boxAround, solidContact } from "./FieldSolids";
 import { GAME_PIECES, LOOSE_BALLS } from "./RobotConstants";
 
 const IN = 0.0254;
@@ -326,6 +326,10 @@ export function stepPieces(
   fastest += GRAVITY * dt;
   const steps = Math.min(MAX_STEPS, Math.max(1, Math.ceil(dt / MAX_SUBSTEP), Math.ceil((fastest * dt) / MAX_TRAVEL)));
   const h = dt / steps;
+  // Most balls are nowhere near the HIVEs
+  const { min, max } = boxAround(elements);
+  const far = ({ x, y, z }: FieldPiece, r: number) =>
+    x < min[0] - r || x > max[0] + r || y < min[1] - r || y > max[1] + r || z < min[2] - r || z > max[2] + r;
   for (let step = 0; step < steps; step++) {
     for (const p of pieces) {
       const r = pieceRadius(p);
@@ -360,7 +364,7 @@ export function stepPieces(
       }
       for (const p of pieces) {
         for (const box of solids) collideSolid(p, box);
-        for (const solid of elements) collideElement(p, solid);
+        if (!far(p, pieceRadius(p))) for (const solid of elements) collideElement(p, solid);
         for (const body of robots) collideRobot(p, body);
         const r = pieceRadius(p);
         if (Math.abs(p.x) > half.x - r) {

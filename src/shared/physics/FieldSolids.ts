@@ -120,6 +120,18 @@ function toWorld(p: Vector3, angle: number, origin: Vector3): Vector3 {
   return [origin[0] + p[0], origin[1] + p[1] * c - p[2] * s, origin[2] + p[1] * s + p[2] * c];
 }
 
+/** The box around a list of solids (m): a ball outside it touches none of them. Kept for as long as the list is. */
+export function boxAround(solids: FieldSolid[]): { min: Vector3; max: Vector3 } {
+  let box = boxes.get(solids);
+  if (box === undefined) {
+    const at = (end: "min" | "max", axis: number) => Math[end](...solids.map((s) => s[end][axis]));
+    box = { min: [at("min", 0), at("min", 1), at("min", 2)], max: [at("max", 0), at("max", 1), at("max", 2)] };
+    boxes.set(solids, box);
+  }
+  return box;
+}
+const boxes = new WeakMap<FieldSolid[], { min: Vector3; max: Vector3 }>();
+
 export interface SolidContact {
   /** Outward unit normal at the contact (sim frame). */
   normal: Vector3;
