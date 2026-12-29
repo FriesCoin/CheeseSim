@@ -99,6 +99,44 @@ const SHARE_IN_BLOCK = `
   #endif
 `;
 
+/**
+ * A lamp without a shadow, worked out the way phones do it: a third of the work of Three's own, and next to the sun it looks the same.
+ * (After "Optimizing PBR for Mobile", Brian Karis and others.)
+ */
+const LAMP_GLSL = `
+  void lampLight(const in IncidentLight lamp, const in vec3 facing, const in vec3 toEye, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+    vec3 light = lamp.color * (max(dot(facing, lamp.direction), 0.0) * RECIPROCAL_PI);
+    vec3 middle = normalize(lamp.direction + toEye);
+    float nh = max(dot(facing, middle), 0.0), lh = max(dot(lamp.direction, middle), 0.0);
+    float rough = material.roughness * material.roughness, rough2 = rough * rough, d = nh * nh * (rough2 - 1.0) + 1.0;
+    reflectedLight.directDiffuse += light * material.diffuseColor;
+    reflectedLight.directSpecular += light * material.specularColor * min(rough2 / (d * d * max(0.1, lh * lh) * (rough * 4.0 + 2.0)), 60.0);
+  }
+`;
+const ALL_LIGHT =
+  "RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );";
+const LAMP_LIGHT = "lampLight( directLight, geometryNormal, geometryViewDir, material, reflectedLight );";
+
+/** Only the sun gets all of the work, and its shadows are only looked up where it shines. */
+function lighterLights(chunk: string): string {
+  const [first, sunlight] = chunk.split("DirectionalLight directionalLight;");
+  const either = (sun: string) => `
+    #if defined( STANDARD ) && ${sun}
+      ${LAMP_LIGHT}
+    #else
+      ${ALL_LIGHT}
+    #endif`;
+  return [
+    first.replaceAll(ALL_LIGHT, either("1")),
+    sunlight
+      .replace(ALL_LIGHT, either("( UNROLLED_LOOP_INDEX >= NUM_DIR_LIGHT_SHADOWS ) && NUM_DIR_LIGHT_SHADOWS > 0"))
+      .replace(
+        "( directLight.visible && receiveShadow ) ? getShadow(",
+        "( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow("
+      )
+  ].join("DirectionalLight directionalLight;");
+}
+
 const original = { ...THREE.ShaderChunk };
 
 /** Far things fade into the glow over the horizon. `fogNear` = where that starts, `fogFar` = how gradual it is (m). */
@@ -125,6 +163,8 @@ export function loadFilm(mode: GraphicsMode) {
     #endif
     ${original.opaque_fragment}`;
   chunks.fog_fragment = FOG;
+  chunks.lights_physical_pars_fragment = original.lights_physical_pars_fragment + LAMP_GLSL;
+  chunks.lights_fragment_begin = lighterLights(original.lights_fragment_begin);
   const start = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )");
   const end = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_VSM )", start);
   chunks.shadowmap_pars_fragment =
