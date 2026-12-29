@@ -88,7 +88,15 @@ export default class Gamepads {
       },
       true
     );
-    window.addEventListener("keyup", (event) => this.held.delete(event.code), true);
+    window.addEventListener(
+      "keyup",
+      (event) => {
+        // While Cmd is down, a Mac doesn't say that another key was let go
+        if (event.key === "Meta") this.held.clear();
+        this.held.delete(event.code);
+      },
+      true
+    );
     window.addEventListener("blur", () => this.held.clear());
   }
 
@@ -219,13 +227,17 @@ export default class Gamepads {
         this.users.set(pad.index, taken.includes(1) ? 2 : 1);
       }
       this.choose(pad);
+    }
+    for (const pad of found) {
+      const user = this.users.get(pad.index);
+      if (user === undefined) continue;
       const reading = {
         id: pad.id,
         standard: pad.mapping === "standard",
         axes: [...pad.axes],
         buttons: [...pad.buttons]
       };
-      add(pad.index, this.users.get(pad.index)!, reading, pad);
+      add(pad.index, user, reading, pad);
     }
     return { states, pads: pads.sort((a, b) => a.user - b.user) };
   }

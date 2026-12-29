@@ -36,6 +36,7 @@ import onlySeen from "../../src/shared/renderers/field3d/workers/onlySeen";
 import { packMesh, unpackMesh } from "../../src/shared/renderers/field3d/workers/pack";
 import takeOutHives from "../../src/shared/renderers/field3d/workers/takeOutHives";
 import { POOLS, RIVER, SHOP, toPool } from "../../src/shared/renderers/field3d/world/layout";
+import { gamepadTests } from "./gamepadTests";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -900,6 +901,8 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   check("the menu never covers the robot's wheel, whatever the window's size", clear, seen.join(", "));
   check("the menu's camera comes to rest", settled);
 }
+
+gamepadTests(check);
 
 console.log(failed === 0 ? "\nAll passed" : "\n" + failed + " FAILED");
 if (failed > 0) process.exit(1);
