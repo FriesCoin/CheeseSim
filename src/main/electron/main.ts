@@ -477,4 +477,11 @@ else {
     if (MAC && app.runningUnderARM64Translation) tellIntelVersion();
   });
   app.on("window-all-closed", () => app.quit());
+  app.on("will-quit", (event) => {
+    // The robot's process has a moment to end what it started. Else Gradle would go on building
+    const ending = stopSim();
+    if (ending === null) return;
+    event.preventDefault();
+    void ending.then(() => app.quit());
+  });
 }

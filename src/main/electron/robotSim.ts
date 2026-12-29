@@ -17,6 +17,11 @@ import { splitRobotCad } from "./cadParts";
 import { send } from "./windowMessages";
 
 let sim: UtilityProcess | null = null;
+/** On its way out: when it has ended. */
+let ending: Promise<void> | null = null;
+/** What it was told that still holds: if it crashes, the next one has to know this too. */
+const LASTING: ToSim["t"][] = ["project", "setup", "others", "run"];
+const told = new Map<ToSim["t"], ToSim>();
 
 function ensureSim(window: BrowserWindow): UtilityProcess {
   if (sim !== null) return sim;
@@ -38,14 +43,31 @@ function ensureSim(window: BrowserWindow): UtilityProcess {
       });
     }
   });
+  for (const message of told.values()) child.postMessage(message);
   return child;
 }
 
-/** Ends the robot (the window closed or reloaded). Its Java process ends with it: its input closes. */
-export function stopSim() {
+/**
+ * Ends the robot (the window closed or reloaded). It first ends what it started: its Java process, and a build.
+ * @returns When that is done (null = nothing is running).
+ */
+export function stopSim(): Promise<void> | null {
   const child = sim;
+  if (child === null) return ending;
   sim = null;
-  child?.kill();
+  told.clear();
+  const ended = new Promise<void>((done) => {
+    child.once("exit", () => done());
+    setTimeout(() => {
+      child.kill();
+      done();
+    }, 1000);
+  });
+  child.postMessage({ t: "end" } satisfies ToSim);
+  ending = ended.then(() => {
+    ending = null;
+  });
+  return ending;
 }
 
 /** Folders on a Mac that apps have to ask before looking into. No robot project lives right in the home folder's others. */
@@ -92,7 +114,10 @@ function findProject(): string | null {
 }
 
 export async function handleSimMessage(window: BrowserWindow, message: ToSim | HostRequest, newAssets: () => void) {
-  const post = (m: ToSim) => ensureSim(window).postMessage(m);
+  const post = (m: ToSim) => {
+    ensureSim(window).postMessage(m);
+    if (LASTING.includes(m.t)) told.set(m.t, m);
+  };
   const showError = (text: string, problem: unknown) =>
     dialog.showMessageBox(window, {
       type: "error",

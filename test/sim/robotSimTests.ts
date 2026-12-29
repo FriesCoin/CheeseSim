@@ -217,7 +217,7 @@ export function robotSimTests(check: Check) {
     const turns = (pictures: number) =>
       Array.from({ length: pictures }, () => {
         const before = angle();
-        sim.advance(1 / 60);
+        sim.advance(0.016); // (whole steps, so that every picture is as long as the one before)
         return ((((angle() - before) % 360) + 540) % 360) - 180;
       });
     const still = turns(5);
@@ -915,6 +915,16 @@ export function robotSimTests(check: Check) {
       v.pose.map((p) => p.toFixed(2)).join(",")
     );
     check("and runs well faster than real time", took < 0.35, (took * 100).toFixed(0) + "% of real time");
+  }
+  {
+    // A timer never comes after a whole number of steps
+    const sim = new RobotSim(teamRobot(), START);
+    for (let i = 0; i < 1000; i++) sim.advance(0.0021);
+    check(
+      "the simulation doesn't fall behind the clock",
+      Math.abs(sim.time - 2.1) < 0.0005,
+      sim.time.toFixed(4) + " s"
+    );
   }
   check(
     "every motor's numbers make sense",

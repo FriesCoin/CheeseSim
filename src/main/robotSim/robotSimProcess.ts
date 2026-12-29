@@ -19,5 +19,5 @@ const port = (
   }
 ).parentPort;
 const host = new RobotSimHost(runtimeDir, cacheDir, (message) => port.postMessage(message));
-port.on("message", (event) => host.handle(event.data));
+port.on("message", ({ data }) => (data.t === "end" ? process.exit() : host.handle(data)));
 process.on("exit", () => host.dispose());

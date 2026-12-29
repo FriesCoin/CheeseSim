@@ -37,6 +37,7 @@ import type { Vector3 } from "../../src/shared/physics/vector";
 import { buildCacheTests } from "./buildCacheTests";
 import { testCodeDrawing } from "./codeDrawingTests";
 import { codeErrorsTests } from "./codeErrorsTests";
+import { hostTests } from "./hostTests";
 import { robotSimTests } from "./robotSimTests";
 
 let failures = 0;
@@ -694,6 +695,9 @@ testCodeDrawing(check);
 
 console.log("\nSkipping builds");
 buildCacheTests(check);
+
+console.log("\nThe robot code's process");
+await hostTests(check);
 
 console.log("\n" + passes + " passed, " + failures + " failed");
 if (failures > 0) process.exit(1);

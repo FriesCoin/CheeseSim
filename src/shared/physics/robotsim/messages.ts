@@ -39,7 +39,9 @@ export type ToSim =
   | { t: "place"; start: StartPose }
   /** New POLLEN in the robot. */
   | { t: "refill" }
-  | { t: "run"; on: boolean };
+  | { t: "run"; on: boolean }
+  /** The window is gone: end the robot code, a build, and yourself. */
+  | { t: "end" };
 
 export type FromSim =
   | { t: "project"; folder: string; name: string; configs: { name: string; path: string }[] }

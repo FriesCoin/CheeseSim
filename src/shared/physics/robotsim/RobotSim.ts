@@ -319,6 +319,8 @@ export class RobotSim {
   private nextMs = 0;
   private nextLoop = 0;
   private nextWorld = 0;
+  /** Time that isn't a whole step yet (s). */
+  private owed = 0;
 
   constructor(
     readonly setup: RobotSetup,
@@ -558,7 +560,10 @@ export class RobotSim {
   // -------------------------------------------------------------------------------------------- Stepping
 
   advance(seconds: number) {
-    const steps = Math.round(seconds / STEP);
+    // What is left over counts the next time: dropped, a match would take seconds longer than its clock says
+    this.owed += seconds;
+    const steps = Math.round(this.owed / STEP);
+    this.owed -= steps * STEP;
     for (let i = 0; i < steps; i++) {
       this.time += STEP;
       if (this.time >= this.nextLoop) {

@@ -73,12 +73,15 @@ function javaVersion(java: string): number {
 /** Exit code of the Java side: FTC Dashboard couldn't start (Runner.startWithoutDashboard). */
 const NO_DASHBOARD = 5;
 
+const movedText = (folder: string) => "Your robot project isn't in " + folder + " anymore. Choose where it is now.";
+
 /** Finds the FTC project at (or just above) a folder, its app module and the robot configurations in it. */
 export function readProject(folder: string): {
   root: string;
   module: string;
   configs: { name: string; path: string }[];
 } {
+  if (!fs.existsSync(folder)) throw new Error(movedText(folder));
   let root = folder;
   while (!fs.existsSync(path.join(root, "gradlew"))) {
     const up = path.dirname(root);
@@ -135,11 +138,13 @@ export class RobotSimHost {
   /**
    * @param runtimeDir the simRuntime folder (real files: javac reads them)
    * @param cacheDir a folder of our own for compiled classes and the simulated robot's storage
+   * @param javaHome the folder of its Java (the tests bring their own)
    */
   constructor(
     private runtimeDir: string,
     private cacheDir: string,
-    private send: (message: FromSim) => void
+    private send: (message: FromSim) => void,
+    private javaHome: () => string | null = findJava
   ) {
     fs.mkdirSync(cacheDir, { recursive: true });
   }
@@ -273,7 +278,11 @@ export class RobotSimHost {
       this.status("error", "Choose your robot project first");
       return;
     }
-    const java = findJava();
+    if (!fs.existsSync(this.project.root)) {
+      this.status("error", movedText(this.project.root));
+      return;
+    }
+    const java = this.javaHome();
     if (java === null) {
       this.status(
         "error",
@@ -530,10 +539,14 @@ export class RobotSimHost {
     const line = crashLine(stack);
     if (line === null || this.project === null) return undefined;
     const src = path.join(this.project.root, this.project.module, "src");
-    const found = fs
-      .readdirSync(src, { recursive: true, encoding: "utf-8" })
-      .find((f) => path.basename(f) === line.file);
-    return found === undefined ? line : { file: path.join(src, found), line: line.line };
+    try {
+      const found = fs
+        .readdirSync(src, { recursive: true, encoding: "utf-8" })
+        .find((f) => path.basename(f) === line.file);
+      return found === undefined ? line : { file: path.join(src, found), line: line.line };
+    } catch {
+      return line; // The project was moved since the code was loaded
+    }
   }
 
   private toJava(m: object) {
