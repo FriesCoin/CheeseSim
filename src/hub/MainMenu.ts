@@ -137,7 +137,9 @@ export default class MainMenu {
       ? again !== undefined && stops.includes(again)
         ? again
         : stops[0]
-      : main(".menu-page .primary") ?? (this.page === "settings" ? undefined : main(".menu-code .primary")) ?? stops[0]
+      : main(".menu-page .primary") ??
+        (["match", "practice"].includes(this.page) ? main(".menu-code .primary") : undefined) ??
+        stops[0]
     )?.focus({ preventScroll: true });
   }
 
