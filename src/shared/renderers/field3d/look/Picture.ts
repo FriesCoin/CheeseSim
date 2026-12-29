@@ -216,6 +216,9 @@ export type PictureQuality = {
   exposure: number;
 };
 
+/** Light takes four bytes for a dot instead of eight: there is nothing behind it that would need the rest. */
+const LIGHT = { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: "R11F_G11F_B10F" } as const;
+
 /** Steps the glow is spread over, each half as large as the one before. The first is a quarter of the picture's size. */
 const GLOW_STEPS = 4;
 
@@ -245,16 +248,17 @@ export default class Picture {
   ) {
     const depth = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.raw = new THREE.WebGLRenderTarget(4, 4, {
-      type: THREE.HalfFloatType,
+      ...LIGHT,
       samples: quality.samples,
       depthTexture: depth
     });
     squeezeInto(this.raw);
-    const small = { type: THREE.HalfFloatType, depthBuffer: false };
+    const small = { ...LIGHT, depthBuffer: false };
     for (let i = 0; i < 2; i++)
       this.open.push(
         new THREE.WebGLRenderTarget(4, 4, {
-          ...small,
+          type: THREE.HalfFloatType,
+          depthBuffer: false,
           format: THREE.RGFormat,
           minFilter: THREE.NearestFilter,
           magFilter: THREE.NearestFilter
