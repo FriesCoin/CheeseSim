@@ -548,6 +548,7 @@ export function applyFtcFieldDetail(field: THREE.Object3D, maxAnisotropy = 8, mo
       mapFloor(object);
       const material = object.material as THREE.MeshPhysicalMaterial;
       material.map = tileTexture;
+      material.color.setRGB(0.56, 0.57, 0.62);
       material.bumpMap = tileTexture;
       material.bumpScale = 1.4;
       material.vertexColors = true;

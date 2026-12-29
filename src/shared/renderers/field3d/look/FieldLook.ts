@@ -5,11 +5,11 @@
 // at the root directory of this project.
 
 /**
- * The sim's look on top of the plain field: one key light with real shadows, textured foam tiles, and strings of lights
- * around the field. Attached by Field3dRenderer, so offline cinematic renders are not touched.
+ * The sim's look on top of the plain field: a warm key light with real shadows, a cool one from behind, textured foam tiles,
+ * and strings of lights around the field that glow on what is near them.
  *
  *  - standard: everything.
- *  - cinematic: the surround only (it already has its own lights, shadows and floor).
+ *  - cinematic: the lights and the surround (its materials and floor are already made for it).
  *  - low-power: nothing.
  */
 
@@ -63,6 +63,7 @@ const WEAR_GLSL = `
 
 export default class FieldLook {
   private seen = new WeakSet<THREE.Object3D>();
+  private satins = new WeakMap<THREE.Material, THREE.Material>();
   private tile: THREE.CanvasTexture | null = null;
   private frame = 0;
   private step = 0;
@@ -75,7 +76,7 @@ export default class FieldLook {
     private stage: Stage
   ) {
     if (mode === "low-power") return;
-    const { scene, renderer, zUp } = stage;
+    const { zUp } = stage;
     const cinematic = mode === "cinematic";
     this.surround = new Surround((options) => {
       if (!cinematic) return new THREE.MeshPhongMaterial({ specular: 0x1a1420, shininess: 18, ...options });
@@ -90,23 +91,28 @@ export default class FieldLook {
     shade.position.z = -0.024;
     shade.receiveShadow = true;
     zUp.add(shade);
-    if (cinematic) return;
+    this.addLights(cinematic);
+  }
 
+  private addLights(cinematic: boolean) {
+    const { scene, renderer, zUp } = this.stage;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.shadowMap.autoUpdate = false;
-    // Lilac sky fill instead of the flat white one, and a warm key light on top
+    renderer.shadowMap.autoUpdate = cinematic;
+    // Cinematic's film look takes more light to get as bright
+    const strength = cinematic ? 2 : 1;
+    // Lilac from the sky, warm from the floor
     scene.traverse((object) => {
       if (!(object instanceof THREE.HemisphereLight)) return;
       object.color.set(0xe9deff);
-      object.groundColor.set(0x6b5278);
+      object.groundColor.set(0x7a5f74);
       object.position.set(0, 1, 0);
-      object.intensity = 1.35;
+      object.intensity = 0.6 * strength;
     });
-    const sun = new THREE.DirectionalLight(0xffe6c9, 2.4);
+    const sun = new THREE.DirectionalLight(0xffdfb8, 3.1 * strength);
     sun.position.copy(SUN).multiplyScalar(8);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(cinematic ? 4096 : 2048);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.012;
     sun.shadow.radius = 2.5;
@@ -115,7 +121,21 @@ export default class FieldLook {
     view.right = view.top = SHADOW_REACH;
     view.near = 1;
     view.far = 16;
-    zUp.add(sun, sun.target);
+    // From behind, so edges stand out from the dark sky
+    const rim = new THREE.DirectionalLight(0x8f78ff, 1.1 * strength);
+    rim.position.set(-SUN.x, -SUN.y, 0.45).multiplyScalar(8);
+    zUp.add(sun, sun.target, rim, rim.target);
+    // The strings of bulbs, as one glow on each side
+    for (const [x, y] of [
+      [0, -3.2],
+      [0, 3.2],
+      [-3.4, 0],
+      [3.4, 0]
+    ]) {
+      const glow = new THREE.PointLight(0xffb866, 1.8 * strength, 5);
+      glow.position.set(x, y, 1.9);
+      zUp.add(glow);
+    }
   }
 
   /** Call before each frame: dresses anything that has just loaded and keeps shadows affordable. */
@@ -156,14 +176,42 @@ export default class FieldLook {
       if (this.isSeasonField()) this.dressFloor(mesh, material);
       return;
     }
-    // Molded plastic and metal catch the light
-    material.specular.set(0x46404a);
-    material.shininess = 42;
+    const late = mesh.name === "sign" || mesh.name.startsWith("aprilTag"); // Their pictures come later
+    if (material.opacity < 0.5 || late) {
+      material.specular.set(0x46404a);
+      material.shininess = 42;
+      // Clear plastic lets the light through
+      mesh.castShadow = mesh.receiveShadow = late;
+      return;
+    }
+    mesh.material = this.satin(material);
     // Instanced meshes (robots, balls) already know if they cast: their flat overlays must not
     if (mesh instanceof THREE.InstancedMesh) return;
-    if (material.opacity < 0.5) return; // Clear plastic lets the light through
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+  }
+
+  /** Molded plastic and coated metal: the same colors, with the surroundings faintly in it. */
+  private satin(plain: THREE.MeshPhongMaterial): THREE.Material {
+    let satin = this.satins.get(plain);
+    if (satin === undefined) {
+      satin = new THREE.MeshStandardMaterial({
+        color: plain.color,
+        map: plain.map,
+        vertexColors: plain.vertexColors,
+        side: plain.side,
+        transparent: plain.transparent,
+        opacity: plain.opacity,
+        alphaTest: plain.alphaTest,
+        depthWrite: plain.depthWrite,
+        roughness: 0.36,
+        metalness: 0.08
+      });
+      this.satins.set(plain, satin);
+      // Robots and balls share one material among many meshes, and dispose of the one they know
+      plain.addEventListener("dispose", () => satin!.dispose());
+    }
+    return satin;
   }
 
   private dressFloor(mesh: THREE.Mesh, material: THREE.MeshPhongMaterial) {
@@ -183,7 +231,7 @@ export default class FieldLook {
     }
     material.map = this.tile;
     // The texture darkens the tiles' own gray (FIRST's model has that in its vertices)
-    material.color.setScalar(material.vertexColors ? 1.45 : 0.62);
+    material.color.setScalar(material.vertexColors ? 1.25 : 0.42);
     material.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec2 vFloor;")

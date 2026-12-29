@@ -6,7 +6,6 @@
 
 import CameraControls from "camera-controls";
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import WorkerManager from "../../hub/WorkerManager";
 import { CheeseScopeAssets, Config3dField, DRAWN_FIELD } from "../CheeseScopeAssets";
 import type { GraphicsMode } from "../Preferences";
@@ -21,6 +20,7 @@ import MoonArena from "./field3d/MoonArena";
 import ObjectManager from "./field3d/ObjectManager";
 import Sharpness from "./field3d/Sharpness";
 import disposeObject from "./field3d/disposeObject";
+import FloorMirror from "./field3d/look/FloorMirror";
 import BotManager from "./field3d/objectManagers/BotManager";
 import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
 import GhostManager from "./field3d/objectManagers/GhostManager";
@@ -52,12 +52,6 @@ export default class Field3dRendererImpl {
   private MIN_DISTANCE = 0.5;
   private MATERIAL_SPECULAR: THREE.Color = new THREE.Color(0x888888); // Overridden if not cinematic
   private MATERIAL_SHININESS: number = 120; // Overridden if not cinematic
-  private SPOT_LIGHTS = [
-    [0, 0, 4, 0, 0, 0],
-    [2, -1.5, 4, 0, 1, 0],
-    [-2, 1.5, 4, 0, -1, 0]
-  ] as const;
-  private SPOT_LIGHT_INTENSITY = 20;
   private WPILIB_ROTATION = rotationSequenceToQuaternion([
     {
       axis: "x",
@@ -127,6 +121,8 @@ export default class Field3dRendererImpl {
   private followCamera = new FollowCamera();
   private followTime = 0;
   private sharpness = new Sharpness();
+  /** What the floor reflects (null = nothing). */
+  private mirror: FloorMirror | null = null;
   private lastCanvasSize = "";
   /** Fields or robots changed since the last frame drawn (a frame can be skipped before it gets to them). */
   private newFieldAssets = false;
@@ -175,21 +171,9 @@ export default class Field3dRendererImpl {
     }
     this.scene = new THREE.Scene();
     if (mode !== "low-power") this.surroundings = takeSurroundings(this.renderer);
-    if (mode === "cinematic") {
-      // Image-based lighting: a studio/arena environment gives metal, plastic and clear coat real
-      // reflections instead of flat shading. Only used for reflections + ambient fill (the background
-      // stays the arena).
-      try {
-        const pmrem = new THREE.PMREMGenerator(this.renderer);
-        const room = new RoomEnvironment();
-        this.scene.environment = pmrem.fromScene(room, 0.03).texture;
-        this.scene.environmentIntensity = 0.25;
-        room.dispose();
-        pmrem.dispose();
-      } catch (error) {
-        console.warn("Could not create the cinematic environment map", error);
-      }
-    }
+    // Everything shiny reflects the moon, its sky and the lamps (the background itself stays the arena's)
+    this.scene.environment = this.surroundings;
+    this.scene.environmentIntensity = mode === "cinematic" ? 0.55 : 0.32;
     if (mode !== "cinematic") {
       this.MATERIAL_SPECULAR = new THREE.Color(0x000000);
       this.MATERIAL_SHININESS = 0;
@@ -220,6 +204,9 @@ export default class Field3dRendererImpl {
     // Create coordinate groups
     this.wpilibCoordinateGroup = new THREE.Group();
     this.scene.add(this.wpilibCoordinateGroup);
+    if (mode !== "low-power") {
+      this.mirror = new FloorMirror(mode, this.renderer, this.scene, this.wpilibCoordinateGroup);
+    }
     this.wpilibCoordinateGroup.rotation.setFromQuaternion(this.WPILIB_ROTATION);
     this.wpilibFieldCoordinateGroup = new THREE.Group();
     this.wpilibCoordinateGroup.add(this.wpilibFieldCoordinateGroup);
@@ -252,43 +239,12 @@ export default class Field3dRendererImpl {
       this.controls.setBoundary(this.GROUND_BOUNDARY);
     }
 
-    // Add lights
-    {
-      // From below in Cinematic: what the gray tiles throw back up
-      const light =
-        mode === "cinematic"
-          ? new THREE.HemisphereLight(0xffffff, 0xd8d0dc, 0.55)
-          : new THREE.HemisphereLight(0xffffff, 0x444444, 2);
-      this.scene.add(light);
-    }
-    if (mode !== "cinematic") {
+    // Add lights (FieldLook adds its own where there are shadows)
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+    if (mode === "low-power") {
       const light = new THREE.PointLight(0xffffff, 0.5);
       light.position.set(0, 0, 10);
       this.wpilibCoordinateGroup.add(light);
-    } else {
-      this.SPOT_LIGHTS.forEach(([x, y, z, targetX, targetY, targetZ]) => {
-        const light = new THREE.SpotLight(0xffffff, this.SPOT_LIGHT_INTENSITY, 0, 50 * (Math.PI / 180), 0.2, 2);
-        light.position.set(x, y, z);
-        light.target.position.set(targetX, targetY, targetZ);
-        light.castShadow = true;
-        light.shadow.mapSize.width = 4096;
-        light.shadow.mapSize.height = 4096;
-        light.shadow.bias = -0.00005;
-        light.shadow.normalBias = 0.015;
-        light.shadow.radius = 3;
-        light.shadow.blurSamples = 16;
-        this.wpilibCoordinateGroup.add(light, light.target);
-      });
-      {
-        const light = new THREE.PointLight(0xff0000, 35);
-        light.position.set(-4.5, 0, 5);
-        this.wpilibCoordinateGroup.add(light);
-      }
-      {
-        const light = new THREE.PointLight(0x0000ff, 35);
-        light.position.set(4.5, 0, 5);
-        this.wpilibCoordinateGroup.add(light);
-      }
     }
 
     // Create fixed camera objects
@@ -911,7 +867,13 @@ export default class Field3dRendererImpl {
       this.lastBackground = background;
       this.scene.background = new THREE.Color(background);
     }
+    // The shadows drawn for the floor's reflection are good for the picture itself too
+    const shadows = this.renderer.shadowMap.autoUpdate;
+    if (this.mirror?.update(this.camera, this.sharpness.full, [this.arena.group])) {
+      this.renderer.shadowMap.autoUpdate = false;
+    }
     this.renderer.render(this.scene, this.camera);
+    this.renderer.shadowMap.autoUpdate = shadows;
   }
 }
 
