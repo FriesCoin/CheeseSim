@@ -7,13 +7,7 @@
 
 /** Reads the config.json of a field or robot model. Anything missing or malformed falls back to its default. */
 
-import {
-  CheeseScopeAssets,
-  Config3dField,
-  Config3dRobot,
-  Config3d_Rotation,
-  DEFAULT_DRIVER_STATIONS
-} from "../shared/CheeseScopeAssets";
+import { CheeseScopeAssets, Config3dField, Config3dRobot, Config3d_Rotation } from "../shared/CheeseScopeAssets";
 
 type Raw = Record<string, unknown>;
 
@@ -40,7 +34,6 @@ export function parseField(value: unknown): Config3dField | null {
   const widthInches = asNumber(raw.widthInches, 0);
   const heightInches = asNumber(raw.heightInches, 0);
   if (raw.isFTC !== true || name === "" || widthInches <= 0 || heightInches <= 0) return null;
-  const stations = asList(raw.driverStations);
   return {
     name,
     path: "",
@@ -50,7 +43,6 @@ export function parseField(value: unknown): Config3dField | null {
     position: asNumbers(raw.position, [0, 0, 0]),
     widthInches,
     heightInches,
-    driverStations: DEFAULT_DRIVER_STATIONS.map((other, i) => asNumbers(stations[i], other)),
     gamePieces: asList(raw.gamePieces)
       .map(asObject)
       .map((piece) => ({
