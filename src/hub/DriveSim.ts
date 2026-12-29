@@ -673,7 +673,8 @@ export default class DriveSim {
       match: { step: this.match.getStep(), left: this.match.secondsLeft() },
       practice: this.match.isPractice(),
       running: this.opState?.state === "running",
-      score: this.runScore.toLiveScore(null)
+      score: this.runScore.toLiveScore(null),
+      end: this.runScore.matchEnd()
     });
   }
 

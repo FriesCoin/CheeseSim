@@ -11,7 +11,7 @@
 
 import { Alliance, BIOBUZZ } from "../physics/GamePresets";
 import type { ShotRecord } from "../physics/robotsim/RobotSim";
-import { RunSummary, advice } from "../physics/robotsim/RunStats";
+import { Finding, MatchEnd, RunSummary, findings } from "../physics/robotsim/RunStats";
 
 export type ReportInput = {
   me: Alliance;
@@ -21,6 +21,8 @@ export type ReportInput = {
   /** Points of the matches before this one, oldest first. */
   before: number[];
   newBest: boolean;
+  /** What your robot had at the end of a full match. */
+  end: MatchEnd | null;
 };
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -28,6 +30,8 @@ const SVG = "http://www.w3.org/2000/svg";
 const HALF = 1.8288;
 const EDGE = 0.05;
 const TRENDED = 9;
+/** Nobody works on more than this at once. */
+const MOST_FINDINGS = 4;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
@@ -154,14 +158,19 @@ function numbers(run: RunSummary): [label: string, value: string, note: string][
   ];
 }
 
+const toWorkOn = ({ summary, me, end }: ReportInput) => findings(summary, me, end).slice(0, MOST_FINDINGS);
+/** "+12": about what it could bring. */
+const worth = ({ points }: Finding) => (points === null || points < 1 ? "" : "+" + points);
+
 /** The report as Markdown, to paste into a notebook or a chat. */
-export function reportText({ me, points, summary, newBest }: ReportInput): string {
+export function reportText(input: ReportInput): string {
+  const { me, points, summary, newBest } = input;
   return [
     points === null
       ? "## Drive Sim run, " + me + " alliance"
       : "## Drive Sim match, " + me + " alliance: " + points + " points" + (newBest ? " (new best)" : ""),
     "",
-    ...advice(summary, me).map((line) => "- " + line),
+    ...toWorkOn(input).map((f) => "- " + (worth(f) === "" ? "" : "About " + worth(f) + " points: ") + f.text),
     "",
     "| | | |",
     "|---|---|---|",
@@ -200,8 +209,19 @@ export function buildRunReport(
   const body = el("div", "body");
   const left = el("div", "words");
   const list = el("ul");
-  for (const line of advice(summary, me)) list.appendChild(el("li", "", line));
-  if (list.childElementCount > 0) left.append(el("h3", "", "Work on this next"), list);
+  const todo = toWorkOn(input);
+  for (const finding of todo) {
+    const item = el("li");
+    const gain = el("b", "", worth(finding));
+    if (worth(finding) !== "") gain.title = "About how many points this could bring in a match";
+    item.append(gain, el("span", "", finding.text));
+    list.appendChild(item);
+  }
+  if (todo.length > 0) {
+    left.append(el("h3", "", "Work on this next"), list);
+    if (todo.some((finding) => worth(finding) !== ""))
+      list.after(el("p", "hint", "+ is about how many points it could bring in a match."));
+  }
   const table = el("dl");
   for (const [label, value, note] of numbers(summary)) {
     const row = el("div");
@@ -210,7 +230,6 @@ export function buildRunReport(
     row.append(el("dt", "", label), dd);
     table.appendChild(row);
   }
-  left.appendChild(table);
 
   const right = el("figure");
   right.appendChild(shotMap(summary, me));
@@ -221,7 +240,7 @@ export function buildRunReport(
     el("span", "track", "your path")
   );
   right.appendChild(key);
-  body.append(left, right);
+  body.append(left, right, table);
 
   const foot = el("footer");
   const button = (text: string, className: string, action: () => void) => {

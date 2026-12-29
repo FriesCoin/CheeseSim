@@ -137,8 +137,9 @@ Camera pictures stay empty, because there is no camera. To drive with the keyboa
 ## Replay, ghost and report
 
 - **Replay** shows the last run again. Drag along it, or slow it down to see why a ball missed.
-- **Report** opens when a match ends: where every shot was taken from and whether it went in, cycle time, battery, stalled
-  motors, and what to work on first.
+- **Report** opens when a match ends. First comes what to work on next, with about how many points each thing could bring: shots that missed, slow
+  trips for more balls, a LEAVE or PARK you didn't get. Under it are where every shot was taken from and whether it went in, HIVE tips, driving and
+  the battery. The bars at the top are your last matches.
 - **Ghost** races you against your best match: a see-through robot shows where it was at this moment.
 
 <a id="test"></a>

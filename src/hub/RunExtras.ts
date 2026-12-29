@@ -16,7 +16,7 @@ import MatchCues from "../shared/physics/robotsim/MatchCues";
 import { MatchStep, TRANSITION_SECONDS } from "../shared/physics/robotsim/MatchRunner";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import RunRecorder, { GhostTrack, GhostWriter, ghostPose } from "../shared/physics/robotsim/RunRecorder";
-import RunStats, { RunSummary } from "../shared/physics/robotsim/RunStats";
+import RunStats, { MatchEnd, RunSummary } from "../shared/physics/robotsim/RunStats";
 import ReplayBar, { ReplayMark } from "../shared/renderers/ReplayBar";
 import { buildRunReport } from "../shared/renderers/RunReport";
 import { BEHIND_ROBOT, BROADCAST, DRIVER, FROM_ABOVE } from "../shared/renderers/field3d/FollowCamera";
@@ -42,6 +42,8 @@ export type RunNow = {
   /** An OpMode was started and hasn't ended. */
   running: boolean;
   score: LiveScore | null;
+  /** What your robot had when the match ended, once it has. */
+  end: MatchEnd | null;
 };
 
 function remembered(key: string, usual: string): string {
@@ -191,7 +193,9 @@ export default class RunExtras {
       this.loadGhost(now.me);
       this.raced = this.ghost === null ? null : { ghost: this.ghost, from: now.clock };
     }
-    if (running || this.reportDue) this.stats?.update(v);
+    // Between AUTO and TELEOP nobody may drive
+    const active = inMatch ? now.match.step === "auto" || now.match.step === "teleop" : running;
+    if (running || this.reportDue) this.stats?.update(v, active);
     if (this.running && !running) this.endRun(now);
     this.running = running;
 
@@ -229,11 +233,11 @@ export default class RunExtras {
     );
     this.writer = null;
     this.ghostFor = null;
-    this.matchPoints = { points, before, newBest, me: now.me };
+    this.matchPoints = { points, before, newBest, end: now.end };
     this.showReport();
   }
 
-  private matchPoints: { points: number; before: number[]; newBest: boolean; me: Alliance } | null = null;
+  private matchPoints: { points: number; before: number[]; newBest: boolean; end: MatchEnd | null } | null = null;
 
   private loadGhost(me: Alliance) {
     this.ghostFor = me;
@@ -252,7 +256,14 @@ export default class RunExtras {
       this.field.focus();
     };
     this.card = buildRunReport(
-      { me, points: match?.points ?? null, summary, before: match?.before ?? [], newBest: match?.newBest ?? false },
+      {
+        me,
+        points: match?.points ?? null,
+        summary,
+        before: match?.before ?? [],
+        newBest: match?.newBest ?? false,
+        end: match?.end ?? null
+      },
       {
         again:
           match === null

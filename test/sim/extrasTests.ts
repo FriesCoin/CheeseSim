@@ -8,6 +8,7 @@
 
 import * as THREE from "three";
 import { sortFieldFiles } from "../../src/main/assetUtil";
+import { POINTS } from "../../src/shared/physics/FieldScore";
 import {
   BIOBUZZ,
   HIVE_SHAPE,
@@ -22,7 +23,7 @@ import { cutMatch } from "../../src/shared/physics/robotsim/matchRecording";
 import { makeSensor } from "../../src/shared/physics/robotsim/RobotSetup";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
 import RunRecorder, { GhostWriter, ghostPose, readGhost } from "../../src/shared/physics/robotsim/RunRecorder";
-import RunStats, { advice } from "../../src/shared/physics/robotsim/RunStats";
+import RunStats, { advice, findings } from "../../src/shared/physics/robotsim/RunStats";
 import SmoothView from "../../src/shared/physics/robotsim/SmoothView";
 import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/shared/physics/robotsim/TagVision";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
@@ -200,6 +201,21 @@ check(
     said.some((a) => a.startsWith("intake"))
   );
   check("advice keeps to its limit", advice(s, "red").length === 3);
+  const end = { left: false, autoParked: true, parked: false, cellPoints: 9, toTip: 2 };
+  const costly = findings(s, "red", end);
+  const gain = (word: string) => costly.find((f) => f.text.includes(word))?.points ?? null;
+  check(
+    "what the end of a match cost is there, with its points",
+    gain("LEAVE") === POINTS.leave && gain("end the match") === POINTS.park && gain("tipped") === POINTS.tip - 9,
+    [gain("LEAVE"), gain("end the match"), gain("tipped")].join(", ")
+  );
+  check("nothing is said about an AUTO that ended well", !costly.some((f) => f.text.includes("PARK counts in AUTO")));
+  const worth = costly.map((f) => f.points).filter((v): v is number => v !== null);
+  check(
+    "the most costly comes first",
+    worth.every((v, i) => i === 0 || v <= worth[i - 1]),
+    worth.join(", ")
+  );
   check("no advice about a run that hardly started", advice({ ...s, seconds: 3 }, "red").length === 0);
 }
 

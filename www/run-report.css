@@ -98,20 +98,54 @@
 .run-report .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
-  gap: 26px;
-  margin: 18px 0;
+  gap: 18px 26px;
+  margin: 16px 0;
 }
 
+/* What to work on, with what it could bring in front: those numbers are read down the column */
 .run-report ul {
-  margin: 0 0 16px;
-  padding: 0 0 0 18px;
+  display: grid;
+  gap: 9px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
 }
 
-.run-report li + li {
-  margin-top: 6px;
+.run-report li {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
 }
 
+.run-report li b {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--cs-go-ink);
+}
+
+.run-report ul:not(:has(b:not(:empty))) li {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.run-report ul:not(:has(b:not(:empty))) b {
+  display: none;
+}
+
+.run-report .hint {
+  margin: 0 0 14px 52px;
+  font-size: 12px;
+  color: var(--cs-text-dim);
+}
+
+/* The numbers, two next to each other under the rest */
 .run-report dl {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  column-gap: 26px;
   margin: 0;
 }
 
@@ -303,10 +337,6 @@
 }
 
 @media (max-width: 1000px) {
-  #top .name {
-    display: none;
-  }
-
   #run-tools {
     flex: 1;
     justify-content: flex-end;

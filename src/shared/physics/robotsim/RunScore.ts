@@ -27,6 +27,7 @@ import {
   ballPoints
 } from "../FieldScore";
 import type { Alliance } from "../GamePresets";
+import type { MatchEnd } from "./RunStats";
 
 /** The field at one moment. */
 export type FieldMoment = {
@@ -59,6 +60,9 @@ export default class RunScore {
   /** The autonomous' LEAVE and PARK points, once judged. */
   private autoPoints: Record<Alliance, number> | null = null;
   private final: Record<Alliance, ScoreSide> | null = null;
+  /** Your robot when AUTO ended (null = this match had none), and when the match did. */
+  private autoEnd: { left: boolean; parked: boolean } | null = null;
+  private end: MatchEnd | null = null;
 
   /** INIT was pressed. */
   init(auto: boolean) {
@@ -91,6 +95,8 @@ export default class RunScore {
     this.period = "PRE-MATCH";
     this.autoPoints = null;
     this.final = null;
+    this.autoEnd = null;
+    this.end = null;
     this.tipsBefore = { ...(this.now?.tips ?? { red: 0, blue: 0 }) };
     if (this.running) this.play();
   }
@@ -127,6 +133,11 @@ export default class RunScore {
     return { me, period: this.period, clock, red: this.side("red"), blue: this.side("blue") };
   }
 
+  /** What your robot had when the match ended (null = it hasn't). */
+  matchEnd(): MatchEnd | null {
+    return this.end;
+  }
+
   private play() {
     this.period = this.auto ? "AUTONOMOUS" : "TELEOP";
     this.startedAt = this.now?.time ?? 0;
@@ -140,6 +151,7 @@ export default class RunScore {
   private judgeAuto() {
     const both = (alliance: Alliance) => this.leavePoints(alliance) + this.parkPoints(alliance);
     this.autoPoints = { red: both("red"), blue: both("blue") };
+    if (this.now !== null) this.autoEnd = { left: this.now.offWall, parked: this.now.parked };
   }
 
   /** An alliance's robots, yours first. */
@@ -174,6 +186,16 @@ export default class RunScore {
         pending: { ...NO_POINTS }
       };
     };
+    if (this.now !== null) {
+      const { me, parked, balls } = this.now;
+      this.end = {
+        left: this.autoEnd?.left ?? true,
+        autoParked: this.autoEnd?.parked ?? true,
+        parked,
+        cellPoints: ballPoints(balls[me]).hive,
+        toTip: balls[me].toTip
+      };
+    }
     this.final = { red: settle("red"), blue: settle("blue") };
     this.period = "FINAL";
   }

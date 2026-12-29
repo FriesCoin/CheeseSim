@@ -89,7 +89,7 @@ body.no-panel[data-layout="dashboard"] #dashboards {
 }
 
 /* A small window: the picture is enough */
-@media (max-width: 960px) {
+@media (max-width: 880px) {
   #top .name {
     display: none;
   }
