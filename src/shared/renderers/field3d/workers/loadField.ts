@@ -38,8 +38,20 @@ self.onmessage = (event) => {
   const hives: { [alliance: string]: THREE.Group } = {};
   /** Leaves out what is too small to see: FIRST's model has more than three million triangles. */
   const lighten = (mesh: THREE.Mesh) => {
-    if (mode !== "cinematic" && ["normal", "transparent"].includes(mesh.name))
+    if (mode !== "cinematic" && ["normal", "metal", "transparent"].includes(mesh.name))
       mesh.geometry = thinOut(mesh.geometry, DETAIL[mode]);
+    // The plate behind a sign may have moved in front of it by that
+    if (mode !== "cinematic" && mesh.name === "sign") {
+      const at = mesh.geometry.getAttribute("position");
+      const out = mesh.geometry.getAttribute("normal");
+      for (let i = 0; i < at.count; i++)
+        at.setXYZ(
+          i,
+          at.getX(i) + out.getX(i) * DETAIL[mode],
+          at.getY(i) + out.getY(i) * DETAIL[mode],
+          at.getZ(i) + out.getZ(i) * DETAIL[mode]
+        );
+    }
     return mesh;
   };
 
@@ -92,21 +104,22 @@ self.onmessage = (event) => {
           new THREE.Vector3(1, 1, 1)
         );
         for (const [alliance, hive] of Object.entries(takeOutHives(scene, turn))) {
-          const parts = optimizeGeometries(hive, mode, materialSpecular, materialShininess, true);
+          const parts = optimizeGeometries(hive, mode, materialSpecular, materialShininess, true, undefined, true);
           hives[alliance] = new THREE.Group();
-          for (const mesh of [...parts.normal, ...parts.transparent, ...parts.aprilTags])
+          for (const mesh of [...parts.normal, ...parts.metal, ...parts.transparent, ...parts.aprilTags])
             hives[alliance].add(lighten(mesh));
         }
 
         scene.rotation.setFromQuaternion(rotationSequenceToQuaternion(fieldConfig.rotations));
         scene.position.set(...fieldConfig.position);
-        let fieldMeshes = optimizeGeometries(scene, mode, materialSpecular, materialShininess, true, 1);
+        let fieldMeshes = optimizeGeometries(scene, mode, materialSpecular, materialShininess, true, 1, true);
         field = new THREE.Group();
         fieldMeshes.carpet.forEach((mesh) => {
           mesh.name = "carpet";
         });
         [
           ...fieldMeshes.normal,
+          ...fieldMeshes.metal,
           ...fieldMeshes.transparent,
           ...fieldMeshes.carpet,
           ...fieldMeshes.sign,

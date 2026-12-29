@@ -94,6 +94,8 @@ export class Builder {
       reflectSurroundings(mesh);
       mesh.castShadow = !clear;
       mesh.receiveShadow = !clear;
+      if (clear) mesh.name = "transparent";
+      else if (look.metal === 1) mesh.name = "metal";
       // Glass goes on last, over what is behind it
       if (clear) mesh.renderOrder = 1;
       group.add(mesh);
@@ -102,7 +104,7 @@ export class Builder {
   }
 }
 
-export const METAL: Look = { color: 0xb9bcc6, shininess: 90, metal: 0.9, rough: 0.38 };
+export const METAL: Look = { color: 0xd5d7db, shininess: 90, metal: 1, rough: 0.38 };
 export const DARK: Look = { color: 0x34303d, shininess: 50, metal: 0.6, rough: 0.45 };
 export const WHITE: Look = { color: 0xf3f0f7, rough: 0.55 };
 
