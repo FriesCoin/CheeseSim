@@ -190,7 +190,8 @@ To check or change the numbers, work down the page:
    counts the other way, press **Shoot the other way** on the Angles page. Under the hood's servo, type in the tilt for one pulse. Only a
    shooter without a hood has a launch angle of its own. **Shoots up to** is how many balls a second your robot shoots when it empties itself.
    It starts at 6, an estimate: film your robot shooting, count, and type in the real number. After every burst the **Log** page says how
-   far apart the balls came, and what a late one waited for.
+   far apart the balls came, and what a late one waited for. From 12 a second up the balls are too close together for a stopper: one that
+   closes for a moment doesn't stop a row that is already moving.
 6. **Weight and power:** weight, size and battery.
 
 You can't change the hardware while an OpMode is running. If you change the ports, press **Build** again.
