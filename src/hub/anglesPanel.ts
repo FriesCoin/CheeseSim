@@ -23,12 +23,14 @@ export function partNow(
 ): { angle: string; speed: string; share: number | null; drives: string } {
   const [at, speed] = now.mech[m.id] ?? [0, 0];
   const slide = MECHANISM_KINDS[m.kind].unit === "in";
-  const spins = m.min === null && m.max === null;
-  // What keeps turning is shown within one turn
-  const angle = spins && !slide ? ((at % 360) + 360) % 360 : at;
+  // These turn all day: only where they are in this turn means something. Everything else shows its real angle, -25 as -25
+  const spins = ["wheel", "flywheel", "roller"].includes(m.kind);
+  const angle = spins ? at % 360 : at;
+  // The robot gives the speed of what has no hard stops in RPM
+  const perSecond = m.min === null && m.max === null && !slide ? speed * 6 : speed;
   return {
     angle: slide ? fixed(angle, 2) + " in" : fixed(angle, 1) + "°",
-    speed: spins ? fixed(speed, 0) + " RPM" : fixed(speed, slide ? 1 : 0) + (slide ? " in/s" : "°/s"),
+    speed: spins ? fixed(perSecond / 6, 0) + " RPM" : fixed(perSecond, slide ? 1 : 0) + (slide ? " in/s" : "°/s"),
     share:
       m.min === null || m.max === null || m.max <= m.min
         ? null

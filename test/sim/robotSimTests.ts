@@ -20,7 +20,8 @@ import {
   motorSpec,
   readRobotConfig,
   setupProblems,
-  writeRobotConfig
+  writeRobotConfig,
+  type Mechanism
 } from "../../src/shared/physics/robotsim/RobotSetup";
 import { HubOutput, RobotSim } from "../../src/shared/physics/robotsim/RobotSim";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
@@ -220,15 +221,16 @@ export function robotSimTests(check: Check) {
       near(parseFloat(high.angle), 78, 0.3) && near(parseFloat(low.angle), 61, 0.3) && low.drives.includes("0.410"),
       high.angle + " and " + low.angle + ", " + low.drives
     );
-    const wheel = partNow(now.mechanisms[0], {
-      mech: { [now.mechanisms[0].id]: [-450, -120] },
-      motors: {},
-      servos: {}
-    });
+    const shown = (m: Mechanism, at: number, speed: number) => {
+      const { angle, speed: moves } = partNow(m, { mech: { [m.id]: [at, speed] }, motors: {}, servos: {} });
+      return angle + " " + moves;
+    };
+    const free = makeMechanism("turret", "Turret", { min: null, max: null });
+    const angles = [shown(free, -25, 0), shown(free, 540, -2), shown(now.mechanisms[0], -385, -120)].join(", ");
     check(
-      "a part that keeps turning is shown within one turn",
-      wheel.angle === "270.0°" && wheel.speed === "-120 RPM",
-      ""
+      "angles don't wrap: -25 is -25, only a wheel starts over each turn",
+      angles === "-25.0° 0°/s, 540.0° -12°/s, -25.0° -120 RPM",
+      angles
     );
   }
   // Two servos told opposite things fight: the part stops between them

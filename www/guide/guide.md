@@ -54,6 +54,7 @@ Your telemetry shows under the buttons. Messages and errors from your code are o
 
 **The Angles page** shows where every moving part is right now: its angle, how fast it moves, and where it is between its hard stops. Under each
 part you see the position your code gives its servos (0 to 1) and the power of its motors. A hood's angle is the angle the ball leaves at.
+Wheels, rollers and flywheels start over each turn; everything else shows its real angle, below 0 and past 360 too.
 
 **The scoreboard** shows points that are made (the big number) and points that aren't sure yet (**+ pending**): balls in a CELL,
 GARDEN or FLOWER, LEAVE and PARK. Click it for the details, drag it somewhere else, or hide it.
