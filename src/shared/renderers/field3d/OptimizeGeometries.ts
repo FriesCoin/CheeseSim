@@ -9,10 +9,6 @@ import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUti
 import type { GraphicsMode } from "../../Preferences";
 import { getSpiralIndex } from "../../util";
 import disposeObject from "./disposeObject";
-import markRims from "./markRims";
-
-/** (m) */
-const TAPE_THICKNESS = 0.0008;
 
 const LOW_POWER_MAX_RADIUS = 0.02;
 const STANDARD_MAX_RADIUS = 0.01;
@@ -57,7 +53,7 @@ export default function optimizeGeometries(
   mode: GraphicsMode,
   enableSimplification = true,
   slicingSize?: number,
-  /** FIRST's field model: keep its bare metal apart and mark the edges of its clear sheets, so they can look like it (surfaces.ts). */
+  /** Keep what FIRST's field model has in bare metal apart, so it can look like it (surfaces.ts). */
   splitMetal = false
 ): {
   normal: THREE.Mesh[];
@@ -236,8 +232,6 @@ function getGeometries(
       // The HIVE sticker plates and tag plates stay separate meshes in every mode (FtcFieldDetail gives them the
       // BIOBUZZ sign and the real AprilTags)
       const label = getMeshLabel(mesh);
-      // Tape is as high as the tiles in the model, and would flicker where they cross
-      if (label.includes("Gaffer Tape")) geometry.translate(0, 0, TAPE_THICKNESS);
       if (label.includes("Panel Sticker")) {
         sign.push(geometry);
         return;
@@ -263,7 +257,7 @@ function getGeometries(
           while (transparent.length < outputIndex + 1) {
             transparent.push([]);
           }
-          transparent[outputIndex].push(splitMetal && mode !== "low-power" ? markRims(geometry) : geometry);
+          transparent[outputIndex].push(geometry);
         } else if (isMetal) {
           while (metal.length < outputIndex + 1) {
             metal.push([]);

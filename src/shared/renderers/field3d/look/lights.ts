@@ -29,7 +29,7 @@ export function addLights(scene: THREE.Scene, zUp: THREE.Object3D, mode: Graphic
 
   const sun = new THREE.DirectionalLight(0xffdcb0, plain ? 4.2 : 4.4);
   sun.position.copy(KEY).multiplyScalar(8);
-  const rim = new THREE.DirectionalLight(0xa698ff, 2.2);
+  const rim = new THREE.DirectionalLight(0x8f78ff, 2.4);
   rim.position.set(-KEY.x, -KEY.y, 0.45).multiplyScalar(8);
   zUp.add(sun, sun.target, rim, rim.target);
   if (plain) return sun;
@@ -53,7 +53,7 @@ export function addLights(scene: THREE.Scene, zUp: THREE.Object3D, mode: Graphic
   };
   glow(0xffb866, 4, 5.5, [0, -3.2, 1.9]);
   glow(0xffb866, 4, 5.5, [0, 3.2, 1.9]);
-  glow(0xff2a1c, 1.5, 4.2, [-2.7, 0, 0.7]);
-  glow(0x1f55ff, 1.5, 4.2, [2.7, 0, 0.7]);
+  glow(0xff2a1c, 2.4, 4.2, [-2.7, 0, 0.7]);
+  glow(0x1f55ff, 2.4, 4.2, [2.7, 0, 0.7]);
   return sun;
 }

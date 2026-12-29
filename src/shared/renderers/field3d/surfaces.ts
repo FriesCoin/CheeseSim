@@ -13,7 +13,6 @@
 import * as THREE from "three";
 import type { GraphicsMode } from "../../Preferences";
 import type World from "./world/World";
-import { SHOW } from "./world/heaven";
 
 /** The HIVEs' height: where the picture is taken from (m). */
 const EYE = 1.2;
@@ -116,10 +115,7 @@ function addGrain(shader: Shader) {
     .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;" + GRAIN_GLSL)
     .replace(
       "#include <roughnessmap_fragment>",
-      `#include <roughnessmap_fragment>
-      // Only what is bigger than a pixel, or it would sparkle
-      float grainNear = 1.0 - smoothstep(0.0006, 0.0020, max(length(dFdx(vPlace)), length(dFdy(vPlace))));
-      roughnessFactor *= 0.85 + 0.16 * grain(vPlace * 40.0) + 0.14 * mix(0.5, grain(vPlace * 420.0), grainNear);`
+      "#include <roughnessmap_fragment>\nroughnessFactor *= 0.85 + 0.16 * grain(vPlace * 40.0) + 0.14 * grain(vPlace * 420.0);"
     );
 }
 
@@ -143,75 +139,29 @@ export function makeMetal(look: { color?: THREE.ColorRepresentation; roughness?:
 }
 
 /**
- * Clear plastic: nearly invisible straight on, a mirror at a flat angle, and bright at its cut edges (markRims.ts), where the light that
- * got into it comes out. The usual see-through material fades its reflections together with itself, so here only its own color fades.
+ * Clear plastic: nearly invisible straight on, and a mirror at a flat angle. The usual see-through material fades its
+ * reflections together with itself, so here only its own color fades.
  */
-export function makeClear(look: { color?: THREE.ColorRepresentation; opacity: number; rims?: boolean }) {
+export function makeClear(look: { color?: THREE.ColorRepresentation; opacity: number }) {
   const material = new THREE.MeshPhysicalMaterial({
     color: look.color ?? 0xffffff,
     metalness: 0,
     roughness: 0.05,
     ior: 1.585, // Polycarbonate
-    envMapIntensity: 0.75,
     transparent: true,
     opacity: look.opacity,
     depthWrite: false,
-    side: THREE.DoubleSide,
-    vertexColors: look.rims === true
+    side: THREE.DoubleSide
   });
-  if (look.rims !== true) {
-    material.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", CLEAR_GLSL);
-    };
-    return material;
-  }
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.show = SHOW;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vPanel;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPanel = position;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vPanel;\nuniform vec2 show;")
-      .replace("#include <color_fragment>", "")
-      // The walls mirror the floor, which is darker than the one in the picture around the field
-      .replace(
-        "#include <lights_fragment_end>",
-        "#include <lights_fragment_end>\nif (max(abs(vPanel.x), abs(vPanel.y)) > 1.76) reflectedLight.indirectSpecular *= 0.4;"
-      )
-      .replace("#include <opaque_fragment>", "vec3 own = sheetLight(vPanel, vColor, show);\n" + CLEAR_GLSL)
-      .replace("void main() {", SHEET_GLSL + "void main() {");
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `float cover = clamp(diffuseColor.a + max(totalSpecular.r, max(totalSpecular.g, totalSpecular.b)), 0.0, 1.0);
+      gl_FragColor = vec4(min((totalDiffuse * diffuseColor.a + totalSpecular) / max(cover, 0.001), vec3(2.2)), cover);`
+    );
   };
-  material.customProgramCacheKey = () => "sheet";
   return material;
 }
-
-/** `own` = light that comes out of the plastic itself. */
-const CLEAR_GLSL = `
-  #ifndef USE_COLOR
-    vec3 own = vec3(0.0);
-  #endif
-  float shine = max(totalSpecular.r, max(totalSpecular.g, totalSpecular.b));
-  float cover = clamp(diffuseColor.a + shine + max(own.r, max(own.g, own.b)) * 0.45, 0.0, 1.0);
-  gl_FragColor = vec4(min((totalDiffuse * diffuseColor.a + totalSpecular + own) / max(cover, 0.001), vec3(3.0)), cover);
-`;
-
-/**
- * The panels at the ends of the field stand on a strip of light in their alliance's color. It hardly shines up into the plastic: the
- * drivers look through it.
- */
-const SHEET_GLSL = `
-  vec3 sheetLight(vec3 at, vec3 mark, vec2 show) {
-    const vec3 RED = vec3(1.0, 0.055, 0.035), BLUE = vec3(0.03, 0.22, 1.0), PLAIN = vec3(0.62, 0.70, 0.86);
-    float rim = 1.0 - mark.g;
-    if (rim * max(mark.r, mark.b) > 0.5) // A HIVE's
-      return mark.r > 0.5 ? mix(PLAIN, RED, 0.5) * (0.5 + show.x) : mix(PLAIN, BLUE, 0.5) * (0.5 + show.y);
-    float up = max(at.z - 0.012, 0.0);
-    float isEnd = smoothstep(1.76, 1.785, abs(at.x)) * step(abs(at.y), abs(at.x));
-    vec3 end = at.x < 0.0 ? RED * (1.0 + show.x) : BLUE * (1.0 + show.y);
-    vec3 c = end * isEnd * (0.95 * exp(-up * 60.0) + 0.055 * exp(-up * 14.0));
-    return c + rim * mix(PLAIN * 0.42, mix(PLAIN, end, 0.6) * 0.85, isEnd);
-  }
-`;
 
 /**
  * Everything else in a CAD model: plastic, rubber and printed parts, in the colors the model has. In a robot's model plain grays
@@ -226,21 +176,7 @@ function makePaint(grayIsMetal: boolean) {
       "#include <color_fragment>",
       "#include <color_fragment>\ndiffuseColor.rgb *= 0.84;"
     );
-    if (!grayIsMetal) {
-      // On the field: black is anodized, with a sheen. Tape is woven, and dull
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <metalnessmap_fragment>",
-        `#include <metalnessmap_fragment>
-          float paintLight = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
-          roughnessFactor *= mix(0.70, 1.0, smoothstep(0.015, 0.05, paintLight));
-          float tape = step(vPlace.z, 0.0025) * step(-0.0165, vPlace.z) * step(0.05, paintLight);
-          vec2 weave = sin(vPlace.xy * 2600.0);
-          float weaveNear = 1.0 - smoothstep(0.0006, 0.0016, max(length(dFdx(vPlace.xy)), length(dFdy(vPlace.xy))));
-          roughnessFactor = mix(roughnessFactor, 0.92, tape);
-          diffuseColor.rgb *= 1.0 - tape * (0.06 * grain(vPlace * 60.0) + 0.16 * weaveNear * (0.5 - 0.5 * weave.x * weave.y));`
-      );
-      return;
-    }
+    if (!grayIsMetal) return;
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <metalnessmap_fragment>",
       `#include <metalnessmap_fragment>
@@ -278,13 +214,13 @@ function makeModelLook(name: string, mode: GraphicsMode, what: "field" | "robot"
       vertexColors: true,
       side: THREE.DoubleSide,
       specular: name === "metal" ? 0x555555 : 0x111111,
-      ...(name === "transparent" ? { transparent: true, opacity: 0.11, depthWrite: false } : {})
+      ...(name === "transparent" ? { transparent: true, opacity: 0.2, depthWrite: false } : {})
     });
   const material =
     name === "metal"
       ? makeMetal()
       : name === "transparent"
-      ? makeClear({ opacity: 0.018, rims: what === "field" })
+      ? makeClear({ opacity: 0.05 })
       : makePaint(what === "robot");
   material.vertexColors = true;
   return material;

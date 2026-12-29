@@ -26,9 +26,7 @@ import RunStats, { advice } from "../../src/shared/physics/robotsim/RunStats";
 import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/shared/physics/robotsim/TagVision";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import Pace from "../../src/shared/renderers/field3d/look/Pace";
-import { SEAM_REACH, TILE_PITCH, seamDistances } from "../../src/shared/renderers/field3d/look/tilePictures";
-import markRims, { tintRims } from "../../src/shared/renderers/field3d/markRims";
-import thinOut, { DETAIL } from "../../src/shared/renderers/field3d/thinOut";
+import thinOut from "../../src/shared/renderers/field3d/thinOut";
 import { packMesh, unpackMesh } from "../../src/shared/renderers/field3d/workers/pack";
 import takeOutHives from "../../src/shared/renderers/field3d/workers/takeOutHives";
 import { POOLS, RIVER, SHOP, toPool } from "../../src/shared/renderers/field3d/world/layout";
@@ -644,42 +642,6 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
       back.geometry.getIndex()!.count === 36 &&
       back.geometry.getAttribute("color").normalized &&
       new Set(transfer).size === transfer.length
-  );
-
-  const sheet = markRims(new THREE.BoxGeometry(1, 0.003, 0.3));
-  const lit = (geometry: THREE.BufferGeometry) =>
-    Array.from({ length: geometry.getAttribute("color").count }, (_, i) =>
-      geometry.getAttribute("color").getY(i)
-    ).filter((v) => v > 0).length / 3;
-  check("a clear sheet has two sides and four edges", lit(sheet) === 4 && sheet.getAttribute("color").count === 36);
-  check("...and keeps them when it gets lighter", thinOut(sheet, DETAIL.cinematic).getIndex()!.count === 36);
-  tintRims(sheet, "blue");
-  const color = sheet.getAttribute("color");
-  check(
-    "a HIVE's edges take its color",
-    Array.from({ length: 36 }, (_, i) => i).every(
-      (i) => color.getY(i) === 1 || (color.getX(i) === 0 && color.getZ(i) === 1)
-    )
-  );
-}
-
-// -------------------------------------------------------------------------------------------- The floor
-{
-  const size = 256;
-  const far = seamDistances(size);
-  check("the middle of a tile is away from its seams", near(far[(size / 2) * (size + 1)], SEAM_REACH, 1e-6));
-  check("its seams are where the outline is", far.filter((v) => v < 0.0012).length > 4 * size);
-  let worst = 0;
-  for (let i = 0; i < size; i++)
-    worst = Math.max(
-      worst,
-      Math.abs(far[i * size] - far[i * size + size - 1]),
-      Math.abs(far[i] - far[(size - 1) * size + i])
-    );
-  check(
-    "one tile's picture goes on in the next",
-    worst <= (1.01 * TILE_PITCH) / size,
-    (worst * 1000).toFixed(1) + " mm"
   );
 }
 

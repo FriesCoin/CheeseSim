@@ -5,8 +5,8 @@
 // at the root directory of this project.
 
 /**
- * Light around the field: a mast on each corner with a lamp that shines on it, and strings of bulbs between them. The ends are
- * red and blue, like the alliance that stands there. Z up, field center at the origin.
+ * Light around the field: a mast on each corner with a lamp that shines on it, strings of bulbs between them, and a strip along
+ * the foot of each wall. The ends are red and blue, like the alliance that stands there. Z up, field center at the origin.
  */
 
 import * as THREE from "three";
@@ -21,9 +21,12 @@ const TIE = 2.55;
 /** How far the middle of a string hangs, per meter of its length. */
 const SAG = 0.055;
 const BULBS_PER_METER = 1.9;
+/** The strips lie just outside the field's walls (m from the middle). */
+const STRIP = 1.905;
 
 const END = { red: new THREE.Color(3.3, 0.14, 0.09), blue: new THREE.Color(0.1, 0.5, 3.6) };
 const BULB = new THREE.Color(9.0, 4.9, 1.75);
+const SIDE = new THREE.Color(1.5, 0.8, 0.22);
 
 function sagPoint(a: THREE.Vector3, b: THREE.Vector3, t: number): THREE.Vector3 {
   const p = new THREE.Vector3().lerpVectors(a, b, t);
@@ -65,6 +68,18 @@ export default class Lamps {
     this.addSide(new THREE.Vector2(1, 0), [x, -y], [x, y], looks);
     this.addSide(new THREE.Vector2(0, 1), [x, y], [-x, y], looks);
     this.addSide(new THREE.Vector2(-1, 0), [-x, y], [-x, -y], looks);
+
+    // Strips along the walls
+    const strip = (long: number, turned: boolean, at: [number, number], material: THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(turned ? 0.012 : long, turned ? long : 0.012, 0.01), material);
+      mesh.position.set(at[0], at[1], GROUND_Z + 0.012);
+      this.group.add(mesh);
+    };
+    const side = glowing(SIDE);
+    strip(2 * STRIP, false, [0, -STRIP], side);
+    strip(2 * STRIP, false, [0, STRIP], side);
+    strip(2 * STRIP, true, [-STRIP, 0], looks.red);
+    strip(2 * STRIP, true, [STRIP, 0], looks.blue);
   }
 
   /**

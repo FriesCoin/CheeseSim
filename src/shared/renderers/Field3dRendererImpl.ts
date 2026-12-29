@@ -704,7 +704,7 @@ export default class Field3dRendererImpl {
               detail(group);
               return group;
             };
-            this.field = unpack(packed.field).add(this.tiles.makeUnderlay());
+            this.field = unpack(packed.field);
             this.fieldStagedPieces = unpack(packed.stagedPieces);
             for (const [name, meshes] of Object.entries(packed.pieces))
               newFieldPieces[name] = unpack(meshes, "ball").children as THREE.Mesh[];

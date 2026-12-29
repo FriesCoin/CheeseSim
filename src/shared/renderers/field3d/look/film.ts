@@ -55,24 +55,21 @@ const BRIGHTEST = 4.0;
 /**
  * Shadows that are sharp where something touches the floor and soften the higher it is. `radius` = how quickly.
  *
- * It looks around in a spiral, first for what is in the way and then for how much of it. The four pixels of every 2 x 2 block look
- * in between each other's places and share what they found both times, so it looks as smooth as four times as many.
+ * It looks around in a spiral. The four pixels of every 2 x 2 block look in between each other's places and share what they
+ * found, so it looks as smooth as four times as many.
  */
 const softShadow = (find: number, look: number) => `
-    float reach = 0.022;
-    for (int i = 0; i < ${find}; i++) {
-      float k = float(i) + mine, a = k * 4.0 * 2.3999632;
-      vec2 at = shadowCoord.xy + vec2(cos(a), sin(a)) * pow(k / ${find.toFixed(1)}, 0.62) * reach;
-      float d = unpackRGBAToDepth(textureLod(shadowMap, at, 0.0));
-      if (d < shadowCoord.z - 0.0004) { found += 1.0; sum += d; }
-    }
+  vec2 block = mod(floor(gl_FragCoord.xy), 2.0);
+  float mine = (block.x + 2.0 * block.y + 0.5) / 4.0;
+  float reach = 0.022, found = 0.0, sum = 0.0;
+  for (int i = 0; i < ${find}; i++) {
+    float k = float(i) + mine, a = k * 4.0 * 2.3999632;
+    vec2 at = shadowCoord.xy + vec2(cos(a), sin(a)) * sqrt(k / ${find.toFixed(1)}) * reach;
+    float d = unpackRGBAToDepth(textureLod(shadowMap, at, 0.0));
+    if (d < shadowCoord.z - 0.0004) { found += 1.0; sum += d; }
   }
-  found += dFdx(found) * side.x;
-  found += dFdy(found) * side.y;
-  sum += dFdx(sum) * side.x;
-  sum += dFdy(sum) * side.y;
-  if (frustumTest && found > 0.1) {
-    float soft = clamp((shadowCoord.z - sum / found) * shadowRadius, 1.2 / shadowMapSize.x, 0.022);
+  if (found > 0.5) {
+    float soft = clamp((shadowCoord.z - sum / found) * shadowRadius, 1.2 / shadowMapSize.x, reach);
     shadow = 0.0;
     for (int i = 0; i < ${look}; i++) {
       float k = float(i) + mine, a = k * 4.0 * 2.3999632;
@@ -80,15 +77,11 @@ const softShadow = (find: number, look: number) => `
       shadow += step(shadowCoord.z - soft * 0.018, unpackRGBAToDepth(textureLod(shadowMap, at, 0.0)));
     }
     shadow *= 1.0 / ${look.toFixed(1)};
-`;
-/** `side` = which way the middle of the block is, half a pixel each. */
-const IN_BLOCK = `
-  float found = 0.0, sum = 0.0;
-  vec2 side = 0.5 - mod(floor(gl_FragCoord.xy), 2.0);
-  float mine = 0.5 - 0.25 * side.x - 0.5 * side.y;
+  }
 `;
 const SHARE_IN_BLOCK = `
   #ifdef SHADOWMAP_TYPE_PCF_SOFT
+    vec2 side = 0.5 - mod(floor(gl_FragCoord.xy), 2.0);
     shadow += dFdx(shadow) * side.x;
     shadow = clamp(shadow + dFdy(shadow) * side.y, 0.0, 1.0);
   #endif
@@ -129,8 +122,4 @@ export function loadFilm(mode: GraphicsMode) {
     original.shadowmap_pars_fragment
       .slice(end)
       .replace("return mix( 1.0, shadow,", SHARE_IN_BLOCK + "return mix( 1.0, shadow,");
-  chunks.shadowmap_pars_fragment = chunks.shadowmap_pars_fragment.replace(
-    "float shadow = 1.0;",
-    "float shadow = 1.0;" + IN_BLOCK
-  );
 }
