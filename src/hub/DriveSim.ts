@@ -1352,6 +1352,7 @@ export default class DriveSim {
     const score = this.runScore.toLiveScore(next?.auto ?? null, this.match.secondsLeft() ?? waiting);
     const shown = this.extras.shown(this.smooth.at(time / 1000));
     const ghost = this.extras.ghostNow(this.clock);
+    this.field.hold(this.busy());
     this.field.render(
       shown,
       this.model(),

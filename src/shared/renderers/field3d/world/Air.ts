@@ -14,9 +14,16 @@ import { FAR, POOLS, RIVER, makeRandom } from "./layout";
 export default class Air {
   readonly group = new THREE.Group();
   private pixels = { value: 1 };
+  private much = { value: 1 };
+
+  /** How much of it there is: 0 = clear, 1 = all. */
+  set strength(much: number) {
+    this.much.value = much;
+    this.group.visible = much > 0.01;
+  }
 
   constructor(uniforms: Record<string, THREE.IUniform>, dust: number, steam: number) {
-    const shared = { ...uniforms, pixels: this.pixels };
+    const shared = { ...uniforms, pixels: this.pixels, much: this.much };
     this.group.add(this.dust(shared, dust), this.steam(shared, steam), this.meteor(shared));
   }
 
@@ -61,6 +68,7 @@ export default class Air {
       `
         uniform float time;
         uniform float pixels;
+        uniform float much;
         varying float vShow;
         void main() {
           // Each drifts around in a box as large as the field, and comes back in on the other side
@@ -70,7 +78,7 @@ export default class Air {
           gl_Position = projectionMatrix * seen;
           float far_ = -seen.z;
           gl_PointSize = clamp(0.0042 * pixels / far_, 1.0, 9.0);
-          vShow = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(time * 0.9 + position.y * 80.0), 3.0)) * smoothstep(0.35, 1.0, far_)
+          vShow = much * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(time * 0.9 + position.y * 80.0), 3.0)) * smoothstep(0.35, 1.0, far_)
             * smoothstep(0.0, 0.3, p.z) * (1.0 - smoothstep(2.0, 2.7, p.z)) * min(1.0, 0.0042 * pixels / far_);
         }`,
       `
@@ -107,6 +115,7 @@ export default class Air {
       `
         uniform float time;
         uniform float pixels;
+        uniform float much;
         uniform sampler2D farFacing;
         varying float vAge;
         varying float vShow;
@@ -119,7 +128,7 @@ export default class Air {
           p.xy += vec2(0.55, 0.30) * vAge * vAge * 1.8 + 0.22 * sin(time * 0.4 + vOwn * 30.0 + vec2(0.0, 1.7));
           vec4 seen = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * seen;
-          vShow = smoothstep(0.0, 0.2, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge)) * smoothstep(2.0, 5.0, -seen.z);
+          vShow = much * smoothstep(0.0, 0.2, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge)) * smoothstep(2.0, 5.0, -seen.z);
           // (What can't be seen isn't drawn: it is large, and see-through things are all worked out, one behind the other)
           gl_PointSize = vShow < 0.04 ? 0.0 : min((0.8 + 2.4 * vAge) * pixels / -seen.z, 420.0);
           if (vShow < 0.04) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

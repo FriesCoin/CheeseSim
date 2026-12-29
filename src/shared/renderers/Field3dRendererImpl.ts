@@ -51,6 +51,7 @@ const IDLE_FPS_STRUGGLING = 12;
 /** Where the browser keeps how much this computer can draw (Pace.ts), for each quality. */
 const PACE_KEY = "cheesescope.pace2.";
 const IDLE_FOR_MS = 90000;
+const FADE_SECONDS = 1.5;
 /** A frame that had to wait less than this for something to draw came right after the one before (ms). */
 const IN_A_ROW_MS = 8;
 /** Robot code can draw on the floor in every loop. Handing the picture to the graphics card takes a while: this often is enough (ms). */
@@ -160,6 +161,10 @@ export default class Field3dRendererImpl {
   private followCamera = new FollowCamera();
   private followTime = 0;
   private pace: Pace;
+  /** How much there is of the air and the dark corners: 0 to 1. */
+  private airNow = 0;
+  private cornersNow = 0;
+  private fadedAt = 0;
   /** Since when it had nothing to draw (ms, null = it didn't have to wait since the last frame). */
   private idleSince: number | null = null;
   private lastChange = 0;
@@ -387,6 +392,11 @@ export default class Field3dRendererImpl {
       how: this.chip + ", " + (this.dots / 1e6).toFixed(1) + " million dots, step " + this.pace.now,
       chipMs: this.timer.ms
     };
+  }
+
+  /** While a match is on, the picture stays as it is (Pace.ts). */
+  hold(on: boolean) {
+    this.pace.hold(on);
   }
 
   /** How many pictures a second the screen shows (0 = nobody knows). */
@@ -971,7 +981,13 @@ export default class Field3dRendererImpl {
     // The lamps are placed around an FTC field
     if (this.world.lamps !== null) this.world.lamps.group.visible = fieldId.startsWith("FTC:");
     const height = dots.y * (this.picture === null ? 1 : share);
-    this.world.update(now / 1000, this.camera, height, this.sun, this.pace.air);
+    // What the pace gives up or takes back fades out and in
+    const seconds = clampValue((now - this.fadedAt) / 1000, 0, 0.1);
+    this.fadedAt = now;
+    const fade = (from: number, to: boolean) => clampValue(from + (to ? seconds : -seconds) / FADE_SECONDS, 0, 1);
+    this.airNow = fade(this.airNow, this.pace.air);
+    this.cornersNow = fade(this.cornersNow, this.pace.corners);
+    this.world.update(now / 1000, this.camera, height, this.sun, this.airNow);
     // Everything is where it is now, for every pass of this frame
     this.scene.updateMatrixWorld();
     const seen = {
@@ -988,7 +1004,7 @@ export default class Field3dRendererImpl {
     }
     // Nothing on the field moves while the world idles: its shadows are still good
     if (!still) this.shadows?.draw();
-    this.picture.render(this.scene, this.camera, share, this.pace.corners, this.pace.samples);
+    this.picture.render(this.scene, this.camera, share, this.cornersNow, this.pace.samples);
     this.timer.end();
   }
 

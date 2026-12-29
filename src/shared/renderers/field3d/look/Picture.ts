@@ -351,8 +351,11 @@ export default class Picture {
     return ready;
   }
 
-  /** @param samples Fewer than the quality's: a slow computer. */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, share: number, withCorners: boolean, samples: number) {
+  /**
+   * @param darkness How dark corners get: 0 = not at all (and it costs nothing), 1 = as they should.
+   * @param samples Fewer than the quality's: a slow computer.
+   */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, share: number, darkness: number, samples: number) {
     const { renderer, passes } = this;
     const smooth = Math.min(samples, this.quality.samples);
     if (smooth !== this.raw.samples) {
@@ -360,7 +363,7 @@ export default class Picture {
       this.raw.dispose(); // Made again with the next picture
     }
     this.setSize(share);
-    const looks = withCorners && this.quality.corners !== null;
+    const looks = darkness > 0.02 && this.quality.corners !== null;
     this.raw.resolveDepthBuffer = looks; // Only corners need the distances
     renderer.setRenderTarget(this.raw);
     renderer.render(scene, camera);
@@ -373,7 +376,7 @@ export default class Picture {
     const texel = (target: THREE.WebGLRenderTarget) => new THREE.Vector2(1 / target.width, 1 / target.height);
     for (const material of [passes.corners, passes.develop]) material.uniforms.range.value.set(camera.near, camera.far);
 
-    passes.develop.uniforms.cornerAmount.value = looks ? 0.92 : 0;
+    passes.develop.uniforms.cornerAmount.value = looks ? 0.92 * darkness : 0;
     if (looks) {
       const high = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
       passes.corners.uniforms.view.value.set(high * camera.aspect, high);

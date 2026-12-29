@@ -56,6 +56,7 @@ export default class Lamps {
 
   private pixels = { value: 1 };
   private beams: THREE.Mesh[] = [];
+  private much = { value: 1 };
 
   constructor() {
     const metal = new THREE.MeshStandardMaterial({ color: 0x8d8f9c, metalness: 0.9, roughness: 0.38 });
@@ -102,8 +103,10 @@ export default class Lamps {
     }
   }
 
-  showBeams(shown: boolean) {
-    for (const beam of this.beams) beam.visible = shown;
+  /** @param much 0 = none, 1 = all. */
+  showBeams(much: number) {
+    this.much.value = much;
+    for (const beam of this.beams) beam.visible = much > 0.01;
   }
 
   private addSide(
@@ -283,7 +286,13 @@ export default class Lamps {
         forceSinglePass: true,
         fog: false,
         blending: THREE.AdditiveBlending,
-        uniforms: { time: this.time, tint: { value: tint }, start: { value: from }, aim: { value: aim } },
+        uniforms: {
+          time: this.time,
+          much: this.much,
+          tint: { value: tint },
+          start: { value: from },
+          aim: { value: aim }
+        },
         vertexShader: `
           varying vec3 vSeen;
           varying vec3 vOut;
@@ -297,6 +306,7 @@ export default class Lamps {
           }`,
         fragmentShader: `
           uniform float time;
+          uniform float much;
           uniform vec3 tint;
           uniform vec3 start;
           uniform vec3 aim;
@@ -309,7 +319,7 @@ export default class Lamps {
             float thick = pow(abs(dot(normalize(vOut), normalize(vSeen))), 2.2);
             float drift = 0.80 + 0.20 * sin(vAt.x * 5.0 + time * 0.5) * sin(vAt.y * 4.0 - time * 0.4) * sin(vAt.z * 6.0 + time * 0.3);
             float show = thick * drift * pow(clamp(1.0 - along, 0.0, 1.0), 2.4) * 0.26 / (0.35 + along * 2.4) * smoothstep(0.6, 2.2, -vSeen.z);
-            gl_FragColor = vec4(tint * show, 1.0);
+            gl_FragColor = vec4(tint * show * much, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`

@@ -37,6 +37,9 @@ const RETRY_MS = 25000;
 /** If that is too much within this time (ms), it doesn't try again for a while. */
 const TRIAL_MS = 15000;
 const NOT_AGAIN_MS = 300000;
+/** A match has to be this long (ms) to say anything, and this share of it too slow, before the next one gets a step less. */
+const SHORTEST_HOLD_MS = 5000;
+const MOST_SLOW = 0.4;
 /**
  * The least time between two frames (ms). A 120 Hz screen (a MacBook Pro's) gets all of its frames if there is time for that many.
  * If not, every other one: an even rhythm looks smoother than a faster one with gaps.
@@ -63,6 +66,10 @@ export default class Pace {
   private notDown = 0;
   /** Where it started giving things up, and how long a frame took there (ms). */
   private home: { step: number; usual: number } | null = null;
+  /** A match is on, how long it has been measured, and how much of that was too slow (ms). */
+  private held = false;
+  private heldFor = 0;
+  private heldSlow = 0;
   private quick = true;
   private late = 0;
   private quickAt = 0;
@@ -91,6 +98,19 @@ export default class Pace {
   setFine(isFine: boolean) {
     this.end = STEPS.length - (isFine ? 1 : 2);
     this.step = Math.min(this.step, this.end);
+  }
+
+  /**
+   * While a match is on, nothing changes: that looked like a glitch in the middle of it. If it was too slow for much of the match,
+   * the next one gets a step less.
+   */
+  hold(on: boolean) {
+    if (on === this.held) return;
+    this.held = on;
+    const tooSlow = this.heldFor > SHORTEST_HOLD_MS && this.heldSlow > MOST_SLOW * this.heldFor;
+    this.heldFor = this.heldSlow = 0;
+    if (!on && tooSlow && this.step < this.end) this.change(this.step + 1);
+    else this.startOver();
   }
 
   /** How many things it has given up. */
@@ -165,6 +185,11 @@ export default class Pace {
     } else {
       this.slowFor = 0;
       this.fastFor += gap;
+    }
+    if (this.held) {
+      this.heldFor += gap;
+      if (usual > this.slowMs) this.heldSlow += gap;
+      return;
     }
     if (this.slowFor > PATIENCE_MS && nowMs > this.notDown) this.giveUp(nowMs, usual);
     else if (this.fastFor > RETRY_MS && this.step > 0 && nowMs > this.notUp) {

@@ -91,6 +91,11 @@ export default class Field3dRenderer {
     return this.engine?.speed() ?? null;
   }
 
+  /** While a match is on, the picture's quality stays as it is. */
+  hold(on: boolean) {
+    this.engine?.hold(on);
+  }
+
   /** How many pictures a second the screen shows. */
   setScreen(hertz: number) {
     this.hertz = hertz;

@@ -104,17 +104,17 @@ export default class World {
    * Call before each frame.
    * @param height The picture's height (dots).
    * @param sun The light over the field, whose shadows reach past its walls.
-   * @param withAir Steam, dust, and the lamps' light in it.
+   * @param air How much steam and dust there is, and light of the lamps in it (0 = none, 1 = all).
    */
   update(
     seconds: number,
     camera: THREE.PerspectiveCamera,
     height: number,
     sun: THREE.DirectionalLight | null,
-    withAir = true
+    air = 1
   ) {
-    if (this.air !== null) this.air.group.visible = withAir;
-    this.lamps?.showBeams(withAir);
+    if (this.air !== null) this.air.strength = air;
+    this.lamps?.showBeams(air);
     const perMeter = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
     this.now = seconds;
     this.group.worldToLocal(camera.getWorldPosition(this.uniforms.viewer.value));

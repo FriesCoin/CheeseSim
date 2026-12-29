@@ -113,6 +113,11 @@ export default class FieldView {
     this.field.setFov(fov);
   }
 
+  /** While robot code runs, the picture's quality stays as it is. */
+  hold(on: boolean) {
+    this.field.hold(on);
+  }
+
   setScreen(hertz: number) {
     this.hertz = hertz;
     this.field.setScreen(hertz);
