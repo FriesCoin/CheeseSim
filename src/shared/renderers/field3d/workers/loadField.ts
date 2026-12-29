@@ -14,6 +14,9 @@ import { makeCopies, pushOut } from "./makeCopies";
 import { PackedMesh, packMesh } from "./pack";
 import takeOutHives from "./takeOutHives";
 
+/** There are 60 balls: one across the field is a dozen dots, and gets by with less than anything else (m, see levels.ts). */
+const FAR_BALL = 0.007;
+
 export type PackedField = {
   field: PackedMesh[];
   stagedPieces: PackedMesh[];
@@ -39,7 +42,7 @@ self.onmessage = (event) => {
 
   const transfer: Transferable[] = [];
   const pack = (meshes: THREE.Mesh[]) => meshes.map((mesh) => packMesh(mesh, transfer));
-  const copies = (meshes: THREE.Mesh[]) => pack(makeCopies(meshes, mode));
+  const copies = (meshes: THREE.Mesh[], coarser: number[] = []) => pack(makeCopies(meshes, mode, coarser));
   const result: PackedField = { field: [], stagedPieces: [], pieces: {}, hives: {} };
   const gltfLoader = new GLTFLoader();
   Promise.all([
@@ -102,7 +105,7 @@ self.onmessage = (event) => {
         scene.rotation.setFromQuaternion(rotationSequenceToQuaternion(gamePieceConfig.rotations));
         scene.position.set(...gamePieceConfig.position);
         const [mesh] = optimizeGeometries(scene, mode, false).normal;
-        if (mesh !== undefined) result.pieces[gamePieceConfig.name] = copies([mesh]);
+        if (mesh !== undefined) result.pieces[gamePieceConfig.name] = copies([mesh], [FAR_BALL]);
       }
 
       if (++loadCount === gltfScenes.length) resolve(result, transfer);

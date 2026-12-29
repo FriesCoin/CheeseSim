@@ -22,8 +22,10 @@ interface BallMotion {
   rate: number;
   hasRolled: boolean;
   lastTime: number;
-  /** Velocity (m/s) over the previous frame pair, to tell free flight from rolling. */
+  /** Where and when its speed was last looked at, what that was (m/s), and whether it flew then. */
+  from: { position: THREE.Vector3; time: number };
   velocity: THREE.Vector3 | null;
+  flies: boolean;
 }
 
 /** Jumps larger than this (m) between frames are teleports, not motion. */
@@ -36,6 +38,8 @@ const GRAVITY = new THREE.Vector3(0, 0, -9.81);
 const LAUNCH_SPEED = 3;
 /** Acceleration this close to gravity alone means free flight (m/s^2). */
 const FREE_FLIGHT_TOLERANCE = 4;
+/** Speeds are looked at this far apart (s). */
+const FLIGHT_SECONDS = 0.032;
 
 /** Deterministic pseudo-random orientation so balls don't all sit with the same logo/seam facing. */
 function seededOrientation(index: number): THREE.Quaternion {
@@ -132,7 +136,9 @@ export default class GamePieceManager extends ObjectManager<Field3dPieces> {
         rate: 0,
         hasRolled: false,
         lastTime: time,
-        velocity: null
+        from: { position: position.clone(), time },
+        velocity: null,
+        flies: false
       };
       this.motion[index] = state;
     }
@@ -146,6 +152,8 @@ export default class GamePieceManager extends ObjectManager<Field3dPieces> {
       state.hasRolled = false;
       state.rate = 0;
       state.velocity = null;
+      state.from = { position: position.clone(), time };
+      state.flies = false;
     } else if (distance > 1e-6) {
       const horizontal = new THREE.Vector3(step.x, step.y, 0);
       const rolling = 1 / radius;
@@ -156,20 +164,21 @@ export default class GamePieceManager extends ObjectManager<Field3dPieces> {
 
       // Free flight (a shot or a fall) vs. rolling on something (floor, or the tipping CELL's bar).
       // Free flight accelerates at gravity alone; anything else that is moving is being carried.
-      let velocity: THREE.Vector3 | null = null;
-      if (Math.abs(dt) > 1e-4) velocity = step.clone().divideScalar(dt);
-      let freeFlight: boolean;
-      if (velocity === null) {
-        freeFlight = false;
-      } else if (state.velocity === null) {
-        freeFlight = velocity.length() > LAUNCH_SPEED; // no history yet: fast = just launched
-      } else {
-        const acceleration = velocity.clone().sub(state.velocity).divideScalar(dt);
-        freeFlight = acceleration.distanceTo(GRAVITY) < FREE_FLIGHT_TOLERANCE && velocity.length() > 0.5;
+      // (Looked at over a few frames: from one to the next, what is drawn between two reports has no acceleration at all)
+      const passed = time - state.from.time;
+      if (Math.abs(passed) > FLIGHT_SECONDS) {
+        const velocity = position.clone().sub(state.from.position).divideScalar(passed);
+        if (state.velocity === null)
+          state.flies = velocity.length() > LAUNCH_SPEED; // no history yet: fast = just launched
+        else {
+          const acceleration = velocity.clone().sub(state.velocity).divideScalar(passed);
+          state.flies = acceleration.distanceTo(GRAVITY) < FREE_FLIGHT_TOLERANCE && velocity.length() > 0.5;
+        }
+        state.velocity = velocity;
+        state.from = { position: position.clone(), time };
       }
-      state.velocity = velocity;
 
-      if (!freeFlight) {
+      if (!state.flies) {
         // Rolling forward along its path, whichever way that points (down a tipped bar, out of the CELL...)
         state.rate = rolling;
         state.hasRolled = true;

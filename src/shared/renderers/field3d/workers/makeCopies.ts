@@ -24,9 +24,14 @@ export function pushOut(mesh: THREE.Mesh, mode: GraphicsMode): THREE.Mesh {
   return mesh;
 }
 
-/** The parts of a CAD model the way they are drawn: each from fine to coarse (levels.ts), and one rough copy of all of them for the shadow (layers.ts). */
-export function makeCopies(meshes: THREE.Mesh[], mode: GraphicsMode): THREE.Mesh[] {
-  const levels = LEVELS[mode];
+/**
+ * The parts of a CAD model the way they are drawn: each from fine to coarse (levels.ts), and one rough copy of all of them for the shadow
+ * (layers.ts).
+ *
+ * @param coarser More levels than others have (m).
+ */
+export function makeCopies(meshes: THREE.Mesh[], mode: GraphicsMode, coarser: number[] = []): THREE.Mesh[] {
+  const levels = [...LEVELS[mode], ...coarser];
   const copies: THREE.Mesh[] = [];
   const shadow: THREE.BufferGeometry[] = [];
   for (const mesh of meshes) {
