@@ -79,6 +79,8 @@ if (views[views.length - 1].fired === 0) {
   for (const d of roller.drives) sim.jog(d.device, d.flip ? 1 : -1);
   run(1.5);
 }
+// Off again, or it takes a ball that missed back in and shoots that too
+for (const d of roller.drives) sim.jog(d.device, 0);
 run(3);
 const end = views[views.length - 1];
 
