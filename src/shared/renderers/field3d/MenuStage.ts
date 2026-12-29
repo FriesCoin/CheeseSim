@@ -39,8 +39,17 @@ const CRUMBS = 15;
 
 /** A dent: where it is on a flat surface, and its radius (m). */
 type Hole = [x: number, y: number, radius: number];
-/** Where a point of a flat surface is, a little under it, and which ways its x, its y and its outside go there. */
-type Frame = { at: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3; out: THREE.Vector3 };
+/** A spot on a surface: where it is, which ways the surface's x, its y and its outside go there, its color, and its place in the picture. */
+class Spot {
+  readonly at = new THREE.Vector3();
+  readonly x = new THREE.Vector3();
+  readonly y = new THREE.Vector3();
+  readonly out = new THREE.Vector3();
+  readonly color = new THREE.Color();
+  /** Up here the picture is plain: no letters. */
+  u = 0.5;
+  v = 0.995;
+}
 
 const smooth = (from: number, to: number, value: number) => {
   const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
@@ -91,7 +100,7 @@ class Mesh3 {
   }
 
   add(...corners: number[]) {
-    this.triangles.push(...corners);
+    for (const corner of corners) this.triangles.push(corner);
   }
 
   build(): THREE.BufferGeometry {
@@ -107,6 +116,8 @@ class Mesh3 {
 }
 
 const deep = new THREE.Color(DEEP);
+/** For everything but the wheel's side. */
+const PLAIN = new Spot();
 
 /**
  * A surface with holes in it. It is made of cells, `places` = the corners of one on the flat surface; those that touch a hole are cut up
@@ -116,62 +127,64 @@ function holed(
   mesh: Mesh3,
   cells: [number, number][][],
   holes: Hole[],
-  frame: (x: number, y: number) => Frame,
-  color: (x: number, y: number) => THREE.Color,
-  uv: (x: number, y: number) => [number, number]
+  fill: (spot: Spot, x: number, y: number) => void
 ) {
+  const spot = new Spot();
   const put = (x: number, y: number, hole: Hole | null): number => {
-    const { at, x: right, y: up, out } = frame(x, y);
-    const paint = color(x, y);
-    const [u, v] = uv(x, y);
-    if (hole === null) return mesh.corner(at, out, paint, 1, u, v);
+    fill(spot, x, y);
+    const { at, out, color, u, v } = spot;
+    if (hole === null) return mesh.corner(at, out, color, 1, u, v);
     // A bowl: straight down at its rim, and a little flatter than half a ball
-    const [dx, dy] = [x - hole[0], y - hole[1]];
-    const share = Math.min(1, Math.hypot(dx, dy) / hole[2]);
-    const steep = Math.sqrt(1 - share * share);
+    const dx = x - hole[0];
+    const dy = y - hole[1];
+    const steep = Math.sqrt(Math.max(0, 1 - (dx * dx + dy * dy) / (hole[2] * hole[2])));
     const down = 0.8 * hole[2] * steep;
     at.addScaledVector(out, -down);
-    out
-      .multiplyScalar(down / 0.64 + 0.0001)
-      .addScaledVector(right, -dx)
-      .addScaledVector(up, -dy)
-      .normalize();
+    out.multiplyScalar(down / 0.64 + 0.0001);
+    out.addScaledVector(spot.x, -dx).addScaledVector(spot.y, -dy).normalize();
     // Less light gets to the bottom, and what does is orange by then
     const dark = 0.25 + 0.75 * steep;
-    return mesh.corner(at, out, paint.lerp(deep, 0.5 * dark), 1 - 0.24 * dark, u, v);
+    return mesh.corner(at, out, color.lerp(deep, 0.5 * dark), 1 - 0.24 * dark, u, v);
+  };
+
+  const near: Hole[] = [];
+  const row = FINER + 1;
+  const xs = new Float64Array(row * row);
+  const ys = new Float64Array(row * row);
+  /** The corners made for this cell. One on a rim is there twice: as part of the hole and of what is around it. */
+  const made: number[] = [];
+  /** How far a corner is from the middle of a hole near it, in that hole's radii, squared. */
+  const far = (k: number, hole: Hole) => ((xs[k] - hole[0]) ** 2 + (ys[k] - hole[1]) ** 2) / (hole[2] * hole[2]);
+  const corner = (k: number, hole: number): number => {
+    const its = hole >= 0 && far(k, near[hole]) < 1.04 ? hole : -1;
+    return (made[k * 16 + its + 1] ??= put(xs[k], ys[k], its < 0 ? null : near[its]));
+  };
+  const triangle = (p: number, q: number, r: number) => {
+    let hole = near.length - 1;
+    while (hole >= 0 && Math.min(far(p, near[hole]), far(q, near[hole]), far(r, near[hole])) >= 0.96) hole--;
+    mesh.add(corner(p, hole), corner(q, hole), corner(r, hole));
   };
   for (const [a, b, c, d] of cells) {
     const mx = (a[0] + b[0] + c[0] + d[0]) / 4;
     const my = (a[1] + b[1] + c[1] + d[1]) / 4;
-    const wide = Math.hypot(a[0] - c[0], a[1] - c[1]) / 2;
-    const near = holes.filter(([x, y, r]) => Math.hypot(mx - x, my - y) < r + wide + SNAP);
+    const wide = Math.hypot(a[0] - c[0], a[1] - c[1]) / 2 + SNAP;
+    near.length = made.length = 0;
+    for (const hole of holes) if ((mx - hole[0]) ** 2 + (my - hole[1]) ** 2 < (hole[2] + wide) ** 2) near.push(hole);
     const n = near.length > 0 ? FINER : 1;
-    const spots: [number, number][] = [];
-    for (let j = 0; j <= n; j++)
-      for (let i = 0; i <= n; i++) {
+    for (let j = 0, k = 0; j <= n; j++)
+      for (let i = 0; i <= n; i++, k++) {
         const [s, t] = [i / n, j / n];
         let x = (a[0] * (1 - s) + b[0] * s) * (1 - t) + (d[0] * (1 - s) + c[0] * s) * t;
         let y = (a[1] * (1 - s) + b[1] * s) * (1 - t) + (d[1] * (1 - s) + c[1] * s) * t;
         for (const [hx, hy, r] of near) {
-          const far = Math.hypot(x - hx, y - hy);
-          if (Math.abs(far - r) > SNAP) continue;
-          [x, y] = [hx + ((x - hx) * r) / far, hy + ((y - hy) * r) / far];
+          const from = Math.sqrt((x - hx) ** 2 + (y - hy) ** 2);
+          if (Math.abs(from - r) > SNAP) continue;
+          x = hx + ((x - hx) * r) / from;
+          y = hy + ((y - hy) * r) / from;
         }
-        spots.push([x, y]);
+        xs[k] = x;
+        ys[k] = y;
       }
-    // A corner on a rim is there twice: as part of the hole and of what is around it
-    const made = new Map<number, number>();
-    const far = (spot: number, [x, y, r]: Hole) => Math.hypot(spots[spot][0] - x, spots[spot][1] - y) / r;
-    const triangle = (...three: [number, number, number]) => {
-      const hole = near.findIndex((one) => three.some((spot) => far(spot, one) < 0.98));
-      const corners = three.map((spot) => {
-        const its = hole >= 0 && far(spot, near[hole]) < 1.02 ? hole : -1;
-        const key = spot * 64 + its + 1;
-        if (!made.has(key)) made.set(key, put(...spots[spot], its < 0 ? null : near[its]));
-        return made.get(key)!;
-      });
-      mesh.add(...corners);
-    };
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const p = j * (n + 1) + i;
@@ -204,26 +217,6 @@ function scatter(
 const FROM = SLICE + HALF_SLICE;
 const TO = SLICE - HALF_SLICE + 2 * Math.PI;
 
-/** Around the wheel: its top, over the edge and down its side. `along` = from the middle of the top (m), `down` = under the surface. */
-function around(turn: number, along: number): Frame {
-  const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  const flat = RADIUS - ROUND;
-  const curve = (ROUND * Math.PI) / 2;
-  let [r, z, lean] = [along, 0, 0];
-  if (along > flat + curve) [r, z, lean] = [RADIUS, -ROUND - (along - flat - curve), Math.PI / 2];
-  else if (along > flat) {
-    lean = (along - flat) / ROUND;
-    [r, z] = [flat + ROUND * Math.sin(lean), ROUND * (Math.cos(lean) - 1)];
-  }
-  const [out, up] = [Math.sin(lean), Math.cos(lean)];
-  return {
-    at: new THREE.Vector3(r * c, r * s, z),
-    x: new THREE.Vector3(-s, c, 0),
-    y: new THREE.Vector3(up * c, up * s, -out),
-    out: new THREE.Vector3(out * c, out * s, up)
-  };
-}
-
 const SIDE_TOP = -ROUND;
 const SIDE_LOW = ROUND - THICK;
 
@@ -232,7 +225,6 @@ function makeWheel(): THREE.BufferGeometry {
   const mesh = new Mesh3();
   const random = numbers(11997);
   const [rind, inside, light] = [new THREE.Color(RIND), new THREE.Color(INSIDE), new THREE.Color(LIGHT)];
-  const plain = (): [number, number] => [0.5, 0.995];
   const spots = (x: number, y: number) =>
     0.5 + 0.25 * (Math.sin(x * 23 + 2 * Math.sin(y * 31)) + Math.sin(y * 41 + x * 13));
 
@@ -249,65 +241,67 @@ function makeWheel(): THREE.BufferGeometry {
   for (let i = 0; i < columns; i++)
     for (let j = 0; j < rows; j++) side.push([sideAt(i, j), sideAt(i + 1, j), sideAt(i + 1, j + 1), sideAt(i, j + 1)]);
   // Over and under the letters
-  const sideHoles = scatter(
+  const isOn = ([x, y, r]: Hole) =>
+    x > from + r + 0.012 && x < from + long - r - 0.012 && y > SIDE_LOW + r + 0.004 && y < SIDE_TOP - r - 0.03;
+  const free = from + long * LETTERS_TO;
+  const height = () => SIDE_LOW + (SIDE_TOP - SIDE_LOW) * random();
+  const large = scatter(
     random,
-    150,
-    () => [from + long * random(), SIDE_LOW + (SIDE_TOP - SIDE_LOW) * random()],
-    [0.0095, 0.025],
-    ([x, y, r]) =>
-      x > from + r + 0.012 &&
-      x < from + long - r - 0.012 &&
-      y > SIDE_LOW + r * 0.9 &&
-      y < SIDE_TOP - r - 0.03 &&
-      (y - r > LETTERS[1] || y + r < LETTERS[0])
+    40,
+    () => [free + (from + long - free) * random(), height()],
+    [0.014, 0.036],
+    (hole) => isOn(hole) && hole[0] - hole[2] > free
   );
-  holed(
-    mesh,
-    side,
-    sideHoles,
-    (x, y) => {
-      const turn = x / RADIUS;
-      const [c, s] = [Math.cos(turn), Math.sin(turn)];
-      return {
-        at: new THREE.Vector3(RADIUS * c, RADIUS * s, y),
-        x: new THREE.Vector3(-s, c, 0),
-        y: new THREE.Vector3(0, 0, 1),
-        out: new THREE.Vector3(c, s, 0)
-      };
-    },
-    (x, y) =>
-      rind
-        .clone()
-        .lerp(light, 0.3 * spots(x * 2, y * 2))
-        .lerp(deep, 0.32 * smooth(-0.12, SIDE_LOW, y)),
-    (x, y) => [(x - from) / long, ((y - SIDE_LOW) / (SIDE_TOP - SIDE_LOW)) * 0.9]
-  );
+  const sideHoles = [
+    ...large,
+    ...scatter(
+      random,
+      150,
+      () => [from + (free - from) * random(), height()],
+      [0.0095, 0.025],
+      (hole) =>
+        isOn(hole) && hole[0] + hole[2] < free && (hole[1] - hole[2] > LETTERS[1] || hole[1] + hole[2] < LETTERS[0])
+    )
+  ];
+  holed(mesh, side, sideHoles, (spot, x, y) => {
+    const [c, s] = [Math.cos(x / RADIUS), Math.sin(x / RADIUS)];
+    spot.at.set(RADIUS * c, RADIUS * s, y);
+    spot.x.set(-s, c, 0);
+    spot.y.set(0, 0, 1);
+    spot.out.set(c, s, 0);
+    spot.color
+      .copy(rind)
+      .lerp(light, 0.3 * spots(x * 2, y * 2))
+      .lerp(deep, 0.32 * smooth(-0.12, SIDE_LOW, y));
+    spot.u = (x - from) / long;
+    spot.v = ((y - SIDE_LOW) / (SIDE_TOP - SIDE_LOW)) * 0.9;
+  });
 
   // Its two rounded edges
   const steps = 4;
-  for (const edge of [1, -1])
+  const [at, out, paint] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Color()];
+  for (const edge of [1, -1]) {
+    paint.copy(rind).lerp(deep, edge > 0 ? 0.05 : 0.4);
+    const corners: number[] = [];
+    for (let i = 0; i <= columns; i++)
+      for (let j = 0; j <= steps; j++) {
+        const turn = FROM + ((TO - FROM) * i) / columns;
+        const lean = (Math.PI * j) / 2 / steps;
+        const [across, up] = [Math.sin(lean), Math.cos(lean)];
+        const r = RADIUS - ROUND + ROUND * across;
+        out.set(across * Math.cos(turn), across * Math.sin(turn), up * edge);
+        at.set(r * Math.cos(turn), r * Math.sin(turn), ROUND * (up - 1));
+        if (edge < 0) at.z = -THICK - at.z;
+        corners.push(mesh.corner(at, out, paint, 1, PLAIN.u, PLAIN.v));
+      }
     for (let i = 0; i < columns; i++)
       for (let j = 0; j < steps; j++) {
-        const spot = (a: number, b: number) => {
-          const { at, out } = around(
-            FROM + ((TO - FROM) * a) / columns,
-            RADIUS - ROUND + (ROUND * Math.PI * b) / 2 / steps
-          );
-          if (edge < 0) {
-            at.z = -THICK - at.z;
-            out.z = -out.z;
-          }
-          return mesh.corner(at, out, rind.clone().lerp(deep, edge > 0 ? 0.05 : 0.4), 1, ...plain());
-        };
-        const four = [
-          [i, j],
-          [i + 1, j],
-          [i + 1, j + 1],
-          [i, j + 1]
-        ];
-        const made = four.map(([a, b]) => spot(a, b));
-        mesh.add(...(edge > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map((k) => made[k]));
+        const p = i * (steps + 1) + j;
+        const [q, r, o] = [p + steps + 1, p + steps + 2, p + 1];
+        const four = edge > 0 ? [p, r, q, p, o, r] : [p, q, r, p, r, o];
+        mesh.add(...four.map((k) => corners[k]));
       }
+  }
 
   // The top, in rings: coarse under the robot
   const top: [number, number][][] = [];
@@ -339,19 +333,13 @@ function makeWheel(): THREE.BufferGeometry {
       return far - r > 0.24 && far < 0.41 && cut > r + 0.012;
     }
   );
-  holed(
-    mesh,
-    top,
-    topHoles,
-    (x, y) => ({
-      at: new THREE.Vector3(x, y, 0),
-      x: new THREE.Vector3(1, 0, 0),
-      y: new THREE.Vector3(0, 1, 0),
-      out: new THREE.Vector3(0, 0, 1)
-    }),
-    (x, y) => rind.clone().lerp(light, 0.25 + 0.4 * spots(x * 1.6, y * 1.6)),
-    plain
-  );
+  holed(mesh, top, topHoles, (spot, x, y) => {
+    spot.at.set(x, y, 0);
+    spot.x.set(1, 0, 0);
+    spot.y.set(0, 1, 0);
+    spot.out.set(0, 0, 1);
+    spot.color.copy(rind).lerp(light, 0.25 + 0.4 * spots(x * 1.6, y * 1.6));
+  });
 
   // Where the slice was cut out: x = from the middle, y = height
   for (const [turn, way] of [
@@ -382,25 +370,15 @@ function makeWheel(): THREE.BufferGeometry {
       [0.009, 0.036],
       ([x, y, r]) => x > r + 0.03 && x + r < RADIUS - 0.018 && y + r < -0.014 && y - r > -THICK + 0.014
     );
-    const right = new THREE.Vector3(c, s, 0);
-    const out = new THREE.Vector3(-s * way, c * way, 0);
-    holed(
-      mesh,
-      cells,
-      holes,
-      (x, y) => ({
-        at: new THREE.Vector3(x * c, x * s, y),
-        x: right,
-        y: new THREE.Vector3(0, 0, 1),
-        out: out.clone()
-      }),
-      (x, y) => {
-        // The rind is a thin line around it
-        const edge = Math.min(widest(y) - x, -y, THICK + y);
-        return inside.clone().lerp(rind, 0.25 * spots(x * 2, y * 2) + 0.75 * smooth(0.022, 0.004, edge));
-      },
-      plain
-    );
+    holed(mesh, cells, holes, (spot, x, y) => {
+      spot.at.set(x * c, x * s, y);
+      spot.x.set(c, s, 0);
+      spot.y.set(0, 0, 1);
+      spot.out.set(-s * way, c * way, 0);
+      // The rind is a thin line around it
+      const edge = Math.min(widest(y) - x, -y, THICK + y);
+      spot.color.copy(inside).lerp(rind, 0.25 * spots(x * 2, y * 2) + 0.75 * smooth(0.022, 0.004, edge));
+    });
   }
 
   // Underneath
@@ -411,7 +389,8 @@ function makeWheel(): THREE.BufferGeometry {
         new THREE.Vector3(0, 0, -1),
         deep,
         0.9,
-        ...plain()
+        PLAIN.u,
+        PLAIN.v
       );
     const [t0, t1] = [FROM + ((TO - FROM) * i) / 48, FROM + ((TO - FROM) * (i + 1)) / 48];
     mesh.add(spot(0, t0), spot(RADIUS - ROUND, t1), spot(RADIUS - ROUND, t0));
@@ -419,8 +398,9 @@ function makeWheel(): THREE.BufferGeometry {
   return mesh.build();
 }
 
-/** The band on its side that the letters are in: from this height to that (m). */
+/** The band on its side that the letters are in: from this height to that (m), and how much of the way around. The rest has large holes. */
 const LETTERS: [number, number] = [-0.182, -0.126];
+const LETTERS_TO = 0.885;
 
 /** The name and the number, pressed into its side: the light comes from above, so the upper edges are dark and the lower ones bright. */
 function drawLetters(canvas: HTMLCanvasElement, font: string) {
@@ -439,8 +419,9 @@ function drawLetters(canvas: HTMLCanvasElement, font: string) {
   layer.textBaseline = "middle";
   // As often as it fits, spread evenly
   const long = layer.measureText(text).width;
-  const times = Math.max(1, Math.floor((width - size) / long));
-  const step = (width - size * 0.6) / times;
+  const room = width * LETTERS_TO - size * 0.3;
+  const times = Math.max(1, Math.round(room / long));
+  const step = room / times;
   const y = (at(LETTERS[0]) + at(LETTERS[1])) / 2 + size * 0.04;
   const write = (color: string, dy: number) => {
     layer.fillStyle = color;
@@ -490,9 +471,9 @@ function insideMelt(drips: Drip[], x: number, along: number): number {
   return Math.min(inside, x - FROM * RADIUS - 0.004, TO * RADIUS - x - 0.004);
 }
 
-/** How thick it is there (m): rounded at its outline, and the drops are the thickest. */
-function thicknessOf(drips: Drip[], x: number, along: number): number {
-  const t = 1 - Math.min(1, Math.max(0, insideMelt(drips, x, along)) / 0.017);
+/** How thick it is there (m), by how far inside its outline that is: rounded at its outline, and the drops are the thickest. */
+function thicknessOf(drips: Drip[], x: number, along: number, inside: number): number {
+  const t = 1 - Math.min(1, Math.max(0, inside) / 0.017);
   let most = 0.012;
   if (along > RADIUS - ROUND)
     for (const { x: middle, low, bulb } of drips)
@@ -520,28 +501,38 @@ function makeMelt(): THREE.BufferGeometry {
   /** Those that reach this column. */
   let near = drips;
   const inside = (x: number, along: number) => insideMelt(near, x, along);
-  const place = (x: number, along: number, out?: THREE.Vector3) => {
-    const spot = around(x / RADIUS, along);
-    // At the top the same turn is a shorter way
-    out?.copy(spot.out);
-    return spot.at.addScaledVector(spot.out, thicknessOf(near, x, along));
+  /** Where the surface is, `lift` over the wheel, and which way is out of the wheel there. */
+  const place = (x: number, along: number, lift: number, at: THREE.Vector3, out: THREE.Vector3) => {
+    const flat = RADIUS - ROUND;
+    const lean = Math.max(0, Math.min(Math.PI / 2, (along - flat) / ROUND));
+    const [c, s, sine, cosine] = [Math.cos(x / RADIUS), Math.sin(x / RADIUS), Math.sin(lean), Math.cos(lean)];
+    const r = Math.min(along, flat) + ROUND * sine + lift * sine;
+    out.set(sine * c, sine * s, cosine);
+    return at.set(r * c, r * s, ROUND * (cosine - 1) - Math.max(0, along - start) + lift * cosine);
   };
+  const [at, way, out, dx, dy, spare] = Array.from({ length: 6 }, () => new THREE.Vector3());
+  const paint = new THREE.Color();
   const corner = (x: number, along: number): number => {
-    const e = 0.0025;
-    const out = new THREE.Vector3();
-    const at = place(x, along, out);
-    const dx = place(x + e, along).sub(place(x - e, along));
-    const dy = place(x, along + e).sub(place(x, along - e));
-    const way = dx.cross(dy).normalize();
-    if (way.dot(out) < 0) way.negate();
-    // At its outline it is thin: the way out there is sideways
     const thin = inside(x, along);
-    if (!Number.isFinite(way.x)) way.copy(out);
-    way.addScaledVector(out, 0.45 * smooth(0.006, 0, thin)).normalize();
-    const paint = yellow
-      .clone()
+    const over = along > RADIUS - ROUND;
+    const lift = thicknessOf(near, x, along, thin);
+    place(x, along, lift, at, out);
+    way.copy(out);
+    // On top, away from its outline, it is as flat as the wheel
+    if (over || thin < 0.017) {
+      const e = 0.002;
+      place(x + e, along, thicknessOf(near, x + e, along, inside(x + e, along)), dx, spare).sub(at);
+      place(x, along + e, thicknessOf(near, x, along + e, inside(x, along + e)), dy, spare).sub(at);
+      way.copy(dx).cross(dy).normalize();
+      if (way.dot(out) < 0) way.negate();
+      // At its outline it is thin: the way out there is sideways
+      if (!Number.isFinite(way.x)) way.copy(out);
+      way.addScaledVector(out, 0.45 * smooth(0.006, 0, thin)).normalize();
+    }
+    paint
+      .copy(yellow)
       .lerp(light, 0.25 * smooth(0.012, 0.03, thin))
-      .lerp(deep, (along > RADIUS - ROUND ? 0.6 : 0.25) * smooth(0.011, 0, thin));
+      .lerp(deep, (over ? 0.6 : 0.25) * smooth(0.011, 0, thin));
     return mesh.corner(at, way, paint, 1, 0, 0);
   };
   const first = 0.36;
@@ -554,7 +545,11 @@ function makeMelt(): THREE.BufferGeometry {
     near = drips.filter((drip) => Math.abs(drip.x - x0) < 0.09 + w + 0.01);
     for (let j = 0; j < rows; j++) {
       const y0 = first + h * j;
-      const some = [0, 0.5, 1].flatMap((s) => [0, 0.5, 1].map((t) => inside(x0 + w * s, y0 + h * t)));
+      // (Most cells are far inside its outline, or far from it)
+      const middle = inside(x0 + w / 2, y0 + h / 2);
+      if (middle < -0.045) continue;
+      const some =
+        middle > 0.06 ? [middle] : [0, 0.5, 1].flatMap((s) => [0, 0.5, 1].map((t) => inside(x0 + w * s, y0 + h * t)));
       if (Math.max(...some) < -0.004) continue;
       // Fine at its outline, and where it bends over the edge
       const bends = y0 + h > RADIUS - ROUND && y0 < start;
@@ -717,9 +712,11 @@ export default class MenuStage {
       // Not between the camera (-y) and the robot
       const turn = -Math.PI / 2 + 0.95 + (2 * Math.PI - 1.9) * ((i + 0.6 * random()) / CRUMBS);
       const large = i % 5 === 0;
+      const far = 0.78 + 0.55 * random();
       this.drift.push({
         turn,
-        far: 0.78 + 0.55 * random(),
+        // The menu is on the left: none behind its words
+        far: Math.min(far, 0.8 / Math.max(0.1, -Math.cos(turn))),
         high: -0.34 + 0.75 * random(),
         size: large ? 0.035 + 0.02 * random() : 0.008 + 0.014 * random(),
         pace: 0.1 + 0.2 * random(),
