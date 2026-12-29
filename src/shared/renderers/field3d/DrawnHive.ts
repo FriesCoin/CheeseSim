@@ -50,7 +50,7 @@ function looks() {
   const brushed = wear(true);
   const scratched = wear(false);
   return {
-    aluminum: { color: 0xc9ccd2, metal: 1, rough: 0.5, wear: brushed } as Look,
+    aluminum: { color: 0xeef0f3, metal: 1, rough: 0.32, wear: brushed } as Look,
     steel: { color: 0xdfe2e6, metal: 1, rough: 0.22 } as Look,
     /** Black anodized. */
     black: { color: 0x1c1c20, metal: 0.75, rough: 0.5, wear: brushed } as Look,
@@ -159,7 +159,7 @@ export function makeBareHive(color: number, mode: GraphicsMode): THREE.Group {
   const { near, mouth, halfWidth: w, floor, ridge, ridgeHalfWidth: rh, wallTop, rods, arm } = HIVE_SHAPE;
   const { aluminum, steel, bolt, white } = looks();
   const b = new Builder();
-  const skin: Look = { color: 0xe9ecf2, opacity: 0.2 };
+  const skin: Look = { color: 0xe9ecf2, opacity: 0.16 };
   const rib: Look = { color, rough: 0.42 };
   const tie: Look = { color, rough: 0.35 };
 
@@ -191,25 +191,25 @@ export function makeBareHive(color: number, mode: GraphicsMode): THREE.Group {
     b.add(skin, sheet(outline(wall), range(near, mouth), outline(0)));
     b.add(skin, sheet(outline(0), range(near, near + wall)));
 
-    // A colored rib around each end: a band along the CELL and a narrower lip facing out
+    // A colored rib around each end: a flat frame that faces out, and a band that goes a little way along the CELL
     for (const [from, to, lip] of [
-      [near - 0.2 * IN, near + 1.7 * IN, near - 0.2 * IN],
-      [mouth - 1.8 * IN, mouth + 0.1 * IN, mouth]
+      [near - 0.1 * IN, near + 0.8 * IN, near - 0.1 * IN],
+      [mouth - 0.8 * IN, mouth + 0.1 * IN, mouth - 0.35 * IN]
     ]) {
-      b.add(rib, sheet(outline(0.22 * IN), range(from, to), outline(wall)));
-      b.add(rib, sheet(outline(0.42 * IN), range(lip, lip + 0.1 * IN), outline(-0.35 * IN)));
+      b.add(rib, sheet(outline(0.24 * IN), range(from, to), outline(wall)));
+      b.add(rib, sheet(outline(0.52 * IN), range(lip, lip + 0.45 * IN), outline(-0.42 * IN)));
     }
     // Where the ribs sit on the arm
-    for (const y of [near + 0.75 * IN, mouth - 0.85 * IN])
+    for (const y of [near + 0.35 * IN, mouth - 0.35 * IN])
       gusset(
         b,
         rib,
         [-1.1 * IN, 1.1 * IN],
         [
-          [side * y - 0.9 * IN, floor - 0.1 * IN],
-          [side * y + 0.9 * IN, floor - 0.1 * IN],
-          [side * y + 0.9 * IN, arm.bottom - 0.2 * IN],
-          [side * y - 0.9 * IN, arm.bottom - 0.2 * IN]
+          [side * y - 0.45 * IN, floor - 0.1 * IN],
+          [side * y + 0.45 * IN, floor - 0.1 * IN],
+          [side * y + 0.45 * IN, arm.bottom - 0.2 * IN],
+          [side * y - 0.45 * IN, arm.bottom - 0.2 * IN]
         ]
       );
 
