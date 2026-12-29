@@ -186,7 +186,8 @@ To check or change the numbers, work down the page:
 5. **Balls:** the intake, the path through the robot, stoppers and the shooter. **The hood sets the launch angle and the direction:** at 0° the
    hood is flat and the ball goes straight up. At 25° it leaves at 90 - 25 = 65° toward the front, at -25° toward the back. If your robot
    counts the other way, press **Shoot the other way** on the Angles page. Under the hood's servo, type in the tilt for one pulse. Only a
-   shooter without a hood has a launch angle of its own.
+   shooter without a hood has a launch angle of its own. **Shoots up to** is how many balls a second your robot shoots when it empties itself.
+   It starts at 6, an estimate: film your robot shooting, count, and type in the real number.
 6. **Weight and power:** weight, size and battery.
 
 You can't change the hardware while an OpMode is running. If you change the ports, press **Build** again.

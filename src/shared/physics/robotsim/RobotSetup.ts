@@ -12,7 +12,7 @@
  * counter-clockwise positive seen from above. A mechanism's own positive direction is listed in MECHANISM_KINDS.
  */
 
-import { EMULATOR, FRAME } from "../RobotConstants";
+import { EMULATOR, FEED, FRAME } from "../RobotConstants";
 import { SETUP_FORMAT, readHoods } from "./hoodAngles";
 import { MOTORS, MotorSpec, ODOMETRY_PODS, SERVOS, ServoSpec } from "./MotorCatalog";
 
@@ -163,6 +163,8 @@ export interface BallPath {
   nectar: boolean;
   /** Balls loaded before the match. */
   preload: number;
+  /** A full robot shoots this many balls a second at most, however fast its rollers spin. */
+  pace: number;
   /** Pickup zone on the floor (in, ahead of the pose point) and the roller that pulls balls in. */
   intakeFrom: number;
   intakeTo: number;
@@ -451,6 +453,7 @@ export function emptySetup(): RobotSetup {
       enabled: false,
       nectar: false,
       preload: 0,
+      pace: FEED.ballsPerSecond,
       intakeFrom: 7,
       intakeTo: 10,
       intakeWidth: 12,

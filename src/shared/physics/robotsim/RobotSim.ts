@@ -1070,7 +1070,9 @@ export class RobotSim {
    */
   private pathSpeed(s: number, feed = this.feedAt(s), row = 1): number {
     if (feed === null) return 0;
-    const top = FEED.topSpeedInPerSec / (1 + FEED.rubPerBall * (row - 1));
+    // In the middle of a burst a ball is in a row with two others
+    const alone = this.setup.balls.pace * POLLEN_DIAMETER_IN * (1 + FEED.rubPerBall * 2);
+    const top = alone / (1 + FEED.rubPerBall * (row - 1));
     return feed.speed / Math.pow(1 + Math.pow(feed.speed / top, 4), 0.25);
   }
 

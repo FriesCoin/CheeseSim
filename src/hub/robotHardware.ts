@@ -1682,6 +1682,18 @@ export default class RobotHardwarePanel {
     );
     const rollers = this.mechanismOptions("choose…", ["roller", "flywheel", "other"]);
     this.num(section, "Preloaded", b, "preload", "balls", "", 0);
+    const pace =
+      "How fast your robot empties itself with the rollers at full speed. An estimate: film your robot shooting and count";
+    this.num(
+      section,
+      "Shoots up to",
+      b,
+      "pace",
+      "balls a second",
+      pace,
+      0.5,
+      Math.floor(1 / FEED.leastBetweenShotsSec)
+    );
     const intake = this.group(section, "ballsIn", "Intake");
     this.select(intake, "Roller", b, "intakeRoller", rollers, "What pulls balls in");
     this.num(intake, "Reaches from", b, "intakeFrom", "in ahead");
@@ -1717,10 +1729,8 @@ export default class RobotHardwarePanel {
         r,
         "grip",
         "× roller",
-        "1 = as fast as the roller's surface (a ball between two rollers), 0.5 = rolling along a plate. The faster a roller spins, " +
-          "the more it slips: balls never go faster than about " +
-          FEED.topSpeedInPerSec +
-          " in/s",
+        "1 = as fast as the roller's surface (a ball between two rollers), 0.5 = rolling along a plate. A fast roller slips: " +
+          "“Shoots up to” is the limit",
         0,
         1
       );

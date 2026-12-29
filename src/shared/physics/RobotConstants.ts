@@ -82,13 +82,13 @@ export const LOOSE_BALLS = {
 // ------------------------------------------------------------------------------------------------ Balls on their way through the robot
 /**
  * How balls get from the intake to the flywheel and around it (RobotSim.moveBalls). The robot's own numbers (rollers, path,
- * stoppers) are on the Hardware page; this is what holds for every robot. To make it exact, film a burst in slow motion from the
- * side: count the pictures between two shots, and how far a ball gets from one picture to the next.
+ * stoppers) are on the Hardware page; this is what holds for every robot. To make it exact, film a burst in slow motion and
+ * count the pictures between two shots: that gives the balls a second, which the Hardware page has a field for.
  */
 export const FEED = {
-  source: "estimate, so that a fast robot empties itself at 5 to 6 balls a second. Nobody has filmed a burst yet",
-  /** The fastest balls go through a robot, however fast its rollers spin: from there on they only slip on the ball (in/s). */
-  topSpeedInPerSec: 22,
+  source: "estimate: nobody has filmed a burst yet",
+  /** A full robot empties itself this fast at most, however fast its rollers spin: from there on they only slip on the balls. */
+  ballsPerSecond: 6,
   /** How quickly slipping rollers bring a ball up to speed (in/s^2): 400 takes a little over half an inch to reach 22 in/s. */
   gripInPerSec2: 400,
   /** How quickly a ball stops where no roller touches it and no other ball pushes it (in/s^2). */
