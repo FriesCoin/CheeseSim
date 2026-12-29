@@ -16,12 +16,13 @@ like on the real robot.
 
 1. On the main menu, press **Choose project…** and pick the folder you open in Android Studio (the one with `gradlew` in
    it). You can also drop the folder on the window. CheeseSim picks a project by itself if it finds one.
-2. Press **Build**. The first time takes a few minutes. If your code has a mistake, the error shows here.
-3. Check the **Hardware** page: the robot there has to be yours, or your code won't find its motors.
+2. Press **Build**. The first time takes a few minutes. If there is a mistake in your code, press **See why**: the side panel shows it, with a
+   button that opens the file.
+3. Press **Robot** and check the **Hardware** page. The robot there has to be yours, or your code won't find its motors.
    [How to set it up](#hardware).
 
-**To see that it all works,** copy `www/guide/examples/SimTestTeleOp.java` into your TeamCode: a small TeleOp for the robot that the
-Hardware page starts with.
+**To see that it all works,** copy [SimTestTeleOp.java](examples/SimTestTeleOp.java) into your TeamCode. It is a small TeleOp for the robot
+that the Hardware page starts with.
 
 With **Build again when I save my code** ticked, saving in Android Studio is enough from then on, and your code loads by itself when
 you open CheeseSim. While an OpMode runs, new code waits until it ends.
@@ -38,7 +39,8 @@ you pick something to play.
 **To come back,** press **Menu** in the top left, or **Esc** when nothing runs. The field stays as you left it. If you'd rather start on
 the field, untick **Start with this menu** in the menu's **Settings**.
 
-Everything the menu sets is in the side panel too. The rest of this guide says where.
+Everything you can play with is in the side panel too, on four pages: **Drive**, **Hardware**, **Angles** and **Log**. The rest of this guide
+says what is where. Green is always what to press next.
 
 <a id="match"></a>
 
@@ -53,16 +55,20 @@ played on: balls all over the tiles, FLOWERs half empty, the HIVEs partly loaded
 
 **One OpMode:** press **INIT**, **▶ START** and **■ STOP** yourself, like on the real Driver Station.
 
-**An event:** pick **Event** to play a small competition against eleven teams made of cheese. You get five qualification matches, each with
-another partner, on red and on blue. Your autonomous changes with the side: pick one for each. Ranking points work like at a real event: 3 for a
-win, 1 for a tie, and 1 each for 16 LEAVE and PARK points, 4 TIPs and 7 TIPs. The best four teams lead an alliance and invite a partner, and then
-come a semifinal and a final. (Real playoffs give you a second chance after a loss; these don't.) A match you stop early is played again, and the event waits for you
-when you close the app.
+**An event:** pick **Event** to play a small competition against eleven teams made of cheese. Choose how good they are and press **Start the
+event**.
 
-**The match clock** sounds as at an event: 3, 2, 1 and a cavalry charge, three buzzers when AUTO ends, "pick up your controllers", three
-bells for TELEOP, a chime at one minute, a train whistle at 20 seconds and the long buzzer. The only other sounds are a thump when your robot shoots and a pop when it picks up a ball. **To use another
-recording** (an .mp3 of a match timer, for example), drop it on the window. It has to be a whole match, quiet between the sounds, and
-CheeseSim finds each sound in it. To go back, or to use single sounds, choose gear → **Match Sounds Folder**: the README in it has the names. The slider in the top bar sets how loud it is.
+- You get five qualification matches, on red and on blue, each with another partner. Pick an autonomous for each side: it changes with it.
+- Ranking points work like at a real event: 3 for a win, 1 for a tie, and 1 each for 16 LEAVE and PARK points, 4 TIPs and 7 TIPs.
+- The best four teams lead an alliance and invite a partner. Then come a semifinal and a final. (Real playoffs give you a second chance
+  after a loss; these don't.)
+- A match you stop early is played again. The event waits for you when you close the app.
+
+**The match clock** sounds as at an event, from the cavalry charge to the long buzzer. You also hear when your robot shoots and when it picks
+up a ball. The slider in the top bar sets how loud it is.
+
+**To use another recording** of a match (an .mp3), drop it on the window. It has to be a whole match, quiet between the sounds: CheeseSim finds
+each sound in it. To go back, or to use single sounds, choose gear → **Match Sounds Folder**. The README in there has the names.
 
 Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page: click a line to copy it, or press
 **Copy all**, for example to ask somebody for help.
@@ -97,7 +103,7 @@ lot of balls lie around, the oldest ones disappear.
 ## Drive
 
 **With a controller:** plug it in, click the window and press any button on it. With two, press **Start + A** for gamepad1 or
-**Start + B** for gamepad2, like on the Driver Station. The light in the corner shows what arrives.
+**Start + B** for gamepad2, like on the Driver Station. The small controller in the corner of the field shows what arrives.
 
 **Without one,** click the field and use the keyboard as gamepad1. Keys are all or nothing, so there is no slow, fine driving.
 
@@ -145,18 +151,22 @@ Camera pictures stay empty, because there is no camera. To drive with the keyboa
   the battery. The bars at the top are your last matches.
 - **Ghost** races you against your best match: a see-through robot shows where it was at this moment.
 
+**Esc** closes a replay or a report.
+
 <a id="test"></a>
 
 ## Test it harder
 
-**Test an autonomous** (Drive page) runs it 5, 10 or 20 times. The robot is put down a little differently each time and the battery is a
+These three are under **Tools**, on the Drive page and on the main menu.
+
+**Test an autonomous** runs it 5, 10 or 20 times. The robot is put down a little differently each time and the battery is a
 little emptier, so you see how often it really works.
 
-**Mark spots** (Drive page): drive to where your autonomous should stop and press **M**. Each spot gets a ring on the field and a line in
+**Mark spots:** drive to where your autonomous should stop and press **M**. Each spot gets a ring on the field and a line in
 the list, where you can name it. **Copy for red** and **Copy for blue** give you the poses as Java, in Pedro Pathing's coordinates or in FTC's and
 Road Runner's. A spot you marked on one side is turned around for the other. **Go** puts the robot back on a spot.
 
-**Find shots** (Drive page) tries thousands of shots with your robot's own flywheel and hood, and lists the best speed and hood position for each
+**Find shots** tries thousands of shots with your robot's own flywheel and hood, and lists the best speed and hood position for each
 distance. **Copy as Java** gives you the table for your code. Check a few of them on the real robot before you trust it.
 
 <a id="hardware"></a>
@@ -284,7 +294,8 @@ If your robot's configuration has a Limelight, it finds the AprilTags under the 
 | What you see                             | What to do                                                                                                                                            |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Android Studio wasn't found"            | Install Android Studio, start it once, then press Build again.                                                                                        |
-| "Your robot code didn't build"           | The error is below the message, and Android Studio shows the same one. Fix it and press Build.                                                        |
+| "Your robot code didn't build"           | The mistake is below the message, with a button that opens the file. Fix it and press Build.                                                          |
+| "… stopped with an error"                | Your code ended by itself. The error and the line in your code are below the message, the rest is on the **Log** page.                                |
 | Your code can't find a motor or servo    | The names and ports on the **Hardware** page have to match your code. Press **Use …** under the error to take them from your project's configuration. |
 | A motor doesn't turn                     | Pick its model under **Ports**, and check that something in **Motors, gears and moving parts** is driven by it.                                       |
 | Balls come out unevenly                  | After a burst the **Log** page says what a late ball waited for. Often the code closes the stopper or stops the rollers for a moment.                 |
@@ -293,4 +304,4 @@ If your robot's configuration has a Limelight, it finds the AprilTags under the 
 | No dashboard after Build                 | See the **Log** page. Another program may be using its port (8080 and 8000 for FTC Dashboard, 8001 and 8002 for Panels).                              |
 | The field looks simpler than in pictures | FIRST's field model isn't on this computer. See [the field's CAD](#field-cad).                                                                        |
 | It stutters                              | Gear → **Graphics** → **Low power**. **Show or Hide Frame Rate** there says how fast it draws, and on what.                                           |
-| Something else                           | Ask in the software channel, with a screenshot and the text of the Log page.                                                                          |
+| Something else                           | Ask in the software channel, with a screenshot and the text of the Log page (**Copy all**).                                                           |

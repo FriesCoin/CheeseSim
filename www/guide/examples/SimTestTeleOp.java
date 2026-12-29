@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class SimTestTeleOp extends LinearOpMode {
     @Override
     public void runOpMode() {
-        // 1. Get the hardware. Names must match the Hardware page in Drive Sim
+        // 1. Get the hardware. Names must match CheeseSim's Hardware page
         DcMotorEx fl = hardwareMap.get(DcMotorEx.class, "FL");
         DcMotorEx fr = hardwareMap.get(DcMotorEx.class, "FR");
         DcMotorEx bl = hardwareMap.get(DcMotorEx.class, "BL");

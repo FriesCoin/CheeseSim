@@ -305,7 +305,7 @@ export class RobotSimHost {
     if (java === null) {
       this.status(
         "error",
-        "Android Studio wasn't found. The Drive Sim uses the Java that comes with it to build and run your code: install Android Studio and try again."
+        "Android Studio wasn't found. CheeseSim uses the Java that comes with it to build and run your code: install Android Studio and try again."
       );
       return;
     }
@@ -452,11 +452,7 @@ export class RobotSimHost {
     if (run !== this.run) return null;
     if (result.code !== 0) {
       fs.rmSync(out, { recursive: true, force: true });
-      this.status(
-        "error",
-        "The Drive Sim doesn't work with this project's FTC SDK version.",
-        result.err.slice(0, 4000)
-      );
+      this.status("error", "CheeseSim doesn't work with this project's FTC SDK version.", result.err.slice(0, 4000));
       return null;
     }
     fs.writeFileSync(path.join(out, "done"), "");

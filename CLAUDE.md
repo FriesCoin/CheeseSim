@@ -66,7 +66,7 @@ page, 3D field, sound                        files, dialogs, menus              
 - **`src/shared/physics/`**: `PhysicsEngine` (a ball in flight), `TeleopWorld` + `PiecePhysics` (HIVEs, FLOWERs, loose balls), `GamePresets` (the season's
   field), `FieldScore` (points), `FieldSolids`.
 - **`src/hub/`**: `hub.ts` starts the page, `DriveSim.ts` is its logic (panel, Driver Station, project), `FieldView.ts` the 3D field with the readouts,
-  `src/main/electron/fieldCad.ts` adds a person's own copy of FIRST's field; `takeOutHives` lifts the HIVEs out of it so they tip, and `DrawnHive.ts` draws them when it isn't there. `simField.ts` turns a `RobotSimView` into what is drawn, `robotHardware.ts` the Hardware page, `anglesPanel.ts` every part's angle live, `gamepads.ts` controllers and keyboard, `RunExtras.ts`
+  `src/main/electron/fieldCad.ts` adds a person's own copy of FIRST's field; `takeOutHives` lifts the HIVEs out of it so they tip, and `DrawnHive.ts` draws them when it isn't there. `simField.ts` turns a `RobotSimView` into what is drawn, `robotHardware.ts` the Hardware page, `anglesPanel.ts` every part's angle live, `logPage.ts` the Log, `gamepads.ts` controllers and keyboard, `RunExtras.ts`
   replay, ghost, report and sound. `CodeDrawing.ts` listens to the dashboards' web sockets and draws the code's field overlay on the 3D floor. `sounds.ts` plays all there is to hear: the match clock (manual Table 9-1), a shot and
   a pickup (`BallCues`, `ballSounds.ts`). The team had every other sound taken out, so don't add any unasked. The clock's (`MatchCues`) are cut by `matchRecording.ts` out of
   `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`). Don't commit FIRST's own recordings. A team's own go in

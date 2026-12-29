@@ -115,7 +115,7 @@ public final class Fakes {
     public static URL picture(ClassLoader loader, String name) {
         URL found = loader.getResource(name);
         if (found != null) return found;
-        Link.log(5, "Drive Sim", "Panels' picture " + name + " isn't in your build, so its field shows plain tiles.");
+        Link.log(5, "CheeseSim", "Panels' picture " + name + " isn't in your build, so its field shows plain tiles.");
         boolean light = name.contains("light");
         int size = 720, tile = size / 6;
         BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
@@ -136,8 +136,8 @@ public final class Fakes {
 
     /** A plugin of Panels threw while it started: the rest goes on without it. */
     public static void pluginFailed(Object plugin, Throwable e) {
-        Link.log(5, "Drive Sim", "Panels runs without its plugin " + plugin.getClass().getPackageName() + ", which couldn't start: " + e);
-        Link.log(3, "Drive Sim", Runner.trace(e));
+        Link.log(5, "CheeseSim", "Panels runs without its plugin " + plugin.getClass().getPackageName() + ", which couldn't start: " + e);
+        Link.log(3, "CheeseSim", Runner.trace(e));
     }
 
     public static Object dashboard() throws ClassNotFoundException {

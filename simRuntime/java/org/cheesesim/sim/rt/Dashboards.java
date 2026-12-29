@@ -110,8 +110,8 @@ final class Dashboards {
     }
 
     static void warn(String what, Throwable e) {
-        Link.log(5, "Drive Sim", what + ": " + e);
-        Link.log(3, "Drive Sim", Runner.trace(e));
+        Link.log(5, "CheeseSim", what + ": " + e);
+        Link.log(3, "CheeseSim", Runner.trace(e));
     }
 
     /** The SDK's web server, as far as pages register themselves with it. */
@@ -165,7 +165,7 @@ final class Dashboards {
             String url = "http://127.0.0.1:" + port + known[3];
             if (port.equals("0") || !answers(url, known[0])) {
                 Throwable reason = stopped.get(known[0]);
-                Link.log(5, "Drive Sim", known[1] + " is in your code but its page didn't start. " + (reason == null
+                Link.log(5, "CheeseSim", known[1] + " is in your code but its page didn't start. " + (reason == null
                         ? "Is port " + port + " used by another program?" : "It stopped with " + reason + " (more in the lines above)."));
                 continue;
             }

@@ -139,7 +139,7 @@ public final class SimOpModeHost {
         }
         Throwable e = threadError;
         if (e instanceof LinkageError && String.valueOf(e).contains("opencv")) {
-            return new UnsupportedOperationException("Camera code (VisionPortal, AprilTagProcessor, EasyOpenCV) can't run in the Drive Sim: "
+            return new UnsupportedOperationException("Camera code (VisionPortal, AprilTagProcessor, EasyOpenCV) can't run in CheeseSim: "
                     + "it needs the Control Hub's own OpenCV library. Skip it when the webcam isn't found.", e);
         }
         return e != null ? e : new IllegalStateException("The OpMode's thread stopped unexpectedly. See the log.");
@@ -166,7 +166,7 @@ public final class SimOpModeHost {
             try {
                 what.accept(n);
             } catch (Throwable e) {
-                Link.log(6, "Drive Sim", n.getClass().getName() + " failed: " + e);
+                Link.log(6, "CheeseSim", n.getClass().getName() + " failed: " + e);
             }
         }
     }

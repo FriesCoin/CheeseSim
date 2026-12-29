@@ -121,7 +121,7 @@ public final class HubEmulator {
                 try {
                     transmit((LynxMessage) args[0]);
                 } catch (RuntimeException | LinkageError e) {
-                    Link.log(6, "Drive Sim", "The simulated hub failed on " + args[0].getClass().getSimpleName() + ": " + Runner.trace(e));
+                    Link.log(6, "CheeseSim", "The simulated hub failed on " + args[0].getClass().getSimpleName() + ": " + Runner.trace(e));
                     throw e;
                 }
                 return null;
@@ -196,7 +196,7 @@ public final class HubEmulator {
             if (payload.length > 0) response.fromPayloadByteArray(payload);
             command.onResponseReceived(response);
         } catch (ReflectiveOperationException e) {
-            Link.log(6, "Drive Sim", "This SDK version's " + command.getClass().getSimpleName() + " isn't supported: " + e);
+            Link.log(6, "CheeseSim", "This SDK version's " + command.getClass().getSimpleName() + " isn't supported: " + e);
             command.onNackReceived(new LynxNack(module, 253));
         }
     }

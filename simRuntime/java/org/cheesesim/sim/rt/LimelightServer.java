@@ -34,7 +34,7 @@ final class LimelightServer {
             server.createContext("/", LimelightServer::answer);
             server.start();
         } catch (IOException e) {
-            Link.log(5, "Drive Sim", "The simulated Limelight couldn't start (port 5807 is in use): " + e.getMessage());
+            Link.log(5, "CheeseSim", "The simulated Limelight couldn't start (port 5807 is in use): " + e.getMessage());
         }
     }
 

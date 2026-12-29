@@ -70,7 +70,7 @@ public final class Runner implements SimOpModeHost.Listener {
 
     /** CheeseSim starts the code again, with FTC Dashboard's calls doing nothing. */
     static void startWithoutDashboard() {
-        Link.log(5, "Drive Sim", "FTC Dashboard couldn't start here, so your code runs without it. The reason is in the lines above.");
+        Link.log(5, "CheeseSim", "FTC Dashboard couldn't start here, so your code runs without it. The reason is in the lines above.");
         Link.flushLog();
         Runtime.getRuntime().halt(5);
     }
@@ -94,7 +94,7 @@ public final class Runner implements SimOpModeHost.Listener {
             try {
                 set(AppUtil.class, AppUtil.getInstance(), field, activity);
             } catch (ReflectiveOperationException e) {
-                Link.log(3, "Drive Sim", "This SDK has no " + field); // Only dashboards use it
+                Link.log(3, "CheeseSim", "This SDK has no " + field); // Only dashboards use it
             }
         }
         ClassScan.run();
@@ -104,7 +104,7 @@ public final class Runner implements SimOpModeHost.Listener {
             try {
                 types.filterClass(Class.forName(name, false, Boot.loader));
             } catch (Throwable e) {
-                Link.log(3, "Drive Sim", "Skipped device type " + name + ": " + e);
+                Link.log(3, "CheeseSim", "Skipped device type " + name + ": " + e);
             }
         }
         types.filterAllClassesComplete();
@@ -168,7 +168,7 @@ public final class Runner implements SimOpModeHost.Listener {
                 LimelightServer.start();
                 method(HardwareFactory.class, "mapEthernetOverUsb").invoke(factory, map, devices, controller);
             } else {
-                Link.log(5, "Drive Sim", "\"" + controller.getName() + "\" (" + controller.getConfigurationType().getName()
+                Link.log(5, "CheeseSim", "\"" + controller.getName() + "\" (" + controller.getConfigurationType().getName()
                         + ") isn't simulated, so the robot code won't find it. Webcams need a real camera.");
             }
         }
@@ -181,7 +181,7 @@ public final class Runner implements SimOpModeHost.Listener {
             String tag = d.getConfigurationType().getXmlTag();
             I2cChip chip = Chips.create(tag, d.getName(), options);
             if (chip == null) {
-                Link.log(5, "Drive Sim", "\"" + d.getName() + "\" (" + tag + ") isn't simulated: it acts unplugged.");
+                Link.log(5, "CheeseSim", "\"" + d.getName() + "\" (" + tag + ") isn't simulated: it acts unplugged.");
                 continue;
             }
             if (chip instanceof Chips.Bno055) d.setConfigurationType(I2cDeviceConfigurationType.getLynxEmbeddedBNO055ImuType());
@@ -241,7 +241,7 @@ public final class Runner implements SimOpModeHost.Listener {
                         default: break;
                     }
                 } catch (JSONException e) {
-                    Link.log(5, "Drive Sim", "Bad message: " + e.getMessage());
+                    Link.log(5, "CheeseSim", "Bad message: " + e.getMessage());
                 }
             }
         } catch (IOException e) {

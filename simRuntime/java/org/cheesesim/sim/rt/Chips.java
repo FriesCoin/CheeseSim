@@ -89,7 +89,7 @@ final class Chips {
             try {
                 q = new RevHubOrientationOnRobot(logo, usb);
             } catch (IllegalArgumentException e) {
-                Link.log(6, "Drive Sim", "The IMU's mounting (" + logo + ", " + usb + ") isn't possible; using logo UP, USB FORWARD.");
+                Link.log(6, "CheeseSim", "The IMU's mounting (" + logo + ", " + usb + ") isn't possible; using logo UP, USB FORWARD.");
                 q = new RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.UP, RevHubOrientationOnRobot.UsbFacingDirection.FORWARD);
             }
             mount = q;

@@ -167,8 +167,8 @@ export function reportText(input: ReportInput): string {
   const { me, points, summary, newBest } = input;
   return [
     points === null
-      ? "## Drive Sim run, " + me + " alliance"
-      : "## Drive Sim match, " + me + " alliance: " + points + " points" + (newBest ? " (new best)" : ""),
+      ? "## CheeseSim run, " + me + " alliance"
+      : "## CheeseSim match, " + me + " alliance: " + points + " points" + (newBest ? " (new best)" : ""),
     "",
     ...toWorkOn(input).map((f) => "- " + (worth(f) === "" ? "" : "About " + worth(f) + " points: ") + f.text),
     "",
