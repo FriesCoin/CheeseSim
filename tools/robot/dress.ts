@@ -14,7 +14,8 @@
  * so that it can tilt. Details too small to see are gone: a tenth of the size.
  *
  * What something is made of is in the name of its material, for the app to read (OptimizeGeometries.ts): "Carbon fiber", "Metal",
- * anything else is plastic. A material with a picture keeps it. The pictures are drawn in logo.svg and disc.svg next to this file.
+ * anything else is plastic, and clear plastic is see-through. A material with a picture keeps it. The pictures are next to this file:
+ * logo.png and disc.png (drawn in the .svg files), and stickers.png, cut out of a picture of the team's own CAD.
  */
 
 import fs from "fs";
@@ -37,7 +38,8 @@ const detailOf = ({ name, color }: Piece) =>
     ? 0.0014
     : 0.0007;
 
-type Look = { material: string; color: number; picture?: string };
+/** `opacity` = see-through that much. Where a picture has nothing on it, nothing is drawn. */
+type Look = { material: string; color: number; picture?: string; opacity?: number };
 const plastic = (color: number): Look => ({ material: "Plastic", color });
 const metal = (color: number): Look => ({ material: "Metal", color });
 const CARBON: Look = { material: "Carbon fiber", color: 0x1b1b1e };
@@ -45,13 +47,18 @@ const GOLD = metal(0xf2c230);
 const RUBBER = plastic(0x55555b);
 const LOGO: Look = { material: "Logo", color: 0xffffff, picture: "logo.png" };
 const DISC: Look = { material: "Disc", color: 0xffffff, picture: "disc.png" };
+const DIGITS = plastic(0xe6e6e6);
+const SIGN_PLATE = plastic(0x17181a);
+const CLEAR: Look = { material: "Polycarbonate", color: 0xe6ecee, opacity: 0.2 };
+const STICKERS: Look = { material: "Stickers", color: 0xffffff, picture: "stickers.png" };
+/** What stickers.png covers of the clear sheet at the back (m, robot frame): left and right (y), top and bottom (z). */
+const STICKERS_AT = { left: 0.174, right: -0.104, top: 0.092, bottom: 0.022 };
 
 /** What the parts are made of, by their color in the export and sometimes their name. The first that fits counts; the rest is plastic. */
 const LOOKS: [color: string, name: RegExp, look: Look][] = [
   ["", /^Sign Top/, plastic(0xc4120d)],
-  ["", /^Sign Base/, plastic(0xe6e6e6)],
   ["", /^CF Rod/, CARBON],
-  ["204,204,204", /^Part 33/, CARBON],
+  ["204,204,204", /^Part 33/, CLEAR],
   ["0,0,0", /./, CARBON],
   ["54,255,51|118,255,52", /./, plastic(0x30de2d)],
   ["245,213,120", /./, metal(0xe6bd62)],
@@ -128,6 +135,62 @@ function putPicture(
   const uv = Array.from({ length: position.count }, (_, i) => place(position.getX(i), position.getZ(i), box)).flat();
   front.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   return [front, rest] as const;
+}
+
+/**
+ * A sign's digits, and the plate they stand on: 3.5 mm thick, leaning 30 deg back. What is right behind the digits goes with them,
+ * or it would show around them in Low power. Next to them are the screw holes.
+ */
+function splitSign(geometry: THREE.BufferGeometry) {
+  const { min, max } = boxOf(geometry);
+  const out = new THREE.Vector3(min.x + max.x > 0 ? 0.5 : -0.5, 0, Math.sqrt(0.75));
+  const position = geometry.getAttribute("position");
+  const corner = new THREE.Vector3();
+  let back = Infinity;
+  for (let i = 0; i < position.count; i++) back = Math.min(back, corner.fromBufferAttribute(position, i).dot(out));
+  return split(geometry, (_, corners) => {
+    const heights = corners.map((corner) => corner.dot(out) - back);
+    const behind = Math.min(...heights) > 0.0033 && corners.every((corner) => Math.abs(corner.y) < 0.0765);
+    return behind || Math.max(...heights) > 0.0037;
+  });
+}
+
+/** The stickers at the back, on the outside of the clear sheet there. */
+function makeStickers(sheet: number) {
+  const { left, right, top, bottom } = STICKERS_AT;
+  const out = sheet - 0.0003;
+  const corners = [
+    [left, top, 0, 0],
+    [left, bottom, 0, 1],
+    [right, bottom, 1, 1],
+    [left, top, 0, 0],
+    [right, bottom, 1, 1],
+    [right, top, 1, 0]
+  ];
+  const geometry = new THREE.BufferGeometry();
+  const list = (values: number[][], size: number) => new THREE.Float32BufferAttribute(values.flat(), size);
+  geometry.setAttribute(
+    "position",
+    list(
+      corners.map(([y, z]) => [out, y, z]),
+      3
+    )
+  );
+  geometry.setAttribute(
+    "normal",
+    list(
+      corners.map(() => [-1, 0, 0]),
+      3
+    )
+  );
+  geometry.setAttribute(
+    "uv",
+    list(
+      corners.map(([, , u, v]) => [u, v]),
+      2
+    )
+  );
+  return geometry;
 }
 
 /**
@@ -253,8 +316,13 @@ class Model {
       const material: Record<string, any> = {
         name: look.material,
         doubleSided: true,
+        ...(look.opacity !== undefined
+          ? { alphaMode: "BLEND" }
+          : look.picture !== undefined
+          ? { alphaMode: "MASK" }
+          : {}),
         pbrMetallicRoughness: {
-          baseColorFactor: [...color.toArray(), 1],
+          baseColorFactor: [...color.toArray(), look.opacity ?? 1],
           metallicFactor: look.material === "Metal" ? 1 : 0,
           roughnessFactor: look.material === "Metal" ? 0.35 : 0.5
         }
@@ -302,6 +370,17 @@ for (const piece of await readPieces("model.glb", 90)) {
     ]);
     frame.add(LOGO, front);
     frame.addPiece({ ...piece, geometry: rest });
+  } else if (piece.name === "Sign Base") {
+    // The digits stand out of its plate, through the red one
+    const [digits, plate] = splitSign(piece.geometry);
+    frame.add(DIGITS, thinOut(digits, detailOf(piece)));
+    frame.add(SIGN_PLATE, thinOut(plate, detailOf(piece)));
+  } else if (piece.name === "Part 33") {
+    // The clear sheet over the back. Its inside lies flat on the frame: only one of the two can be drawn there
+    const { min, max } = boxOf(piece.geometry);
+    const [, outside] = split(piece.geometry, (_, corners) => corners.every((corner) => corner.x > max.x - 0.0003));
+    frame.addPiece({ ...piece, geometry: outside });
+    frame.add(STICKERS, makeStickers(min.x));
   } else frame.addPiece(piece);
 }
 frame.write("model.glb");

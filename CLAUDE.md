@@ -77,8 +77,8 @@ page, 3D field, sound                        files, dialogs, menus              
   - **Models** come from workers (`workers/`) as `PackedMesh`es without materials, twice (`layers.ts`): FINE is what you see, ROUGH (a tenth of the triangles) only casts the
     shadow. The page gives them materials by name (`surfaces.ts`: metal, clear plastic, paint; `look/Tiles.ts`: the floor).
   - **The team robot's CAD** (`bundledAssets/Robot_HT-BIOBUZZ`) is an export dressed by `npm run dress:robot -- <folder with the export>` (`tools/robot/dress.ts`): real
-    colors, the logo and the disc art (`logo.svg`, `disc.svg`, and the `.png`s made from them), carbon fiber, dark rollers in gold wheels, the turret facing ahead and the hood as
-    a part of its own. A robot's materials called `Carbon fiber` or `Metal` look like that, and pictures in a model show. Its parts and what moves them: `RobotModelParts`, `TeamRobot`.
+    colors, the logo and the disc art (`logo.svg`, `disc.svg`, and the `.png`s made from them), the sponsors' stickers on the clear sheet at the back (`stickers.png`, where it is
+    empty it is cut out), carbon fiber, dark rollers in gold wheels, the turret facing ahead and the hood as a part of its own. A robot's materials called `Carbon fiber` or `Metal` look like that, and pictures in a model show. Its parts and what moves them: `RobotModelParts`, `TeamRobot`.
   - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer: sharpness first, then how often shadows are drawn. They never go
     away (that looked like a glitch), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
   - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky and the molten cheese share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the

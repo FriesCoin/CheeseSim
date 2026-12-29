@@ -197,8 +197,8 @@ function makePaint(grayIsMetal: boolean) {
   return material;
 }
 
-/** A bundle of fibers is this wide (m). */
-const TOW = 0.0021;
+/** A bundle of fibers is this wide (m): a quarter of what the weave repeats after on the team's plates. */
+const TOW = 0.0014;
 
 /**
  * Carbon fiber plates and tubes: flat bundles woven over two and under two, each row one farther along, which makes the diagonal
@@ -272,17 +272,23 @@ export function dressSurfaces(root: THREE.Object3D, mode: GraphicsMode, what: "f
   });
 }
 
-/** Printed on, or a sticker. */
+/** Printed on, or a sticker: cut out along the edge of what is in the picture. */
 function withPicture(map: THREE.Texture, mode: GraphicsMode): THREE.Material {
-  const color = new THREE.Color().setScalar(0.84);
+  const look = {
+    color: new THREE.Color().setScalar(0.84),
+    map,
+    side: THREE.DoubleSide,
+    alphaTest: 0.5,
+    alphaToCoverage: true
+  };
   const material =
     mode === "low-power"
-      ? new THREE.MeshPhongMaterial({ color, map, specular: 0x111111, side: THREE.DoubleSide })
-      : new THREE.MeshStandardMaterial({
-          color,
-          map,
-          roughness: 0.55,
-          side: THREE.DoubleSide,
+      ? new THREE.MeshPhongMaterial({ ...look, specular: 0x111111 })
+      : new THREE.MeshPhysicalMaterial({
+          ...look,
+          roughness: 0.6,
+          // Less shine, or black turns gray under the lamps
+          specularIntensity: 0.35,
           // Colors stay colors on the side the sun doesn't reach
           emissive: 0xffffff,
           emissiveMap: map,
