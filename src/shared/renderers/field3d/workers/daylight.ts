@@ -26,6 +26,8 @@ const REACH = 0.22;
 /** No robot is larger than this (m): a model in the wrong unit would take forever. */
 const MOST = 1.4;
 const WAYS = 72;
+/** Nobody has looked around from there yet. */
+const UNKNOWN = -2;
 /** The floor beside a robot sends back this share of the light. Under it there is none to send. */
 const FLOOR = 0.6;
 /** An edge gets another corner where the light is off by more than this, unless it is shorter than that (m), or than so many details. */
@@ -72,6 +74,7 @@ export default class Daylight {
   private size: [number, number, number];
   /** For each place: how open it is all in all, and to which side more than to the other (x, y, z). Less than 0 = in something solid. */
   private places: Float32Array;
+  private ways = new Float64Array(WAYS * 3);
 
   /**
    * @param solids Everything a robot is made of (not clear plastic), where it is at rest.
@@ -113,7 +116,12 @@ export default class Daylight {
 
     this.from = bounds.min.clone().subScalar(PLACE * 1.5);
     this.size = [wide.x, wide.y, wide.z].map((v) => Math.ceil(v / PLACE) + 4) as [number, number, number];
-    this.places = this.lookAround();
+    this.places = new Float32Array(this.size[0] * this.size[1] * this.size[2] * 4).fill(UNKNOWN);
+    for (let i = 0; i < WAYS; i++) {
+      const z = 1 - (2 * i + 1) / WAYS;
+      const r = Math.sqrt(1 - z * z);
+      this.ways.set([r * Math.cos(i * 2.399963), r * Math.sin(i * 2.399963), z], i * 3);
+    }
   }
 
   private fill({ geometry, rest, moves }: Solid) {
@@ -194,50 +202,36 @@ export default class Daylight {
     return behind;
   }
 
-  private lookAround(): Float32Array {
-    const { full, from, size, low, nx, ny, nz } = this;
-    const ways = new Float64Array(WAYS * 3);
-    for (let i = 0; i < WAYS; i++) {
-      const z = 1 - (2 * i + 1) / WAYS;
-      const r = Math.sqrt(1 - z * z);
-      ways.set([r * Math.cos(i * 2.399963), r * Math.sin(i * 2.399963), z], i * 3);
+  /** Works out one of the places: only those that a corner asks about are worth the time. */
+  private lookAround(i: number, j: number, k: number, out: number) {
+    const { full, from, low, nx, ny, nz, places, ways } = this;
+    const x = from.x + i * PLACE;
+    const y = from.y + j * PLACE;
+    const z = from.z + k * PLACE;
+    const cx = Math.floor((x - low.x) / CUBE);
+    const cy = Math.floor((y - low.y) / CUBE);
+    const cz = Math.floor((z - low.z) / CUBE);
+    const inIt = cx >= 0 && cy >= 0 && cz >= 0 && cx < nx && cy < ny && cz < nz;
+    if ((z < 0.001 && this.onFloor) || (inIt && full[cx + nx * (cy + ny * cz)] !== 0)) {
+      places[out] = -1;
+      return;
     }
-    const places = new Float32Array(size[0] * size[1] * size[2] * 4);
-    let out = 0;
-    for (let k = 0; k < size[2]; k++) {
-      const z = from.z + k * PLACE;
-      const cz = Math.floor((z - low.z) / CUBE);
-      for (let j = 0; j < size[1]; j++) {
-        const y = from.y + j * PLACE;
-        const cy = Math.floor((y - low.y) / CUBE);
-        for (let i = 0; i < size[0]; i++, out += 4) {
-          const x = from.x + i * PLACE;
-          const cx = Math.floor((x - low.x) / CUBE);
-          const inIt = cx >= 0 && cy >= 0 && cz >= 0 && cx < nx && cy < ny && cz < nz;
-          if ((z < 0.001 && this.onFloor) || (inIt && full[cx + nx * (cy + ny * cz)] !== 0)) {
-            places[out] = -1;
-            continue;
-          }
-          let all = 0;
-          let ox = 0;
-          let oy = 0;
-          let oz = 0;
-          for (let way = 0; way < ways.length; way += 3) {
-            const free = this.free(x, y, z, ways[way], ways[way + 1], ways[way + 2]);
-            all += free;
-            ox += ways[way] * free;
-            oy += ways[way + 1] * free;
-            oz += ways[way + 2] * free;
-          }
-          places[out] = all / WAYS;
-          // Of what is open to one side, half counts for a surface that faces there
-          places[out + 1] = (2 * ox) / WAYS;
-          places[out + 2] = (2 * oy) / WAYS;
-          places[out + 3] = (2 * oz) / WAYS;
-        }
-      }
+    let all = 0;
+    let ox = 0;
+    let oy = 0;
+    let oz = 0;
+    for (let way = 0; way < ways.length; way += 3) {
+      const free = this.free(x, y, z, ways[way], ways[way + 1], ways[way + 2]);
+      all += free;
+      ox += ways[way] * free;
+      oy += ways[way + 1] * free;
+      oz += ways[way + 2] * free;
     }
-    return places;
+    places[out] = all / WAYS;
+    // Of what is open to one side, half counts for a surface that faces there
+    places[out + 1] = (2 * ox) / WAYS;
+    places[out + 2] = (2 * oy) / WAYS;
+    places[out + 3] = (2 * oz) / WAYS;
   }
 
   /** How much of what is in front of a surface here is open (0 to 1). The second three = which way it faces. */
@@ -260,6 +254,7 @@ export default class Daylight {
       const cy = iy + ((k >> 1) & 1);
       const cz = iz + (k >> 2);
       const at = 4 * (cx + size[0] * (cy + size[1] * cz));
+      if (places[at] === UNKNOWN) this.lookAround(cx, cy, cz, at);
       if (places[at] < 0) continue;
       // What is behind the surface sees the other side of it
       const front = (cx - gx) * nx + (cy - gy) * ny + (cz - gz) * nz;
