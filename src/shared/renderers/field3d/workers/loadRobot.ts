@@ -49,7 +49,8 @@ self.onmessage = (event) => {
       const parts = [optimized.normal[0], optimized.metal[0], optimized.carbon[0], optimized.transparent[0]];
       const sceneMeshes = makeCopies(
         parts.filter((mesh) => mesh !== undefined),
-        mode
+        mode,
+        { hidden: true }
       );
       for (const mesh of optimized.pictures) {
         if (mode !== "low-power") mesh.layers.set(FINE);

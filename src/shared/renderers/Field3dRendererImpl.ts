@@ -1008,7 +1008,8 @@ function chipName(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
   const all = String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
   if (/swiftshader|software|llvmpipe|basic render/i.test(all)) return "no graphics chip";
   const name = /Renderer: ([^,)]+)/.exec(all)?.[1] ?? /ANGLE \([^,]+, ([^,]+)/.exec(all)?.[1] ?? all;
-  return name.replace(/\s*(\(0x|Direct3D|OpenGL|\().*$/, "").trim();
+  const by = /Metal|OpenGL|Vulkan|D3D11/.exec(all)?.[0] ?? "";
+  return (name.replace(/\s*(\(0x|Direct3D|OpenGL|\().*$/, "").trim() + " " + by).trim();
 }
 
 type CameraIndex = number | CameraIndexEnum;

@@ -28,6 +28,7 @@ import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/sha
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import Pace from "../../src/shared/renderers/field3d/look/Pace";
 import thinOut from "../../src/shared/renderers/field3d/thinOut";
+import onlySeen from "../../src/shared/renderers/field3d/workers/onlySeen";
 import { packMesh, unpackMesh } from "../../src/shared/renderers/field3d/workers/pack";
 import takeOutHives from "../../src/shared/renderers/field3d/workers/takeOutHives";
 import { POOLS, RIVER, SHOP, toPool } from "../../src/shared/renderers/field3d/world/layout";
@@ -734,6 +735,20 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   const ball = paint(new THREE.SphereGeometry(0.05, 64, 48), [250, 200, 20]);
   const rough = thinOut(ball, 0.008).getIndex()!.count / ball.getIndex()!.count;
   check("a rough copy has far fewer", rough < 0.25, (rough * 100).toFixed(0) + "%");
+
+  // A closed box with a small one in it, and an open one next to it
+  const triangles = (g: THREE.BufferGeometry) => g.getIndex()!.count / 3;
+  const indexed = (g: THREE.BufferGeometry) =>
+    g.setIndex(Array.from({ length: g.getAttribute("position").count }, (_, i) => i));
+  const outer = indexed(new THREE.BoxGeometry(0.2, 0.2, 0.2).toNonIndexed());
+  const inner = indexed(new THREE.BoxGeometry(0.05, 0.05, 0.05).toNonIndexed());
+  onlySeen([outer, inner]);
+  check("what is in a closed box goes", triangles(inner) === 0 && triangles(outer) === 12, triangles(inner) + " left");
+  const tray = indexed(new THREE.BoxGeometry(0.2, 0.2, 0.2).toNonIndexed());
+  tray.setIndex([...tray.getIndex()!.array].filter((_, i) => Math.floor(i / 6) !== 2)); // Without its lid
+  const thing = indexed(new THREE.BoxGeometry(0.05, 0.05, 0.05).toNonIndexed());
+  onlySeen([tray, thing]);
+  check("what is in an open one stays", triangles(thing) >= 10 && triangles(tray) === 10, triangles(thing) + " of 12");
 
   const mesh = new THREE.Mesh(thin);
   mesh.name = "metal";

@@ -45,6 +45,8 @@ if (getPreferences().graphics !== "low-power" && !(MAC && process.arch === "arm6
   app.commandLine.appendSwitch("force_high_performance_gpu");
 // Chromium draws without the graphics card if it isn't sure about its driver. That is slower than any driver
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
+// A Mac draws with Metal. (Chromium does that by itself, unless something talked it out of it)
+if (MAC && !app.commandLine.hasSwitch("use-angle")) app.commandLine.appendSwitch("use-angle", "metal");
 
 let main: BrowserWindow | null = null;
 let guide: BrowserWindow | null = null;

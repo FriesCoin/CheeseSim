@@ -42,7 +42,8 @@ self.onmessage = (event) => {
 
   const transfer: Transferable[] = [];
   const pack = (meshes: THREE.Mesh[]) => meshes.map((mesh) => packMesh(mesh, transfer));
-  const copies = (meshes: THREE.Mesh[], coarser: number[] = []) => pack(makeCopies(meshes, mode, coarser));
+  const copies = (meshes: THREE.Mesh[], more: Parameters<typeof makeCopies>[2] = {}) =>
+    pack(makeCopies(meshes, mode, more));
   const result: PackedField = { field: [], stagedPieces: [], pieces: {}, hives: {} };
   const gltfLoader = new GLTFLoader();
   Promise.all([
@@ -88,7 +89,7 @@ self.onmessage = (event) => {
           const parts = optimizeGeometries(hive, mode, true, undefined, true);
           // The plates for the tags get pictures: every corner stays
           result.hives[alliance] = [
-            ...copies([...parts.normal, ...parts.metal, ...parts.transparent]),
+            ...copies([...parts.normal, ...parts.metal, ...parts.transparent], { hidden: true }),
             ...pack(parts.aprilTags)
           ];
         }
@@ -105,7 +106,7 @@ self.onmessage = (event) => {
         scene.rotation.setFromQuaternion(rotationSequenceToQuaternion(gamePieceConfig.rotations));
         scene.position.set(...gamePieceConfig.position);
         const [mesh] = optimizeGeometries(scene, mode, false).normal;
-        if (mesh !== undefined) result.pieces[gamePieceConfig.name] = copies([mesh], [FAR_BALL]);
+        if (mesh !== undefined) result.pieces[gamePieceConfig.name] = copies([mesh], { coarser: [FAR_BALL] });
       }
 
       if (++loadCount === gltfScenes.length) resolve(result, transfer);
