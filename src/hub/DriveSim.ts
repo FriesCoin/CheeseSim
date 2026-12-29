@@ -262,8 +262,8 @@ export default class DriveSim {
 
   /** Your robot is in its LOADING ZONE. */
   private parked = false;
-  /** What the other robots were last told the match is at. */
-  private othersPhase: BotPhase = "idle";
+  /** What the other robots were last told the match is at (null = they have to hear it again). */
+  private othersPhase: BotPhase | null = "idle";
   /** The code was saved while an OpMode ran: build when it ends. */
   private buildDue = false;
   private repeat = new RepeatTest({
@@ -1020,6 +1020,7 @@ export default class DriveSim {
     this.runScore.newMatch();
     this.referee.newMatch();
     this.humans.forEach((human) => human.newMatch());
+    this.othersPhase = null; // Their clock starts over too, if your OpMode runs on
     const share = { auto: 0, teleop: 0.3, minute: 0.8 }[from];
     this.post({ t: "newMatch", played: share > 0 ? { share, seed: Math.floor(Math.random() * 1e6) } : undefined });
     this.placeRobot();
