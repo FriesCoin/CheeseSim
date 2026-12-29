@@ -7,6 +7,7 @@
 /** Checks the Drive Sim's extras: shot records, run statistics, replay and ghost (`npm run test:extras`). */
 
 import { BIOBUZZ, cellMouth, hiveSolids, simToLogTranslation } from "../../src/shared/physics/GamePresets";
+import { cutMatch } from "../../src/shared/physics/robotsim/matchRecording";
 import { makeSensor } from "../../src/shared/physics/robotsim/RobotSetup";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
 import RunRecorder, { GhostWriter, ghostPose, readGhost } from "../../src/shared/physics/robotsim/RunRecorder";
@@ -285,6 +286,55 @@ check(
     whole
   );
   check("a stopped match gets the foghorn", during.join(" ") === "three two one charge stopped", during.join(" "));
+
+  // A recording of a whole match that starts 7 s in, a bit off center and with some hiss: [when it starts, how long]
+  const rate = 8000;
+  const sounds: [number, number][] = [
+    ...[0, 0.3, 0.6].map((at): [number, number] => [at, 0.25]),
+    ...[30, 30.7, 31.4].map((at): [number, number] => [at, 0.6]),
+    [32.05, 0.55],
+    [32.95, 1.1],
+    ...[34.95, 35.95, 36.95].map((at): [number, number] => [at, 0.3]),
+    [38, 2],
+    [98, 2.2],
+    [138, 2.1],
+    [158, 3]
+  ];
+  const record = (list: [number, number][], intro: number) => {
+    const out = new Float32Array(172 * rate);
+    for (let i = 0; i < out.length; i++) out[i] = 0.02 + 0.0005 * Math.sin(i * i);
+    for (const [at, length] of list)
+      for (let i = 0; i < length * rate; i++) out[Math.round((intro + at) * rate) + i] += 0.4 * Math.sin(i * 0.5);
+    return out;
+  };
+  const cuts = cutMatch([record(sounds, 7), record(sounds, 7)], rate);
+  const where = [...(cuts ?? [])].map(([cue, { from, to }]) => [cue, from / rate - 7, to / rate - 7] as const);
+  const expected: Record<string, [number, number]> = {
+    charge: [0, 0.85],
+    autoEnd: [30, 32],
+    pickUp: [32.05, 34.05],
+    three: [34.95, 35.25],
+    two: [35.95, 36.25],
+    one: [36.95, 37.25],
+    teleop: [38, 40],
+    lastMinute: [98, 100.2],
+    whistle: [138, 140.1],
+    matchEnd: [158, 161]
+  };
+  check(
+    "a recording of a match is cut into the clock's sounds",
+    where.length === 10 &&
+      where.every(([cue, from, to]) => {
+        const [start, stop] = expected[cue];
+        return Math.abs(from - start) < 0.03 && to >= stop - 0.02 && to < stop + 0.3;
+      }),
+    where.map(([cue, from, to]) => cue + " " + from.toFixed(2) + "-" + to.toFixed(2)).join(", ")
+  );
+  const beats = Array.from({ length: 23 }, (_, i): [number, number] => [i * 7.3, 0.5]);
+  check(
+    "a song or a short sound isn't a match",
+    cutMatch([record(beats, 1)], rate) === null && cutMatch([new Float32Array(3 * rate)], rate) === null
+  );
 }
 
 // What a Limelight sees

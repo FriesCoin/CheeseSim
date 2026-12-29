@@ -7,12 +7,14 @@
 /** Starts the page: connects the Drive Sim to the main process and draws every frame. */
 
 import type { CheeseScopeAssets } from "../shared/CheeseScopeAssets";
+import { MATCH_CUES } from "../shared/physics/robotsim/SoundCues";
 import type Preferences from "../shared/Preferences";
 import type { Envelope, ToMain, ToWindow } from "../shared/WindowMessages";
 import CodeDrawing from "./CodeDrawing";
 import Dashboards from "./Dashboards";
 import DriveSim from "./DriveSim";
 import FieldView from "./FieldView";
+import { readRecording } from "./matchSounds";
 
 declare global {
   interface Window {
@@ -100,14 +102,44 @@ const welcome = (action: string, run: () => void) =>
 welcome("pick", () => sim.chooseProject());
 welcome("guide", () => window.host.send("guide", null));
 
-// A robot CAD (.glb) or a robot project's folder, dropped anywhere on the window
+/** A recording of a match, or one of its sounds: the match clock plays it from now on. */
+async function useSound(file: File, path: string) {
+  const sound = await readRecording(file.name, new Uint8Array(await file.arrayBuffer()));
+  if (sound === null) {
+    window.host.send("alert", {
+      title: "There is no FTC match in this recording",
+      text:
+        "It has to be a whole match, from the start of AUTO to the final buzzer, with quiet between the sounds. For a single " +
+        "sound, name the file as the README in gear → Match Sounds Folder says."
+    });
+    return;
+  }
+  window.host.send("add-match-sound", { path, name: sound.name });
+  const all = MATCH_CUES.length - 1; // Nobody stops the match in a recording
+  window.host.send("alert", {
+    title: "The match clock has a new sound",
+    text:
+      (sound.name === "match"
+        ? sound.cues.length < all
+          ? "CheeseScope found " +
+            sound.cues.length +
+            " of a match's " +
+            all +
+            " sounds in it, and keeps its own for the rest. "
+          : "CheeseScope found all " + all + " sounds of a match in it. "
+        : "") + "Play a match to hear it. To go back, delete the file in gear → Match Sounds Folder."
+  });
+}
+
+// A robot CAD (.glb), a sound for the match clock, or a robot project's folder, dropped anywhere on the window
 document.addEventListener("dragover", (event) => event.preventDefault());
 document.addEventListener("drop", (event) => {
   event.preventDefault();
   const file = event.dataTransfer?.files[0];
   if (file === undefined) return;
   const path = window.host.filePath(file);
-  if (/\.\w+$/.test(file.name)) window.host.send("import-cad", path);
+  if (/\.(wav|mp3|ogg|m4a)$/i.test(file.name)) void useSound(file, path);
+  else if (/\.\w+$/.test(file.name)) window.host.send("import-cad", path);
   else sim.openProject(path);
 });
 

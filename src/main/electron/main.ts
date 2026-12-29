@@ -25,7 +25,7 @@ import type Preferences from "../../shared/Preferences";
 import type { Envelope, ToMain } from "../../shared/WindowMessages";
 import { APP_ROOT, RESOURCES, WINDOW_FILENAME, WINDOW_ICON } from "./ElectronConstants";
 import { getUserAssetsPath, loadAssets } from "./assetLoader";
-import { readMatchSounds, showMatchSounds } from "./matchSounds";
+import { addMatchSound, readMatchSounds, showMatchSounds } from "./matchSounds";
 import { importRobotCad } from "./robotCad";
 import { handleSimMessage, stopSim } from "./robotSim";
 import { changePreferences, getPreferences } from "./settings";
@@ -170,6 +170,9 @@ ipcMain.on("to-main", (event, message: Envelope<ToMain>) => {
       break;
     case "open-code":
       if (/\.(java|kt)$/.test(message.data) && fs.existsSync(message.data)) shell.openPath(message.data);
+      break;
+    case "add-match-sound":
+      if (addMatchSound(message.data.path, message.data.name)) send(window, "match-sounds", readMatchSounds());
       break;
     case "guide":
       openGuide();

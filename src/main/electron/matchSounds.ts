@@ -9,15 +9,19 @@
  * the app, but a team that has them can put them in this folder.
  */
 
-import { app, shell } from "electron";
+import { app, dialog, shell } from "electron";
 import fs from "fs";
 import path from "path";
 
-const LARGEST = 20e6;
+const LARGEST = 60e6;
+const SOUND = /\.(wav|mp3|ogg|m4a)$/i;
 
 const READ_ME = `Put your own match sounds here and CheeseScope plays them instead of its own.
 
-Use these names (.wav, .mp3, .ogg or .m4a). Any you leave out keep CheeseScope's sound:
+A recording of a whole match can have any name: CheeseScope finds the sounds in it. Dropping it on CheeseScope's window does
+the same as putting it here.
+
+Single sounds need these names (.wav, .mp3, .ogg or .m4a). Any you leave out keep CheeseScope's sound:
 
   3-2-1               the countdown
   charge              AUTO starts
@@ -29,7 +33,7 @@ Use these names (.wav, .mp3, .ogg or .m4a). Any you leave out keep CheeseScope's
   endmatch            the end
   fogblast            the match was stopped
 
-They are read when CheeseScope starts, and when you come back to its window from this folder.
+To go back to CheeseScope's own sounds, delete your files. They are read when CheeseScope starts, and when you come back to its window from this folder.
 `;
 
 const folder = () => path.join(app.getPath("userData"), "matchSounds");
@@ -39,12 +43,30 @@ export function readMatchSounds(): Record<string, Uint8Array> {
   try {
     for (const name of fs.readdirSync(folder())) {
       const file = path.join(folder(), name);
-      if (/\.(wav|mp3|ogg|m4a)$/i.test(name) && fs.statSync(file).size < LARGEST) files[name] = fs.readFileSync(file);
+      if (SOUND.test(name) && fs.statSync(file).size < LARGEST) files[name] = fs.readFileSync(file);
     }
   } catch {
     // No folder: the app's own sounds
   }
   return files;
+}
+
+/** Keeps a copy of a sound somebody dropped on the window, in place of the last one with that name. */
+export function addMatchSound(file: string, name: string): boolean {
+  const type = SOUND.exec(file)?.[0].toLowerCase();
+  if (type === undefined || !/^[a-z0-9]+$/.test(name)) return false;
+  try {
+    const sound = fs.readFileSync(file); // First: it can be the one that is replaced
+    fs.mkdirSync(folder(), { recursive: true });
+    for (const old of fs.readdirSync(folder())) {
+      if (SOUND.test(old) && path.parse(old).name.toLowerCase() === name) fs.rmSync(path.join(folder(), old));
+    }
+    fs.writeFileSync(path.join(folder(), name + type), sound);
+    return true;
+  } catch (error) {
+    dialog.showErrorBox("This sound couldn't be saved", String(error));
+    return false;
+  }
 }
 
 export function showMatchSounds() {

@@ -11,9 +11,11 @@
  *
  * All of them are made here with Web Audio. FIRST's own recordings belong to FIRST and aren't in this repository; a team that has
  * them can put the files in its match sounds folder (gear menu), and those are played instead (src/main/electron/matchSounds.ts).
+ * A recording of a whole match works too, whatever its name: matchRecording.ts finds the sounds in it.
  */
 
-import type { MatchCue } from "../shared/physics/robotsim/SoundCues";
+import { cutMatch } from "../shared/physics/robotsim/matchRecording";
+import { MATCH_CUES, type MatchCue } from "../shared/physics/robotsim/SoundCues";
 
 /** What a recording may be called, without capitals, spaces and dashes: our name for it, and the usual ones. */
 const FILE_NAMES: Record<string, MatchCue> = {
@@ -40,6 +42,47 @@ const FILE_NAMES: Record<string, MatchCue> = {
   foghorn: "stopped"
 };
 
+/** The loudest 10 ms of a recording are made this loud (RMS): the rest of it is then as loud as the app's own sounds. */
+const LOUD = 0.45;
+/** Fades at the ends of a piece of a recording, so that it doesn't click (s). */
+const FADE_IN = 0.004;
+const FADE_OUT = 0.06;
+
+/** "3-2-1.wav" -> "three" (undefined = not a name of a single sound). */
+function cueOf(file: string): MatchCue | undefined {
+  const name = file
+    .replace(/\.[^.]*$/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return FILE_NAMES[name];
+}
+
+/**
+ * Looks at a sound file somebody dropped on the window.
+ * @returns The name to keep it under, and which sounds are in it (null = it is no use here).
+ */
+export async function readRecording(
+  file: string,
+  bytes: Uint8Array
+): Promise<{ name: string; cues: MatchCue[] } | null> {
+  try {
+    // An offline one works before the first click
+    const sound = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes.slice().buffer);
+    const cue = cueOf(file);
+    if (cue !== undefined) {
+      const name = Object.keys(FILE_NAMES).find((n) => FILE_NAMES[n] === cue)!;
+      return { name, cues: [cue] };
+    }
+    const cuts = cutMatch(channels(sound), sound.sampleRate);
+    return cuts === null ? null : { name: "match", cues: MATCH_CUES.filter((c) => cuts.has(c)) };
+  } catch {
+    return null;
+  }
+}
+
+const channels = (sound: AudioBuffer) =>
+  Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i));
+
 const SPOKEN: Partial<Record<MatchCue, string>> = {
   three: "3",
   two: "2",
@@ -65,24 +108,63 @@ export default class MatchSounds {
 
   /** The files in the team's match sounds folder, by name. */
   async useRecordings(files: Record<string, Uint8Array>) {
-    this.recordings.clear();
+    const single = new Map<MatchCue, AudioBuffer>();
+    const whole = new Map<MatchCue, AudioBuffer>();
     for (const [file, bytes] of Object.entries(files)) {
-      const name = file
-        .replace(/\.[^.]*$/, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "");
-      const cue = FILE_NAMES[name];
-      if (cue === undefined) continue;
       try {
-        this.recordings.set(cue, await this.context.decodeAudioData(bytes.slice().buffer));
+        const sound = await this.context.decodeAudioData(bytes.slice().buffer);
+        const cue = cueOf(file);
+        if (cue !== undefined) single.set(cue, sound);
+        else for (const [found, piece] of this.pieces(sound)) whole.set(found, piece);
       } catch {
         console.warn("Not a sound this computer can play: " + file);
       }
     }
+    // A single countdown says all three
+    if (single.has("three")) for (const cue of ["two", "one"] as const) whole.delete(cue);
+    this.recordings = new Map([...whole, ...single]);
+  }
+
+  /** The sounds in a recording of a whole match, each on its own and as loud as the app's. */
+  private pieces(sound: AudioBuffer): Map<MatchCue, AudioBuffer> {
+    const pieces = new Map<MatchCue, AudioBuffer>();
+    const all = channels(sound);
+    const cuts = cutMatch(all, sound.sampleRate);
+    if (cuts === null) return pieces;
+    // Some recordings are off center all the way through: a piece of that would click
+    const offsets = all.map((samples) => {
+      let sum = 0;
+      for (let i = 0; i < samples.length; i++) sum += samples[i];
+      return sum / samples.length;
+    });
+    let loudest = 1e-4;
+    const step = Math.round(sound.sampleRate / 100);
+    for (const { from, to } of cuts.values()) {
+      for (let at = from; at + step <= to; at += step) {
+        all.forEach((samples, i) => {
+          let squares = 0;
+          for (let s = at; s < at + step; s++) squares += (samples[s] - offsets[i]) ** 2;
+          loudest = Math.max(loudest, Math.sqrt(squares / step));
+        });
+      }
+    }
+    for (const [cue, { from, to }] of cuts) {
+      const piece = this.context.createBuffer(all.length, to - from, sound.sampleRate);
+      all.forEach((samples, i) => {
+        const out = piece.getChannelData(i);
+        for (let s = 0; s < out.length; s++) {
+          const fade = Math.min(1, s / (FADE_IN * sound.sampleRate), (out.length - s) / (FADE_OUT * sound.sampleRate));
+          out[s] = (samples[from + s] - offsets[i]) * fade * (LOUD / loudest);
+        }
+      });
+      pieces.set(cue, piece);
+    }
+    return pieces;
   }
 
   /** @param volume 0 to 1: the voice doesn't go through `out`. */
   play(cue: MatchCue, volume: number) {
+    if (cue === "stopped" || cue === "charge") this.silence();
     const recording = this.recordings.get(cue);
     if (recording !== undefined) {
       const source = this.context.createBufferSource();
@@ -94,7 +176,6 @@ export default class MatchSounds {
     }
     // A recorded countdown says all three
     if ((cue === "two" || cue === "one") && this.recordings.has("three")) return;
-    if (cue === "stopped" || cue === "charge") this.silence();
     const words = SPOKEN[cue];
     if (words !== undefined && !this.say(words, volume) && cue === "pickUp") {
       [E5, C5, E5].forEach((f, i) => this.bell(i * 0.22, f, 0.7, 0.3));

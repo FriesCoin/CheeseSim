@@ -47,8 +47,9 @@ when you close the app.
 
 **The sounds** are the ones at an event: 3, 2, 1 and a cavalry charge, three buzzers when AUTO ends, "pick up your controllers", three
 bells for TELEOP, a chime at one minute, a train whistle at 20 seconds and the long buzzer. The app makes its own versions, because FIRST's
-recordings can't be shared with it. If your team has the originals, choose gear → **Match Sounds Folder** and put them there: the
-README in it has the names. The slider in the top bar sets how loud it is.
+recordings can't be shared with it. **To use a recording you have** (an .mp3 of a match timer, for example), drop it on the window. It has to be a
+whole match, quiet between the sounds, and CheeseScope finds each sound in it. To go back, or to use single sounds, choose gear →
+**Match Sounds Folder**: the README in it has the names. The slider in the top bar sets how loud it is.
 
 Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page.
 

@@ -24,6 +24,8 @@ export type ToMain = {
   sim: ToSim | HostRequest;
   /** A dropped .glb file (null = ask for one). */
   "import-cad": string | null;
+  /** Keep a sound file for the match clock, under this name. */
+  "add-match-sound": { path: string; name: string };
   guide: null;
   /** Shows one of the team's own files in the program they edit code in. */
   "open-code": string;

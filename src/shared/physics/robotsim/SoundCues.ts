@@ -52,7 +52,7 @@ export function motorRoles(setup: RobotSetup): Map<string, Role> {
 /** A hit has to be this hard to be heard (m/s lost in one view). */
 const BUMP_MPS = 0.25;
 /** Marks on the match clock, by how much is left (s): the drivers' call in the transition, and two in TELEOP. */
-const PICK_UP = 6.2;
+const PICK_UP = 6;
 const LAST_MINUTE = 60;
 const WHISTLE = 20;
 
