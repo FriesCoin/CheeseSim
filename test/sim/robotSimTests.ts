@@ -754,6 +754,13 @@ export function robotSimTests(check: Check) {
     short.balls.gates[0].at = 9;
     const four = burst(short, 3200).held;
     check("four balls start in a robot whose stopper leaves room for three", four === 4, four + "");
+    const said = setupProblems(short).join(" ");
+    check(
+      "the app says so, and that the ball path ends too far from the flywheel",
+      /only 3 of the 4 preloaded balls fit behind the stopper/.test(said) &&
+        /ends 5\.\d in from the flywheel/.test(said),
+      said
+    );
     // The log says what a late ball waited for. (At 6 balls a second a stopper can cut the row)
     const cut = burst(fastFeed(), 3200, { blink: 0.5 }).note ?? "";
     check(

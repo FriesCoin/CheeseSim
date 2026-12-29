@@ -48,7 +48,7 @@ import Bots, { BOT_MASS, BotPhase, BotPlan, OtherRobot, crewOf, squareCorners, t
 import BurstLog from "./BurstLog";
 import { launchAngle, shootsBack } from "./hoodAngles";
 import { MotorSpec, ROTOR_INERTIA, ServoSpec } from "./MotorCatalog";
-import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, servoSpec } from "./RobotSetup";
+import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, pathLength, servoSpec } from "./RobotSetup";
 import { Placed, SeenTag, limelightResults, looking, seenFrom, seenTags } from "./TagVision";
 
 const DEG = Math.PI / 180;
@@ -366,10 +366,7 @@ export class RobotSim {
     for (const j of this.joints) this.finishJoint(j);
 
     this.engine = new PhysicsEngine(POLLEN_BALL, DEFAULT_ENVIRONMENT, FTC_FIELD);
-    const points = setup.balls.points;
-    for (let i = 1; i < points.length; i++) {
-      this.pathLength += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-    }
+    this.pathLength = pathLength(setup.balls.points);
     this.loadBalls(setup.balls.preload);
   }
 

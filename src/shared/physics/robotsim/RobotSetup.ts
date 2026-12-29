@@ -12,7 +12,8 @@
  * counter-clockwise positive seen from above. A mechanism's own positive direction is listed in MECHANISM_KINDS.
  */
 
-import { EMULATOR, FEED, FRAME } from "../RobotConstants";
+import { POLLEN_RADIUS } from "../PiecePhysics";
+import { EMULATOR, FEED, FRAME, IN } from "../RobotConstants";
 import { SETUP_FORMAT, readHoods } from "./hoodAngles";
 import { MOTORS, MotorSpec, ODOMETRY_PODS, SERVOS, ServoSpec } from "./MotorCatalog";
 
@@ -671,9 +672,49 @@ export function setupProblems(setup: RobotSetup, asked = false): string[] {
     if (other !== undefined) out.push('"' + other + '" and "' + d.name + '" are on the same port.');
     taken.set(slot, d.name);
   }
+  for (const { device, kind, mechanism } of setup.sensors) {
+    if ((kind === "limit" || kind === "absoluteEncoder") && mechanism === "")
+      out.push(
+        '"' +
+          device +
+          "\" doesn't watch anything yet, so your code always reads the same. Say what it is, under Sensors."
+      );
+  }
   if (setup.balls.enabled && setup.balls.shooter.flywheel === "")
     out.push("Ball path: no flywheel chosen, so nothing can shoot.");
+  else if (setup.balls.enabled) out.push(...pathProblems(setup));
   if (setup.mechanisms.filter((m) => m.kind === "wheel").length === 0)
     out.push("No drive wheels: the robot can't move.");
+  return out;
+}
+
+/** How long the way of a ball through the robot is (in). */
+export function pathLength(points: BallPath["points"]): number {
+  return points.slice(1).reduce((sum, [x, z], i) => sum + Math.hypot(x - points[i][0], z - points[i][1]), 0);
+}
+
+function pathProblems({ balls, mechanisms }: RobotSetup): string[] {
+  const out: string[] = [];
+  const { points, gates, preload, shooter } = balls;
+  if (points.length < 2) return out;
+  const wide = (2 * POLLEN_RADIUS) / IN;
+  const length = pathLength(points);
+  const end = Math.min(length, ...gates.map((gate) => gate.at - wide / 2));
+  const room = Math.max(0, Math.floor(end / wide + 1e-6) + 1);
+  if (room < preload)
+    out.push(
+      "Ball path: only " +
+        room +
+        " of the " +
+        preload +
+        " preloaded balls fit " +
+        (end < length ? "behind the stopper" : "in it") +
+        "."
+    );
+  const [x, z] = points[points.length - 1];
+  const far = Math.hypot(x - shooter.axleAhead, z - shooter.axleHeight);
+  const wheel = mechanisms.find((m) => m.id === shooter.flywheel)?.diameterIn ?? 0;
+  if (far > wheel / 2 + wide + 1.5)
+    out.push("Ball path: it ends " + far.toFixed(1) + " in from the flywheel's axle. Check its last point.");
   return out;
 }
