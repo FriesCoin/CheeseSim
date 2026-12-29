@@ -45,6 +45,7 @@ import {
 } from "../TeleopWorld";
 import { Random } from "../vector";
 import Bots, { BOT_MASS, BotPhase, BotPlan, OtherRobot, crewOf, squareCorners, touch } from "./Bots";
+import BurstLog from "./BurstLog";
 import { launchAngle, shootsBack } from "./hoodAngles";
 import { MotorSpec, ROTOR_INERTIA, ServoSpec } from "./MotorCatalog";
 import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, servoSpec } from "./RobotSetup";
@@ -55,6 +56,8 @@ const G = 9.80665;
 /** Motors, gears and tires step this often (s). */
 const STEP = 0.00025;
 const POLLEN_DIAMETER_IN = (POLLEN_RADIUS * 2) / IN;
+/** Rollers slower than this don't bring anything (in/s). */
+const FEED_STANDS = 3;
 /** A ball whose middle comes down this close to a FLOWER's axis goes in (in): the opening is 4 in across. */
 const FLOWER_CATCH_IN = 1.2;
 const NECTAR_DIAMETER_IN = (NECTAR_RADIUS * 2) / IN;
@@ -313,6 +316,7 @@ export class RobotSim {
   private exitSpeed = 0;
   /** The next ball doesn't leave the flywheel before that (s). */
   private nextShot = -Infinity;
+  private bursts = new BurstLog();
   private shots: ShotRecord[] = [];
   private shotCount = 0;
   private touching = false;
@@ -1262,6 +1266,25 @@ export class RobotSim {
       }
     }
     this.pullFromFlower();
+    if (this.bursts.isOn()) this.noteWait(dt);
+  }
+
+  /** What keeps the next ball from the flywheel, for the log. */
+  private noteWait(dt: number) {
+    const i = this.path.findIndex((ball) => ball.shot === null);
+    if (i < 0) return;
+    const ball = this.path[i];
+    const wheel = this.byId.get(this.setup.balls.shooter.flywheel);
+    const feed = this.feedAt(Math.max(0, ball.s)) ?? this.feedAt(Math.max(0, ball.s - POLLEN_DIAMETER_IN));
+    if (wheel !== undefined && wheel.w * wheel.radius < EMULATOR.minLaunchSpeedMps) this.bursts.hold("wheel", dt);
+    else if (this.wayEnds(ball.s, diameterOf(ball), this.path[i - 1]) < this.pathLength)
+      this.bursts.hold("stopper", dt);
+    else if (feed !== null && feed.speed < FEED_STANDS) this.bursts.hold("rollers", dt);
+  }
+
+  /** How the burst that just ended came out, in words. Null: none did. */
+  burstNote(): string | null {
+    return this.bursts.take(this.time);
   }
 
   /** How far a ball's middle goes around the flywheel (in). */
@@ -1407,6 +1430,7 @@ export class RobotSim {
       }
     });
     this.fired++;
+    this.bursts.shot(this.time);
     this.exitSpeed = speed;
   }
 

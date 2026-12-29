@@ -189,7 +189,8 @@ To check or change the numbers, work down the page:
    hood is flat and the ball goes straight up. At 25° it leaves at 90 - 25 = 65° toward the front, at -25° toward the back. If your robot
    counts the other way, press **Shoot the other way** on the Angles page. Under the hood's servo, type in the tilt for one pulse. Only a
    shooter without a hood has a launch angle of its own. **Shoots up to** is how many balls a second your robot shoots when it empties itself.
-   It starts at 6, an estimate: film your robot shooting, count, and type in the real number.
+   It starts at 6, an estimate: film your robot shooting, count, and type in the real number. After every burst the **Log** page says how
+   far apart the balls came, and what a late one waited for.
 6. **Weight and power:** weight, size and battery.
 
 You can't change the hardware while an OpMode is running. If you change the ports, press **Build** again.
@@ -270,6 +271,8 @@ If your robot's configuration has a Limelight, it finds the AprilTags under the 
 - Wheels slip, the battery sags, motors stall, and the hub cuts the motors if the battery drops too low. The simulator is only
   as good as the numbers on the Hardware page, and some smaller ones (friction, sensor noise) are estimates. Measure your
   robot and check that it matches.
+- **A flywheel that slows down in a fast burst.** Each ball takes some of its speed, but only up to 6 balls a second. If you type in more,
+  the wheel keeps its speed.
 
 <a id="help"></a>
 
@@ -281,6 +284,7 @@ If your robot's configuration has a Limelight, it finds the AprilTags under the 
 | "Your robot code didn't build"           | The error is below the message, and Android Studio shows the same one. Fix it and press Build.                                                        |
 | Your code can't find a motor or servo    | The names and ports on the **Hardware** page have to match your code. Press **Use …** under the error to take them from your project's configuration. |
 | A motor doesn't turn                     | Pick its model under **Ports**, and check that something in **Motors, gears and moving parts** is driven by it.                                       |
+| Balls come out unevenly                  | After a burst the **Log** page says what a late ball waited for. Often the code closes the stopper or stops the rollers for a moment.                 |
 | Keys do nothing                          | Click the field. Is an OpMode running? Does your code use that button?                                                                                |
 | The controller does nothing              | Click the window and press a button on it. It works only while the window is in front.                                                                |
 | No dashboard after Build                 | See the **Log** page. Another program may be using its port (8080 and 8000 for FTC Dashboard, 8001 and 8002 for Panels).                              |

@@ -4,7 +4,7 @@
 
 [Get it running](#get-it-running) · [User guide](www/guide/guide.md) · [Build and release](BUILDING.md) · [Privacy](PRIVACY.md)
 
-![CheeseSim's main menu. Behind it three robots play on the BIOBUZZ field, on a moon made of cheese with a chopped cheese planet in the sky](.github/cheesesim.webp)
+![CheeseSim's main menu, with the team's robot on a wheel of cheese out in space, in front of a chopped cheese planet with rings](.github/cheesesim.webp)
 
 ## What it does
 

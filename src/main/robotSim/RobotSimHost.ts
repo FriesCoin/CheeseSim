@@ -594,6 +594,8 @@ export class RobotSimHost {
     const step = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     sim.advance(step);
+    const burst = sim.burstNote();
+    if (burst !== null) this.send({ t: "log", lv: 4, tag: "Shooter", s: burst });
     if (this.java !== null && now - this.lastSensors >= 3.5) {
       this.lastSensors = now;
       this.toJava(sim.sensors());

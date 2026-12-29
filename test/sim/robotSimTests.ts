@@ -124,9 +124,9 @@ function fastFeed(): RobotSetup {
 
 /**
  * Spins the flywheel up behind a closed stopper, then opens it with the feed running, as a robot's code would.
- * @param blink The code closes the stopper for a moment right after the first ball, like code that is strict about the wheel's speed.
+ * @param blink The code closes the stopper for so long (s) right after the first ball, like code that is strict about the wheel's speed.
  */
-function burst(setup: RobotSetup, rpm: number, { feed = 1, used = 0, seed = 3, blink = false } = {}) {
+function burst(setup: RobotSetup, rpm: number, { feed = 1, used = 0, seed = 3, blink = 0 } = {}) {
   const sim = new RobotSim(setup, { x: 0, y: -1.2, headingDeg: 90 }, seed);
   sim.setBatteryUsed(used);
   const [wheel, gate, roller] = ["flywheel", "gate", "roller"].map(
@@ -161,14 +161,16 @@ function burst(setup: RobotSetup, rpm: number, { feed = 1, used = 0, seed = 3, b
   const start = { t: sim.time, rpm: sim.mechanismSpeed(wheel.id) / 6, held: sim.view().holding };
   let least = Infinity;
   const look = () => (least = Math.min(least, sim.mechanismSpeed(wheel.id) / 6));
-  if (blink) {
-    run(0.1, feed, 1536, look);
-    run(0.1, feed, 1860, look);
+  if (blink > 0) {
+    const past = () => (sim.path[0]?.s ?? 0) > setup.balls.gates[0].at;
+    for (let i = 0; i < 1000 && !past(); i++) run(0.001, feed, 1536, look);
+    run(blink, feed, 1860, look);
   }
   run(2.5, feed, 1536, look);
+  const note = sim.burstNote();
   const shots = sim.view().shots.slice(0, start.held);
   const between = shots.slice(1).map((shot, i) => shot.t - shots[i].t);
-  return { held: start.held, shots, between, dip: 1 - least / start.rpm };
+  return { held: start.held, shots, between, dip: 1 - least / start.rpm, note };
 }
 
 export function robotSimTests(check: Check) {
@@ -720,7 +722,7 @@ export function robotSimTests(check: Check) {
       );
       // (Else code that waits for the wheel stops feeding after two balls)
       check("and its wheel keeps up", dip < 0.5 * fast.dip, (dip * 100).toFixed(1) + "%");
-      const cut = burst(setup, 3200, { blink: true });
+      const cut = burst(setup, 3200, { blink: 0.1 });
       check(
         "a stopper that closes for a moment doesn't cut such a fast row",
         cut.held === 4 && cut.between.length === 3 && within(cut.between, 0.95 / pace, 1.1 / pace),
@@ -735,6 +737,14 @@ export function robotSimTests(check: Check) {
     );
     for (const { between } of [fast, ready])
       check("always at the same rate", Math.max(...between) - Math.min(...between) < 0.012, ms(between));
+    // The log says what a late ball waited for. (At 6 balls a second a stopper can cut the row)
+    const cut = burst(fastFeed(), 3200, { blink: 0.5 }).note ?? "";
+    check(
+      "the log says that the code closed the stopper",
+      /^4 balls, .*The 2nd one waited for the stopper/.test(cut),
+      cut
+    );
+    check("and nothing is late in an even burst", fast.note === "4 balls, 167, 167 and 167 ms apart.", fast.note ?? "");
     const slow = burst(team, 5500, { feed: 0.6 });
     const empty = burst(team, 5500, { used: 0.9 });
     const total = (times: number[]) => times.reduce((sum, t) => sum + t, 0);
