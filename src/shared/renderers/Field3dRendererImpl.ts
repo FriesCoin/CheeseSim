@@ -869,7 +869,7 @@ export default class Field3dRendererImpl {
     }
     // The shadows drawn for the floor's reflection are good for the picture itself too
     const shadows = this.renderer.shadowMap.autoUpdate;
-    if (this.mirror?.update(this.camera, this.sharpness.full, [this.arena.group])) {
+    if (this.mirror?.update(this.camera, [this.arena.group])) {
       this.renderer.shadowMap.autoUpdate = false;
     }
     this.renderer.render(this.scene, this.camera);

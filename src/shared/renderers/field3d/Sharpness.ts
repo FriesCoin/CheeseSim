@@ -22,11 +22,6 @@ export default class Sharpness {
   private last = 0;
   private slowFor = 0;
 
-  /** Is this computer still keeping up with everything on? */
-  get full(): boolean {
-    return this.step === 0;
-  }
-
   /** Call once for each frame drawn. @returns What to multiply the canvas' resolution by. */
   get(nowMs: number): number {
     const gap = nowMs - this.last;

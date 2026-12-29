@@ -6,8 +6,16 @@
 
 import * as THREE from "three";
 
-/** The mirror picture's size, as a share of the window's. It is blurred anyway. */
+/** The mirror picture's size, as a share of the window's (in CSS pixels). It is blurred anyway. */
 const SHARE = { standard: 0.5, cinematic: 0.75 };
+/** On a computer that can't keep up it is drawn every 2nd frame, then every 3rd and 4th. It is never taken away. */
+const MOST_FRAMES = 4;
+const SLOW_MS = 25;
+const PATIENCE_MS = 800;
+/** A longer gap is a pause, not a slow frame. */
+const PAUSE_MS = 250;
+/** What FieldLook hides when it is between the camera and the field: it is still in the mirror. */
+export const SURROUND_SIDE = "surround side";
 /** Beyond the walls nothing is reflected in the tiles. */
 const HIGHEST = 0.001; // m above the tiles: what is lower than this isn't in the picture
 
@@ -35,6 +43,12 @@ export default class FloorMirror {
   private target: THREE.WebGLRenderTarget;
   private camera = new THREE.PerspectiveCamera();
   private matrix = new THREE.Matrix4();
+  /** From the field to the picture, when that was drawn. */
+  private drawn = new THREE.Matrix4();
+  private frame = 0;
+  private every = 1;
+  private lastTime = 0;
+  private slowFor = 0;
   /** What we made of a material. Someone who dresses the tiles later puts their own in its place. */
   private ours = new WeakMap<THREE.Material, THREE.Material["onBeforeCompile"]>();
   private tiles: THREE.Mesh[] = [];
@@ -47,8 +61,10 @@ export default class FloorMirror {
     /** Z up, the tiles at zero. */
     private zUp: THREE.Object3D
   ) {
+    // 8 bits on purpose: a glint on metal can be a thousand times brighter than white, and would flash when blurred
     this.target = new THREE.WebGLRenderTarget(4, 4, {
-      type: THREE.HalfFloatType,
+      type: THREE.UnsignedByteType,
+      colorSpace: THREE.SRGBColorSpace,
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
       samples: mode === "cinematic" ? 4 : 0
@@ -91,13 +107,27 @@ export default class FloorMirror {
     });
   }
 
+  /** Is it time for a new picture? */
+  private isDue(): boolean {
+    const now = performance.now();
+    const gap = now - this.lastTime;
+    this.lastTime = now;
+    if (gap > SLOW_MS && gap < PAUSE_MS) this.slowFor += gap;
+    else this.slowFor = Math.max(0, this.slowFor - gap);
+    if (this.slowFor > PATIENCE_MS && this.every < MOST_FRAMES) {
+      this.every++;
+      this.slowFor = 0;
+    }
+    // After a pause the last one may be of something else
+    return gap >= PAUSE_MS || this.frame++ % this.every === 0;
+  }
+
   /**
    * Takes the picture for this frame.
-   * @param on False: no reflections, for a computer that is too slow for them.
    * @param hidden What isn't in the picture.
    * @returns Whether it drew one.
    */
-  update(eye: THREE.PerspectiveCamera, on: boolean, hidden: THREE.Object3D[]): boolean {
+  update(eye: THREE.PerspectiveCamera, hidden: THREE.Object3D[]): boolean {
     this.findTiles();
     this.scene.updateMatrixWorld();
     eye.updateMatrixWorld();
@@ -108,11 +138,22 @@ export default class FloorMirror {
     );
     const at = new THREE.Vector3().setFromMatrixPosition(eye.matrixWorld);
     const height = floor.distanceToPoint(at);
-    if (!on || height < 0 || this.tiles.length === 0) {
+    if (height < 0 || this.tiles.length === 0) {
       this.uniforms.mirrorStrength.value = 0;
       return false;
     }
     this.uniforms.mirrorStrength.value = 1;
+
+    const size = new THREE.Vector2(this.renderer.domElement.clientWidth, this.renderer.domElement.clientHeight);
+    size.multiplyScalar(SHARE[this.mode]).ceil().max(new THREE.Vector2(1, 1));
+    const resized = size.x !== this.target.width || size.y !== this.target.height;
+    const fieldNow = this.zUp.matrixWorld;
+    if (!this.isDue() && !resized) {
+      // The last picture is still good, and stays where it belongs on the floor
+      this.matrix.copy(this.drawn).multiply(fieldNow.clone().invert());
+      return false;
+    }
+    if (resized) this.target.setSize(size.x, size.y);
 
     // The eye's mirror image, looking at the mirror image of what it looks at
     const mirror = (point: THREE.Vector3) => point.addScaledVector(up, -2 * floor.distanceToPoint(point));
@@ -130,6 +171,8 @@ export default class FloorMirror {
       .multiply(camera.projectionMatrix)
       .multiply(camera.matrixWorldInverse);
 
+    this.drawn.copy(this.matrix).multiply(fieldNow);
+
     // Its near plane is the floor, so nothing below the tiles is in the way (Eric Lengyel, "Oblique View Frustum")
     const near = floor.clone().applyMatrix4(camera.matrixWorldInverse);
     const clip = new THREE.Vector4(near.normal.x, near.normal.y, near.normal.z, near.constant);
@@ -144,13 +187,17 @@ export default class FloorMirror {
     [m[2], m[6], m[10], m[14]] = [clip.x, clip.y, clip.z + 1, clip.w];
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(SHARE[this.mode]).ceil();
-    if (size.x !== this.target.width || size.y !== this.target.height) this.target.setSize(size.x, size.y);
-
     const background = this.scene.background;
     const clearAlpha = this.renderer.getClearAlpha();
     const away = [...this.tiles, ...hidden].filter((object) => object.visible);
+    const back: THREE.Object3D[] = [];
+    this.zUp.traverse((object) => {
+      if (object.name === SURROUND_SIDE && !object.visible) back.push(object);
+      // The glare on clear plastic, mirrored again, would be a pale patch that slides over the floor
+      if (object.name === "transparent" && object.visible) away.push(object);
+    });
     away.forEach((object) => (object.visible = false));
+    back.forEach((object) => (object.visible = true));
     this.scene.background = null;
     this.renderer.setClearAlpha(0);
     this.renderer.setRenderTarget(this.target);
@@ -160,6 +207,7 @@ export default class FloorMirror {
     this.renderer.setClearAlpha(clearAlpha);
     this.scene.background = background;
     away.forEach((object) => (object.visible = true));
+    back.forEach((object) => (object.visible = false));
     return true;
   }
 }

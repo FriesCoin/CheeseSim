@@ -10,6 +10,7 @@
 
 import * as THREE from "three";
 import { TEAM } from "../../../team";
+import { SURROUND_SIDE } from "./FloorMirror";
 
 /** Where the posts stand (m from the field's center). */
 const POST_X = 4.9;
@@ -121,6 +122,7 @@ export default class Surround {
     bulbs.forEach((p, i) => bulbMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, p.y, p.z)));
     group.add(bulbMesh, new THREE.Points(new THREE.BufferGeometry().setFromPoints(bulbs), materials.glow));
 
+    group.name = SURROUND_SIDE;
     this.group.add(group);
     this.edges.push({ group, normal, reach: Math.abs(normal.x) > 0 ? POST_X : POST_Y });
   }
