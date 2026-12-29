@@ -100,6 +100,7 @@ export function openCadPartPicker(
       const name = document.createElement("input");
       name.type = "text";
       name.value = part.name;
+      name.ariaLabel = "Name of this part";
       name.addEventListener("focus", () => {
         active = k;
         list.querySelectorAll(".part").forEach((r, i) => r.classList.toggle("active", i === k));
@@ -111,7 +112,7 @@ export function openCadPartPicker(
       remove.type = "button";
       remove.className = "quiet";
       remove.textContent = "✕";
-      remove.title = "Remove this part";
+      remove.title = remove.ariaLabel = "Remove this part";
       remove.addEventListener("click", (event) => {
         event.stopPropagation();
         parts.splice(k, 1);
@@ -127,10 +128,17 @@ export function openCadPartPicker(
       list.appendChild(row);
     });
   };
+  /** The cursor goes into the name of the part you are at: type over it. */
+  const nameIt = () => {
+    const name = q(".cadpicker-parts").children[active]?.querySelector("input");
+    name?.focus();
+    name?.select();
+  };
   q(".add").addEventListener("click", () => {
     parts.push({ name: "Part " + (parts.length + 1), nodes: [] });
     active = parts.length - 1;
     paint();
+    nameIt();
   });
 
   const pick = (event: PointerEvent): THREE.Object3D | null => {
@@ -221,6 +229,7 @@ export function openCadPartPicker(
     (error) => (status.textContent = "Couldn't open this CAD: " + String(error))
   );
   paint();
+  nameIt();
   const frame = () => {
     if (!running) return;
     const w = view.clientWidth;

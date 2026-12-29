@@ -146,9 +146,9 @@ function numbers(run: RunSummary): [label: string, value: string, note: string][
       run.accuracy === null ? "None" : run.made + " of " + landed,
       run.accuracy === null ? "" : Math.round(run.accuracy * 100) + "%"
     ],
-    ["HIVE tips", String(run.tips), run.tipTimes.length > 0 ? "first at " + clock(run.tipTimes[0]) : ""],
+    ["HIVE TIPs", String(run.tips), run.tipTimes.length > 0 ? "first at " + clock(run.tipTimes[0]) : ""],
     [
-      "Time between volleys",
+      "Trip for more balls",
       run.cycle === null ? "None" : run.cycle.toFixed(1) + " s",
       run.volley === null ? "" : run.volley.toFixed(1) + " balls each"
     ],
@@ -188,7 +188,7 @@ export function buildRunReport(
   actions: { replay: (() => void) | null; again: (() => void) | null; againText: string; close: () => void }
 ): HTMLElement {
   const { me, points, summary, before, newBest } = input;
-  const card = el("section", "run-report");
+  const card = el("section", "run-report night");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", "Match report");
 
@@ -263,8 +263,5 @@ export function buildRunReport(
   });
   button("Close", "quiet", actions.close);
   card.append(head, body, foot);
-  card.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") actions.close();
-  });
   return card;
 }

@@ -18,7 +18,7 @@
   max-height: calc(100% - 32px);
   overflow: auto;
   box-sizing: border-box;
-  padding: 22px 26px 20px;
+  padding: 22px 26px 0;
   color: var(--cs-text);
   background: var(--cs-bg);
   border: 1px solid var(--cs-border);
@@ -269,10 +269,16 @@
   background: var(--cs-text-dim);
 }
 
+/* Always there, also when the window is too low for the whole card */
 .run-report footer {
+  position: sticky;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin: 0 -26px;
+  padding: 10px 26px 20px;
+  background: var(--cs-bg);
 }
 
 .run-report footer button:last-child {

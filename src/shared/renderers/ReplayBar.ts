@@ -36,7 +36,7 @@ export default class ReplayBar {
   private speedButtons: HTMLButtonElement[];
 
   constructor(onClose: () => void) {
-    this.element.className = "replay-bar";
+    this.element.className = "replay-bar night";
     this.element.hidden = true;
     this.element.setAttribute("role", "group");
     this.element.setAttribute("aria-label", "Replay");
@@ -81,8 +81,7 @@ export default class ReplayBar {
       button("Back to driving", "Close the replay (Esc)", "", onClose)
     );
     this.element.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") onClose();
-      else if (event.key === " " && !(event.target instanceof HTMLButtonElement)) this.toggle();
+      if (event.key === " " && !(event.target instanceof HTMLButtonElement)) this.toggle();
       else if (event.key === "ArrowLeft" && event.shiftKey) this.jump(-STEP);
       else if (event.key === "ArrowRight" && event.shiftKey) this.jump(STEP);
       else return;

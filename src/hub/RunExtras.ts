@@ -120,6 +120,15 @@ export default class RunExtras {
       setVolume();
       remember(SOUND_KEY, volume.value);
     });
+    // Esc closes what lies over the field, wherever you clicked last. (That one doesn't open the main menu too)
+    window.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (this.card === null && !this.replay.isOpen()) return;
+      event.preventDefault();
+      this.closeReport();
+      this.closeReplay();
+      this.field.focus();
+    });
     // Browsers only allow sound after a click or a key
     for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => this.sound.wake(), true);
 

@@ -687,12 +687,13 @@ main {
   border-radius: var(--cs-r-small);
 }
 
+/* (Darker than an alliance's color is: there are small white words on it) */
 .event-sides .red {
-  background-color: var(--cs-red);
+  background-color: color-mix(in srgb, var(--cs-red) 80%, #1a1228);
 }
 
 .event-sides .blue {
-  background-color: var(--cs-blue);
+  background-color: color-mix(in srgb, var(--cs-blue) 78%, #1a1228);
 }
 
 .event-picks {
