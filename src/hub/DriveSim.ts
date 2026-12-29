@@ -698,6 +698,7 @@ export default class DriveSim {
       score: this.runScore.toLiveScore(null),
       end: this.runScore.matchEnd()
     });
+    this.buildIfDue();
   }
 
   /** Loading the robot by hand is for tuning: a match and a test of an autonomous are played with what is on the field. */
@@ -940,9 +941,11 @@ export default class DriveSim {
     );
   }
 
-  /** The code was saved: build it, unless an OpMode is running. */
+  /** The code was saved: build it, unless an OpMode is running. Building restocks the field, so a match's last points come first. */
   private buildIfDue() {
     if (!this.buildDue || this.busy() || this.status.s === "building") return;
+    const score = this.runScore.toLiveScore(null);
+    if (score?.period === "TELEOP" && score.clock === 0) return; // A HIVE is still on its way over
     this.build();
   }
 
