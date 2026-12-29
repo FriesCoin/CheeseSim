@@ -526,21 +526,39 @@ const CUT = 9;
 /** The deepest and the highest place there is (m). */
 const [LOWEST, HIGHEST] = [-16, 8];
 
+/** From here on there are half as many corners around, and rings farther apart: seen from the field they would be thinner than a dot (m). */
+const FAR_RINGS = 22;
+
 /** Rings of corners around the field, wider apart the farther out: near things need more of them. */
-function makeRings(around: number, rings: number): THREE.BufferGeometry[] {
+export function makeRings(around: number, rings: number): THREE.BufferGeometry[] {
   const FROM = 1.3;
-  const position = new Float32Array((rings + 1) * around * 3);
+  const END = FAR - 1;
+  // (Even, so that the first ring with fewer corners has each of them across from one)
+  const near = 2 * Math.round((rings * Math.log(FAR_RINGS / FROM)) / Math.log(END / FROM) / 2);
+  const all = near + Math.round((rings - near) * 0.55);
+  const radius = (i: number) =>
+    i <= near ? FROM * (FAR_RINGS / FROM) ** (i / near) : FAR_RINGS * (END / FAR_RINGS) ** ((i - near) / (all - near));
+  const amount = (i: number) => (i <= near ? around : around / 2);
+  const first = (i: number) => (i <= near ? i * around : (near + 1) * around + ((i - near - 1) * around) / 2);
+  const position = new Float32Array(first(all + 1) * 3);
   const slices: number[][] = Array.from({ length: 2 * SLICES }, () => []);
-  for (let i = 0; i <= rings; i++) {
-    const r = FROM * Math.pow((FAR - 1) / FROM, i / rings);
-    for (let j = 0; j < around; j++) {
-      const a = ((j + (i % 2) / 2) / around) * Math.PI * 2;
-      position.set([r * Math.cos(a), r * Math.sin(a), 0], (i * around + j) * 3);
-      if (i === rings) continue;
-      const index = slices[Math.floor((j / around) * SLICES) + (r < CUT ? 0 : SLICES)];
-      const [here, next] = [i * around + j, i * around + ((j + 1) % around)];
-      if (i % 2 === 0) index.push(here, here + around, next, next, here + around, next + around);
-      else index.push(here, here + around, next + around, here, next + around, next);
+  for (let i = 0; i <= all; i++) {
+    const r = radius(i);
+    const n = amount(i);
+    for (let j = 0; j < n; j++) {
+      const a = ((j + (i % 2) / 2) / n) * Math.PI * 2;
+      position.set([r * Math.cos(a), r * Math.sin(a), 0], (first(i) + j) * 3);
+      if (i === all) continue;
+      const index = slices[Math.floor((j / n) * SLICES) + (r < CUT ? 0 : SLICES)];
+      const here = first(i) + j;
+      const next = first(i) + ((j + 1) % n);
+      const out = first(i + 1);
+      if (amount(i + 1) < n) {
+        const over = out + (j >> 1);
+        index.push(here, over, next);
+        if (j % 2 === 1) index.push(next, over, out + (((j >> 1) + 1) % (n / 2)));
+      } else if (i % 2 === 0) index.push(here, out + j, next, next, out + j, out + ((j + 1) % n));
+      else index.push(here, out + j, out + ((j + 1) % n), here, out + ((j + 1) % n), next);
     }
   }
   const corners = new THREE.BufferAttribute(position, 3);
