@@ -1283,9 +1283,12 @@ export class RobotSim {
     const { surface, from, to, t, seconds } = ball.shot!;
     const { flywheel, efficiency } = this.setup.balls.shooter;
     const wheel = this.byId.get(flywheel)!;
-    // What the ball takes, the wheel loses: speed plus spin of a hollow ball rolling up the hood
+    // What the ball takes, the wheel loses: speed plus spin of a hollow ball rolling up the hood. A team that types in a faster
+    // pace has a wheel that keeps up with it: in a second it loses no more than at the pace we started from. (Else code that
+    // waits for the wheel stops the feed after every two balls)
     const { mass } = ball.nectar === undefined ? this.engine.piece : this.nectarEngine.piece;
-    const taken = (5 / 6) * mass * to * IN * wheel.radius;
+    const share = Math.min(1, FEED.ballsPerSecond / this.setup.balls.pace);
+    const taken = (5 / 6) * mass * to * IN * wheel.radius * share;
     wheel.w = Math.max(0, wheel.w - ((taken / wheel.inertia / Math.max(0.3, efficiency)) * dt) / seconds);
     const passed = this.time - t;
     ball.v = from + ((to - from) * passed) / seconds;

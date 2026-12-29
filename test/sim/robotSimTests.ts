@@ -704,12 +704,14 @@ export function robotSimTests(check: Check) {
     for (const pace of [15, 40]) {
       const setup = fastFeed();
       setup.balls.pace = pace;
-      const { held, between } = burst(setup, 3200);
+      const { held, between, dip } = burst(setup, 3200);
       check(
         "a robot that shoots up to " + pace + " balls a second does",
         held === 4 && between.length === 3 && within(between, 0.7 / pace, 1.6 / pace),
         ms(between)
       );
+      // (Else code that waits for the wheel stops feeding after two balls)
+      check("and its wheel keeps up", dip < 1.4 * fast.dip, (dip * 100).toFixed(1) + "%");
     }
     const ready = burst(team, 5500);
     check(
