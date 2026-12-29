@@ -629,10 +629,12 @@ export default class DriveSim {
   private stopOpMode() {
     this.endMatch();
     this.sendStop();
+    this.refreshSide(); // The code says nothing if its OpMode had ended already
   }
 
+  /** Also if nothing seems to run: it may not have answered INIT yet. */
   private sendStop() {
-    if (!this.opActive()) return;
+    this.goOn = false;
     this.post({ t: "pad", a: NEUTRAL, b: NEUTRAL });
     this.post({ t: "stop" });
   }
