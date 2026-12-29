@@ -49,6 +49,7 @@ export default class Pace {
   private step: number;
   private last = 0;
   private gaps: number[] = [];
+  private measuredAt = 0;
   private slowFor = 0;
   private fastFor = 0;
   private triedAt = -Infinity;
@@ -93,6 +94,11 @@ export default class Pace {
     return this.quick ? QUICK_MS : EVEN_MS;
   }
 
+  /** How many frames a second it draws (null = it had nothing to do for a while). */
+  fps(nowMs: number): number | null {
+    return this.gaps.length < FEWEST || nowMs - this.measuredAt > PAUSE_MS ? null : 1000 / this.usual();
+  }
+
   /** Darker corners (Picture.ts). */
   get corners(): boolean {
     return STEPS[this.step].corners;
@@ -119,6 +125,7 @@ export default class Pace {
       }
     }
     if (!inARow) return; // It had nothing to do: that says nothing
+    this.measuredAt = nowMs;
     this.gaps.push(gap);
     if (this.gaps.length < FEWEST) return;
     if (this.gaps.length > MOST) this.gaps.shift();

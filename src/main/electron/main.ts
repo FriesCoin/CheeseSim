@@ -262,11 +262,15 @@ const themeItem = (): MenuItemConstructorOptions => ({
 });
 const graphicsItem = (): MenuItemConstructorOptions => ({
   label: "Graphics",
-  submenu: choices("graphics", [
-    ["low-power", "Low power"],
-    ["standard", "Standard"],
-    ["cinematic", "Cinematic (needs a good graphics card)"]
-  ])
+  submenu: [
+    ...choices("graphics", [
+      ["low-power", "Low power"],
+      ["standard", "Standard"],
+      ["cinematic", "Cinematic (needs a good graphics card)"]
+    ]),
+    { type: "separator" },
+    { label: "Show or Hide Frame Rate", click: () => main !== null && send(main, "frame-rate", null) }
+  ]
 });
 const cadItems = (): MenuItemConstructorOptions[] => [
   { label: "Import Robot CAD…", click: () => importCad(null) },

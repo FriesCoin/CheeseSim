@@ -50,6 +50,8 @@ const IDLE_FPS_STRUGGLING = 12;
 /** Where the browser keeps how much this computer can draw (Pace.ts), for each quality. */
 const PACE_KEY = "cheesescope.pace2.";
 const IDLE_FOR_MS = 90000;
+/** A frame that had to wait less than this for something to draw came right after the one before (ms). */
+const IN_A_ROW_MS = 8;
 /** Robot code can draw on the floor in every loop. Handing the picture to the graphics card takes a while: this often is enough (ms). */
 const FLOOR_MS = 60;
 
@@ -155,9 +157,8 @@ export default class Field3dRendererImpl {
   private followCamera = new FollowCamera();
   private followTime = 0;
   private pace: Pace;
-  /** Times the page asked for a frame: two in a row means the first took no longer than it had to. */
-  private asked = 0;
-  private drawnAt = 0;
+  /** Since when it had nothing to draw (ms, null = it didn't have to wait since the last frame). */
+  private idleSince: number | null = null;
   private lastChange = 0;
   /** The moon of cheese the field is on, its sky, and the lamps around the field. */
   private world: World;
@@ -171,6 +172,8 @@ export default class Field3dRendererImpl {
   /** What metal and clear plastic reflect. */
   private surroundings: THREE.WebGLRenderTarget | null = null;
   private lastCanvasSize = "";
+  private dots = 0;
+  private chip: string;
   private lastPeriod = "";
   /** Fields or robots changed since the last frame drawn (a frame can be skipped before it gets to them). */
   private newFieldAssets = false;
@@ -208,6 +211,7 @@ export default class Field3dRendererImpl {
       powerPreference: mode === "cinematic" ? "high-performance" : mode === "low-power" ? "low-power" : "default",
       antialias: mode === "low-power" // Picture.ts does it for the others
     });
+    this.chip = chipName(this.renderer.getContext());
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.CustomToneMapping; // Our own film
     this.renderer.shadowMap.enabled = mode !== "low-power";
@@ -365,6 +369,14 @@ export default class Field3dRendererImpl {
     }
     this.lastCameraIndex = this.cameraIndex; // Don't reset camera position
     this.shouldRender = true;
+  }
+
+  /** How many frames a second it draws (null = nothing moves, so it needn't), and what draws how much. */
+  speed(): { fps: number | null; how: string } {
+    return {
+      fps: this.pace.fps(performance.now()),
+      how: this.chip + ", " + (this.dots / 1e6).toFixed(1) + " million dots"
+    };
   }
 
   /** Switches the selected camera. */
@@ -597,12 +609,12 @@ export default class Field3dRendererImpl {
 
     let now = performance.now();
     if (now - this.lastFrameTime < this.pace.shortestMs) return;
-    this.asked++;
     if (this.shouldRender) this.lastChange = now;
     else if (this.isIdling(now)) this.shouldRender = true;
 
     // Check if rendering should continue
     if (!this.shouldRender || !this.worldIsReady) {
+      this.idleSince ??= now;
       return;
     }
     const still = now !== this.lastChange;
@@ -912,8 +924,8 @@ export default class Field3dRendererImpl {
     }
 
     // Render new frame
-    this.pace.drew(now, this.asked === this.drawnAt + 1);
-    this.drawnAt = this.asked;
+    this.pace.drew(now, this.idleSince === null || now - this.idleSince < IN_A_ROW_MS);
+    this.idleSince = null;
     const { clientWidth, clientHeight } = this.canvas;
     // Sizing the canvas throws its memory away, even to the size it has: only when something changed
     const pixelRatio =
@@ -938,6 +950,7 @@ export default class Field3dRendererImpl {
       const { most, fine } = PICTURE[this.mode];
       share *= Math.min(1, Math.sqrt((most * 1e6) / Math.max(1, dots.x * dots.y)), fine / pixelRatio);
     }
+    this.dots = dots.x * dots.y * (this.picture === null ? 1 : share * share);
     turnSurroundings(this.scene, this.wpilibCoordinateGroup);
     // The lamps are placed around an FTC field
     if (this.world.lamps !== null) this.world.lamps.group.visible = fieldId.startsWith("FTC:");
@@ -971,6 +984,15 @@ export default class Field3dRendererImpl {
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
   }
+}
+
+/** The graphics chip's own name, out of something like "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)". */
+function chipName(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const all = String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+  if (/swiftshader|software|llvmpipe|basic render/i.test(all)) return "no graphics chip";
+  const name = /Renderer: ([^,)]+)/.exec(all)?.[1] ?? /ANGLE \([^,]+, ([^,]+)/.exec(all)?.[1] ?? all;
+  return name.replace(/\s*(\(0x|Direct3D|OpenGL|\().*$/, "").trim();
 }
 
 type CameraIndex = number | CameraIndexEnum;

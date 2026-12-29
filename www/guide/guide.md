@@ -265,5 +265,5 @@ If your robot's configuration has a Limelight, it finds the AprilTags under the 
 | The controller does nothing              | Click the window and press a button on it. It works only while the window is in front.                                                                |
 | No dashboard after Build                 | See the **Log** page. Another program may be using its port (8080 and 8000 for FTC Dashboard, 8001 and 8002 for Panels).                              |
 | The field looks simpler than in pictures | FIRST's field model isn't on this computer. See [the field's CAD](#field-cad).                                                                        |
-| It stutters                              | Gear → **Graphics** → **Low power**.                                                                                                                  |
+| It stutters                              | Gear → **Graphics** → **Low power**. **Show or Hide Frame Rate** there says how fast it draws, and on what.                                           |
 | Something else                           | Ask in the software channel, with a screenshot and the text of the Log page.                                                                          |

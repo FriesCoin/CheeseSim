@@ -74,6 +74,9 @@ window.host.receive((message) => {
     case "camera":
       field.setCamera(message.data);
       break;
+    case "frame-rate":
+      field.toggleSpeed();
+      break;
     case "fov":
       field.setFov(message.data);
       break;

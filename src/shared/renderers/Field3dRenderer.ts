@@ -86,6 +86,10 @@ export default class Field3dRenderer {
     this.engine?.setFov(fov);
   }
 
+  speed(): { fps: number | null; how: string } | null {
+    return this.engine?.speed() ?? null;
+  }
+
   /** A picture to lay on the floor of the field (null = none). */
   setFloor(canvas: HTMLCanvasElement | null, version: number) {
     this.engine?.setFloor(canvas, version);

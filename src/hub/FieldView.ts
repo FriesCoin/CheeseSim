@@ -28,6 +28,11 @@ export type Hud = {
 
 /** How often the readouts are written again (ms). */
 const HUD_MS = 66;
+/** Too slow to drive with (frames a second), and fast enough again. It has to last a while before anything is said (ms). */
+const TOO_SLOW = 40;
+const FAST_ENOUGH = 50;
+const LASTS_MS = 3000;
+const SPEED_KEY = "cheesescope.frameRate";
 /** (The 2: the world around the field is new, so everyone starts from the new spot once.) */
 const CAMERA_KEY = "cheesescope.camera2";
 
@@ -48,6 +53,10 @@ export default class FieldView {
   private hudAt = 0;
   private lastNews = "";
   private hidden = false;
+  /** The frame rate: always there if you asked for it, else only when it is too slow. */
+  private showSpeed = localStorage.getItem(SPEED_KEY) === "on";
+  private isSlow = false;
+  private speedChangedAt = 0;
   /** What the last frame was drawn from: an unchanged robot isn't worked out again. */
   private last: { inputs: unknown[]; command: ReturnType<typeof drawField> } | null = null;
 
@@ -101,6 +110,24 @@ export default class FieldView {
     this.field.setFov(fov);
   }
 
+  toggleSpeed() {
+    this.showSpeed = !this.showSpeed;
+    localStorage.setItem(SPEED_KEY, this.showSpeed ? "on" : "off");
+  }
+
+  private speed(now: number): string[] {
+    const speed = this.field.speed();
+    const fps = speed?.fps ?? null;
+    if (speed === null || fps === null) return [];
+    if (this.isSlow ? fps < FAST_ENOUGH : fps > TOO_SLOW) this.speedChangedAt = now;
+    else if (now - this.speedChangedAt > LASTS_MS) {
+      this.isSlow = !this.isSlow;
+      this.speedChangedAt = now;
+    }
+    if (!this.isSlow && !this.showSpeed) return [];
+    return [Math.round(fps) + " frames a second (" + speed.how + ")"];
+  }
+
   render(
     view: RobotSimView | null,
     robot: Config3dRobot | undefined,
@@ -150,7 +177,9 @@ export default class FieldView {
       (opMode === null
         ? ""
         : `<div class="row op"><span class="${opMode.state}">${esc(opMode.name)}: ${state}</span></div>`) +
-      `<div class="row stats">${chips.map((chip) => `<span>${esc(chip)}</span>`).join("")}</div>` +
+      `<div class="row stats">${[...chips, ...this.speed(now)]
+        .map((chip) => `<span>${esc(chip)}</span>`)
+        .join("")}</div>` +
       warnings.map((warning) => `<div class="notice">${esc(warning)}</div>`).join("") +
       (telemetry === "" ? "" : `<pre class="telemetry">${esc(telemetry)}</pre>`);
     if (html === this.lastHud) return;

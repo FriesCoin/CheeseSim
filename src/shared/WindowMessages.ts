@@ -50,6 +50,8 @@ export type ToWindow = {
   "sim-cad": string;
   camera: number;
   fov: number;
+  /** Shows or hides how many frames a second it draws. */
+  "frame-rate": null;
 };
 
 export type Envelope<Messages> = { [K in keyof Messages]: { name: K; data: Messages[K] } }[keyof Messages];
