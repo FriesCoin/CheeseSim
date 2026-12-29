@@ -22,7 +22,6 @@ export interface Config3dField {
   widthInches: number;
   heightInches: number;
   /** Where the drivers stand: blue left, blue right, red left, red right (m). */
-  driverStations: [number, number][];
   gamePieces: Config3dField_GamePiece[];
 }
 
@@ -63,14 +62,6 @@ export interface Config3d_Rotation {
   degrees: number;
 }
 
-const IN = 0.0254;
-export const DEFAULT_DRIVER_STATIONS: [number, number][] = [
-  [111 * IN, -24 * IN],
-  [111 * IN, 24 * IN],
-  [-111 * IN, 24 * IN],
-  [-111 * IN, -24 * IN]
-];
-
 /** Drawn in code (BiobuzzField.ts) when FIRST's own field model isn't installed. */
 export const DRAWN_FIELD: Config3dField = {
   name: "BIOBUZZ",
@@ -81,6 +72,5 @@ export const DRAWN_FIELD: Config3dField = {
   position: [0, 0, 0],
   widthInches: 144,
   heightInches: 144,
-  driverStations: DEFAULT_DRIVER_STATIONS,
   gamePieces: []
 };

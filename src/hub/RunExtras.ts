@@ -19,7 +19,7 @@ import RunStats, { RunSummary } from "../shared/physics/robotsim/RunStats";
 import SoundCues, { motorRoles } from "../shared/physics/robotsim/SoundCues";
 import ReplayBar, { ReplayMark } from "../shared/renderers/ReplayBar";
 import { buildRunReport } from "../shared/renderers/RunReport";
-import { BEHIND_ROBOT, BROADCAST, FROM_ABOVE } from "../shared/renderers/field3d/FollowCamera";
+import { BEHIND_ROBOT, BROADCAST, DRIVER, FROM_ABOVE } from "../shared/renderers/field3d/FollowCamera";
 import type FieldView from "./FieldView";
 import { bestGhost, pastRuns, rememberRun } from "./runHistory";
 import SimSound from "./simSound";
@@ -146,9 +146,9 @@ export default class RunExtras {
   }
 
   private cameraIndex(name: string): number {
-    // Drivers stand on their alliance's side: blue left is -4, red left is -6 (CheeseScopeAssets driverStations)
-    const driver = this.cuesFor === "red" ? -6 : -4;
-    return { field: -1, driver, behind: BEHIND_ROBOT, above: FROM_ABOVE, tv: BROADCAST }[name] ?? -1;
+    return (
+      { field: -1, driver: DRIVER[this.cuesFor], behind: BEHIND_ROBOT, above: FROM_ABOVE, tv: BROADCAST }[name] ?? -1
+    );
   }
 
   private cuesFor: Alliance = "blue";
@@ -157,6 +157,8 @@ export default class RunExtras {
 
   onView(v: RobotSimView, now: RunNow) {
     if (now.me !== this.cuesFor) {
+      // Your drivers walk around to the other side with you
+      if (this.field.getCamera() === DRIVER[this.cuesFor]) this.field.setCamera(DRIVER[now.me]);
       this.cuesFor = now.me;
       this.cues.setAlliance(now.me);
     }

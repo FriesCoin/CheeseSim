@@ -358,7 +358,14 @@ function cameraMenu(
     view(-13, "TV camera"),
     {
       label: "Driver's view",
-      submenu: [view(-4, "Blue left"), view(-5, "Blue right"), view(-6, "Red left"), view(-7, "Red right")]
+      submenu: [
+        view(-14, "Blue"),
+        view(-15, "Red"),
+        view(-4, "Blue left"),
+        view(-5, "Blue right"),
+        view(-6, "Red left"),
+        view(-7, "Red right")
+      ]
     },
     ...cameras.map((name, i) => view(i, name)),
     { type: "separator" },

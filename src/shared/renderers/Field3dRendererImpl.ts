@@ -48,8 +48,6 @@ export default class Field3dRendererImpl {
   private ORBIT_FIELD_POSITION = new THREE.Vector3(0, 2, -4);
   private ORBIT_ROBOT_TARGET = new THREE.Vector3(0, 0.25, 0);
   private ORBIT_ROBOT_POSITION = new THREE.Vector3(1, 0.5, 0.5);
-  private DRIVER_EYE_HEIGHT = 62 * IN; // https://www.ergocenter.ncsu.edu/wp-content/uploads/sites/18/2017/09/Anthropometric-Summary-Data-Tables.pdf
-  private DRIVER_TARGET = new THREE.Vector3(0, -0.2, 0);
   private MIN_DISTANCE = 0.5;
   private MATERIAL_SPECULAR: THREE.Color = new THREE.Color(0x888888); // Overridden if not cinematic
   private MATERIAL_SHININESS: number = 120; // Overridden if not cinematic
@@ -243,7 +241,7 @@ export default class Field3dRendererImpl {
       this.controls.dollySpeed = 0.25;
       // Never under the ground: the camera stays above its target (just short of level) and the target stays above
       // the floor (world Y up; both orbit modes keep the floor at Y = 0)
-      // (applied in the orbit modes only: the FTC driver-station view aims below the floor, see `orbitalCamera`)
+      // (applied in the orbit modes only: FollowCamera places the others itself, see `orbitalCamera`)
       this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
       this.controls.setBoundary(this.GROUND_BOUNDARY);
     }
@@ -414,11 +412,6 @@ export default class Field3dRendererImpl {
       look(this.ORBIT_FIELD_POSITION, this.ORBIT_FIELD_TARGET);
     } else if (this.cameraIndex === CameraIndexEnum.OrbitRobot) {
       look(this.ORBIT_ROBOT_POSITION, this.ORBIT_ROBOT_TARGET);
-    } else {
-      const station = field.driverStations[CameraIndexEnum.DriverBlueLeft - this.cameraIndex];
-      if (station === undefined) return;
-      const eye = new THREE.Vector3(station[0], station[1], this.DRIVER_EYE_HEIGHT);
-      look(this.wpilibCoordinateGroup.localToWorld(eye), this.DRIVER_TARGET);
     }
   }
 
@@ -740,7 +733,6 @@ export default class Field3dRendererImpl {
       let orbitalCamera =
         this.cameraIndex === CameraIndexEnum.OrbitField || this.cameraIndex === CameraIndexEnum.OrbitRobot;
       const followCamera = isFollowCamera(this.cameraIndex);
-      let dsCamera = this.cameraIndex < CameraIndexEnum.OrbitRobot && !followCamera;
       if (orbitalCamera !== this.controls.enabled) {
         this.controls.enabled = orbitalCamera;
         this.controls.setBoundary(orbitalCamera ? this.GROUND_BOUNDARY : undefined);
@@ -749,7 +741,7 @@ export default class Field3dRendererImpl {
       // Update container and camera based on mode
       let fov = this.orbitFov;
       if (!followCamera) this.followCamera.leave();
-      if (orbitalCamera || dsCamera || followCamera) {
+      if (orbitalCamera || followCamera) {
         this.canvas.classList.remove("fixed");
         this.canvasContainer.classList.remove("fixed");
         this.canvas.style.width = "";
@@ -769,7 +761,7 @@ export default class Field3dRendererImpl {
         }
 
         // Reset location
-        if (this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera || followCamera) {
+        if (this.cameraIndex === CameraIndexEnum.OrbitField || followCamera) {
           // Reset to default origin
           this.wpilibCoordinateGroup.position.set(0, 0, 0);
           this.wpilibCoordinateGroup.rotation.setFromQuaternion(this.WPILIB_ROTATION);
@@ -841,11 +833,11 @@ export default class Field3dRendererImpl {
 
       // Update camera alert
       this.alert.hidden =
-        this.cameraIndex === CameraIndexEnum.OrbitField || dsCamera || followCamera || this.primaryRobotGroup.visible;
+        this.cameraIndex === CameraIndexEnum.OrbitField || followCamera || this.primaryRobotGroup.visible;
       this.alert.innerText = "The robot isn't on the field yet.";
 
       // Beside a dashboard the view is narrow: look wider, so the field still fits
-      if (orbitalCamera || dsCamera || followCamera) {
+      if (orbitalCamera || followCamera) {
         const narrow = clampValue((WIDE_VIEW * this.canvas.clientHeight) / (this.canvas.clientWidth || 1), 1, 1.8);
         fov = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * narrow) * (180 / Math.PI);
       }
@@ -896,7 +888,5 @@ export default class Field3dRendererImpl {
 type CameraIndex = number | CameraIndexEnum;
 enum CameraIndexEnum {
   OrbitField = -1,
-  OrbitRobot = -2,
-  /** The others follow it: blue right, red left, red right (CheeseScopeAssets driverStations). */
-  DriverBlueLeft = -4
+  OrbitRobot = -2
 }

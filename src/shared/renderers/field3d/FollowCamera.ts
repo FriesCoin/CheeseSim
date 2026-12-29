@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-/** Camera views that move by themselves: behind the robot, straight down on it, and the audience's broadcast camera. */
+/** Camera views that move by themselves: behind the robot, straight down on it, the drivers' own, and the audience's broadcast camera. */
 
 import * as THREE from "three";
 
@@ -13,8 +13,20 @@ export const BEHIND_ROBOT = -11;
 export const FROM_ABOVE = -12;
 export const BROADCAST = -13;
 
+export const DRIVER = { blue: -14, red: -15 };
+
+/** Where the drivers stand: behind their own wall (-1 = blue's, +X there is world -X), so far to the right of its middle (m). */
+const DRIVERS: Record<number, { wall: 1 | -1; right: number }> = {
+  [DRIVER.blue]: { wall: -1, right: 0 },
+  [DRIVER.red]: { wall: 1, right: 0 },
+  [-4]: { wall: -1, right: -0.6 },
+  [-5]: { wall: -1, right: 0.6 },
+  [-6]: { wall: 1, right: -0.6 },
+  [-7]: { wall: 1, right: 0.6 }
+};
+
 export function isFollowCamera(index: number): boolean {
-  return index <= BEHIND_ROBOT && index >= BROADCAST;
+  return index in DRIVERS || (index <= BEHIND_ROBOT && index >= BROADCAST);
 }
 
 /** How quickly the camera closes in on where it wants to be (1/s). */
@@ -50,6 +62,13 @@ export default class FollowCamera {
       at.copy(place).multiplyScalar(0.12).setY(0);
       at.x *= Math.max(0, Math.min(1, (camera.aspect - 0.6) / 0.6));
       eye.copy(at).setY(4.9 * Math.max(1, Math.min(1.6, 0.6 / camera.aspect)));
+    } else if (index in DRIVERS) {
+      // Square to the field, and as far back as it takes to see the whole near wall however narrow the window is
+      const { wall, right } = DRIVERS[index];
+      const wide = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+      const back = Math.max(1.7, Math.min(4.5, 1.75 / wide - 0.65));
+      eye.set(wall * (1.83 + back), 1.35 + 0.42 * back, wall * right);
+      at.set(wall * 0.55, 0.35, wall * right);
     } else {
       // Beside the audience, sliding along with the action and closing in on it
       at.copy(place).multiplyScalar(0.6).setY(0.5);
@@ -58,7 +77,7 @@ export default class FollowCamera {
 
     const fresh = index !== this.index;
     this.index = index;
-    const step = fresh ? 1 : 1 - Math.exp(-EASE[index] * Math.min(0.1, seconds));
+    const step = fresh ? 1 : 1 - Math.exp(-(EASE[index] ?? 9) * Math.min(0.1, seconds));
     this.eye.lerp(eye, step);
     this.at.lerp(at, step);
     camera.position.copy(this.eye);
