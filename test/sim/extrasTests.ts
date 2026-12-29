@@ -535,11 +535,16 @@ for (const [hertz, name] of [
     const a: [number, number, number] = [r(1), r(2), Math.abs(r(3))];
     const b: [number, number, number] = [r(4), r(5), Math.abs(r(6)) + 0.4];
     for (const solid of solids) {
+      // A line that stays outside the box around it can't have a step in it
+      if (a.some((v, j) => Math.max(v, b[j]) < solid.min[j] || Math.min(v, b[j]) > solid.max[j])) continue;
       const exact = blocks(solid, a, b);
       let found = false;
       const [c, d] = [Math.cos(solid.angle), Math.sin(solid.angle)];
       for (let k = 0; k <= 1000 && !found; k++) {
-        const [px, py, pz] = a.map((v, j) => v + ((b[j] - v) * k) / 1000 - solid.origin[j]);
+        const f = k / 1000;
+        const px = a[0] + (b[0] - a[0]) * f - solid.origin[0];
+        const py = a[1] + (b[1] - a[1]) * f - solid.origin[1];
+        const pz = a[2] + (b[2] - a[2]) * f - solid.origin[2];
         const [y, z] = [py * c + pz * d, -py * d + pz * c];
         const [u, v, e] = solid.axis === "y" ? [px, z, y] : [y, z, px];
         found =
