@@ -472,6 +472,7 @@ export default class DriveSim {
           this.opState = null;
           this.addLog(m.text + (m.detail ? "\n" + m.detail : ""), true);
         }
+        this.buildIfDue(); // Saved again while it was built
         break;
       case "ready":
         this.ops = m.ops;
