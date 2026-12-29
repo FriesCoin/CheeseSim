@@ -481,7 +481,8 @@ export class RobotSimHost {
     );
     this.java = child;
     let errors = "";
-    let fatal = false;
+    /** Why it ended itself. */
+    let fatal: string | null = null;
     child.stdin!.on("error", () => {});
     child.stderr!.on("data", (d) => (errors = (errors + d).slice(-4000)));
     child.on("error", (error) => this.status("error", "Couldn't start Java", String(error)));
@@ -503,7 +504,7 @@ export class RobotSimHost {
         this.send({ t: "ready", ops: m.ops, devices: m.devices });
         this.status("ready", "Robot code loaded");
       } else if (m.t === "fatal") {
-        fatal = true;
+        fatal = m.s as string;
         this.stuck = child.exitCode === 3 || m.stack === undefined;
         this.status("error", m.s, m.stack);
         this.cache?.forget();
@@ -520,8 +521,10 @@ export class RobotSimHost {
       this.sim?.setOutputs(null);
       this.send({ t: "dash", list: [] });
       if (code === NO_DASHBOARD) return this.launch(java, false);
-      this.send({ t: "state", s: "stopped", name: this.opMode?.name ?? "" });
-      if (!fatal) this.status("error", "The robot code's process stopped (code " + code + ").", errors);
+      // A stuck OpMode's reason goes with it: the code is loaded again right away, and that is all the status would say
+      const err = this.stuck && fatal !== null ? fatal : undefined;
+      this.send({ t: "state", s: "stopped", name: this.opMode?.name ?? "", err });
+      if (fatal === null) this.status("error", "The robot code's process stopped (code " + code + ").", errors);
       else if (this.stuck) {
         // What the Robot Controller app does after a stuck OpMode: it restarts
         this.stuck = false;

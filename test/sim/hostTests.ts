@@ -87,11 +87,14 @@ export async function hostTests(check: (name: string, ok: boolean, info?: string
     JSON.stringify(crash)
   );
   begin("Stuck");
+  const from = said.length;
   const again = await next(ready, () => host.handle({ t: "stop" }));
+  const last = said.slice(from).find(stopped);
   const why = said.find(error);
   check(
-    "code that doesn't stop is started again, and says why",
-    again !== null && why?.t === "status" && why.text !== ""
+    "code that doesn't stop is started again, and its OpMode says why",
+    again !== null && why?.t === "status" && last?.t === "state" && last.err === why.text,
+    JSON.stringify(last)
   );
 
   fs.renameSync(at("robot"), at("moved"));
