@@ -23,9 +23,9 @@ export function pushOut(mesh: THREE.Mesh, mode: GraphicsMode): THREE.Mesh {
 }
 
 /** A part of a CAD model the way it is drawn: as fine as the quality asks for, with a rough copy for its shadow (layers.ts). */
-export function makeCopies(mesh: THREE.Mesh, mode: GraphicsMode): THREE.Mesh[] {
+export function makeCopies(mesh: THREE.Mesh, mode: GraphicsMode, detail = DETAIL[mode]): THREE.Mesh[] {
   const flat = mesh.name === "carpet";
-  mesh.geometry = thinOut(mesh.geometry, flat ? Math.max(FLAT_DETAIL, DETAIL[mode]) : DETAIL[mode]);
+  mesh.geometry = thinOut(mesh.geometry, flat ? Math.max(FLAT_DETAIL, detail) : detail);
   if (mode === "low-power") return [mesh];
   mesh.layers.set(FINE);
   // The floor is what the shadows fall on, and light goes through clear plastic

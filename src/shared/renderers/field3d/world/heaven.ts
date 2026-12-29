@@ -23,6 +23,9 @@ export const HAZE = new THREE.Color(0.19, 0.06, 0.18);
 
 const FOLDER = "textures/world/";
 
+/** How much brighter the lights at the red and the blue end are than usual: x, y (World.ts). There is one world at a time. */
+export const SHOW = { value: new THREE.Vector2(0, 0) };
+
 export type Heaven = {
   uniforms: Record<string, THREE.IUniform>;
   /** Done when the pictures are there. */
@@ -67,7 +70,7 @@ export function loadHeaven(renderer: THREE.WebGLRenderer): Heaven {
     },
     planetDirection: { value: PLANET },
     sunDirection: { value: SUN },
-    show: { value: new THREE.Vector2(0, 0) }
+    show: SHOW
   };
   return {
     uniforms,

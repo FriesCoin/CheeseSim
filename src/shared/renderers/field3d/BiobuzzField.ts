@@ -13,13 +13,14 @@
  */
 
 import * as THREE from "three";
-import type { GraphicsMode } from "../../Preferences";
 import { Alliance, BIOBUZZ, HIVE_SHAPE, HIVE_TAGS } from "../../physics/GamePresets";
 import { NECTAR_RADIUS, POLLEN_RADIUS } from "../../physics/PiecePhysics";
 import { IN } from "../../physics/RobotConstants";
 import { FLOWER_SITES } from "../../physics/TeleopWorld";
+import type { GraphicsMode } from "../../Preferences";
 import { Builder, Look, METAL, canvasTexture, makeLook, plate } from "./Builder";
 import { addHiveFrame, makeBareHive } from "./DrawnHive";
+import { FIELD_COLORS } from "./fieldColors";
 import {
   STICKER_HEIGHT,
   STICKER_TOP_WIDTH,
@@ -30,34 +31,44 @@ import {
 
 const SIZE = 144 * IN;
 const WALL_HEIGHT = 12 * IN;
-const RED = 0xe0453c;
-const BLUE = 0x3a72e8;
-const POLLEN = 0xf9c21c;
+const { red: RED, blue: BLUE, pollen: POLLEN } = FIELD_COLORS;
 const colorOf = (alliance: Alliance) => (alliance === "red" ? RED : BLUE);
 
 // -------------------------------------------------------------------------------------------- What stands still
 
+/** Clear panels, three on each side, between black rails. The lights at the ends are in the panels' look (surfaces.ts). */
 function addWalls(b: Builder) {
   const half = SIZE / 2;
-  const rail = 0.6 * IN;
-  const thin = 0.12 * IN;
-  const clear: Look = { color: 0xffffff, opacity: 0.16 };
-  const red: Look = { color: RED, opacity: 0.55 };
-  const blue: Look = { color: BLUE, opacity: 0.55 };
+  const [wide, tall] = [1.05 * IN, 1.15 * IN];
+  const thin = 0.06 * IN;
+  const gap = 0.08 * IN;
+  const sheet: Look = { color: 0xffffff, opacity: 0.05, rims: "wall" };
+  const rail: Look = { color: FIELD_COLORS.black, rough: 0.34 };
+  type Range = [number, number];
   for (const side of [-1, 1]) {
-    const at = (v: number): [number, number] => (side < 0 ? [-half - v, -half] : [half, half + v]);
-    // Clear in front of the audience and across from it, colored at the alliances' ends
-    b.box(clear, [-half, half], at(thin), [0, WALL_HEIGHT]);
-    b.box(side < 0 ? red : blue, at(thin), [-half, half], [0, WALL_HEIGHT]);
-    for (const z of [0, WALL_HEIGHT - rail] as const) {
-      b.box(METAL, [-half - rail, half + rail], at(rail), [z, z + rail]);
-      b.box(METAL, at(rail), [-half, half], [z, z + rail]);
-    }
-    for (let i = 0; i <= 3; i++) {
-      const p = -half + (i * SIZE) / 3;
-      const post: [number, number] = [p - rail / 2, p + rail / 2];
-      b.box(METAL, post, at(rail), [0, WALL_HEIGHT]);
-      b.box(METAL, at(rail), post, [0, WALL_HEIGHT]);
+    const out = (from: number, to: number): Range => (side < 0 ? [-half - to, -half - from] : [half + from, half + to]);
+    for (const end of [false, true]) {
+      const box = (look: Look, along: Range, across: Range, z: Range) =>
+        end ? b.box(look, across, along, z) : b.box(look, along, across, z);
+      for (let i = 0; i < 3; i++) {
+        const along: Range = [-half + (i * SIZE) / 3 + gap, -half + ((i + 1) * SIZE) / 3 - gap];
+        box(sheet, along, out(wide / 2 - thin, wide / 2 + thin), [0.4 * IN, WALL_HEIGHT - 0.4 * IN]);
+        box(rail, along, out(0, wide), [0, 0.6 * IN]);
+        box(rail, along, out(0, wide), [WALL_HEIGHT - tall, WALL_HEIGHT]);
+      }
+      // What holds the panels together, there and around the corners
+      for (const joint of [-SIZE / 6, SIZE / 6])
+        box(METAL, [joint - 4 * IN, joint + 4 * IN], out(0.15 * IN, wide - 0.15 * IN), [
+          WALL_HEIGHT,
+          WALL_HEIGHT + 0.1 * IN
+        ]);
+      for (const corner of [-1, 1])
+        box(
+          METAL,
+          corner < 0 ? [-half - wide * 0.8, -half + 2.5 * IN] : [half - 2.5 * IN, half + wide * 0.8],
+          out(0.2 * IN, wide - 0.2 * IN),
+          [WALL_HEIGHT, WALL_HEIGHT + 0.1 * IN]
+        );
     }
   }
 }
@@ -156,7 +167,7 @@ export function makeBiobuzzField(mode: GraphicsMode): THREE.Object3D {
 
 /** A HIVE with its AprilTags. */
 export function makeHiveBar(alliance: Alliance, mode: GraphicsMode): THREE.Group {
-  const bar = makeBareHive(colorOf(alliance), mode);
+  const bar = makeBareHive(alliance, colorOf(alliance), mode);
 
   for (const side of [1, -1]) {
     const first = HIVE_TAGS.first[alliance][side > 0 ? "rear" : "audience"];

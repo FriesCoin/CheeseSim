@@ -9,12 +9,15 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { GraphicsMode } from "../../Preferences";
+import markRims, { tintRims } from "./markRims";
 import { makeClear, makeMetal } from "./surfaces";
 
 export type Look = {
   color: number;
   /** Less than 1 = clear plastic, tinted this much. */
   opacity?: number;
+  /** Clear sheets whose edges show: a HIVE's, or the walls'. */
+  rims?: "red" | "blue" | "wall";
   map?: THREE.Texture;
   /** How metallic and how rough (0 to 1), and marks from use: a picture of where it is rougher. */
   metal?: number;
@@ -38,10 +41,11 @@ export function makeLook(look: Look, mode: GraphicsMode): THREE.Material {
       specular: 0x222222
     });
   // It shows more by what it reflects than by its own color
-  if (opacity !== undefined) return makeClear({ color, opacity: opacity * 0.35 });
+  if (opacity !== undefined) return makeClear({ color, opacity: opacity * 0.35, rims: look.rims !== undefined });
   if (look.metal === 1) return makeMetal({ color, roughness: look.rough });
   return new THREE.MeshStandardMaterial({
-    color,
+    // The whitest plastic there is still keeps some of the light
+    color: new THREE.Color(color).multiplyScalar(0.84),
     map,
     metalness: look.metal ?? 0,
     roughness: look.rough ?? 0.5,
@@ -55,6 +59,10 @@ export class Builder {
 
   add(look: Look, geometry: THREE.BufferGeometry) {
     const plain = geometry.index === null ? geometry : geometry.toNonIndexed();
+    if (look.rims !== undefined) {
+      markRims(plain);
+      if (look.rims !== "wall") tintRims(plain, look.rims);
+    }
     if (!this.parts.has(look)) this.parts.set(look, []);
     this.parts.get(look)!.push(plain);
   }

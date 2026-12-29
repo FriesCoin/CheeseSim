@@ -155,11 +155,11 @@ export function addHiveFrame(b: Builder) {
 }
 
 /** One HIVE, level, its pivot at the origin: X across the bar, Y along it. */
-export function makeBareHive(color: number, mode: GraphicsMode): THREE.Group {
+export function makeBareHive(alliance: "red" | "blue", color: number, mode: GraphicsMode): THREE.Group {
   const { near, mouth, halfWidth: w, floor, ridge, ridgeHalfWidth: rh, wallTop, rods, arm } = HIVE_SHAPE;
   const { aluminum, steel, bolt, white } = looks();
   const b = new Builder();
-  const skin: Look = { color: 0xe9ecf2, opacity: 0.2 };
+  const skin: Look = { color: 0xe9ecf2, opacity: 0.08, rims: alliance };
   const rib: Look = { color, rough: 0.42 };
   const tie: Look = { color, rough: 0.35 };
 

@@ -5,14 +5,11 @@
 // at the root directory of this project.
 
 /**
- * Detail for the FTC field: the foam tiles' picture, the BIOBUZZ sign plates and the AprilTags.
+ * Detail for the FTC field: the BIOBUZZ sign plates and the AprilTags. (The floor: look/Tiles.ts.)
  *
  * The field loads in a worker as plain merged geometry with no texture coordinates, so this runs on the main thread
  * once the field arrives (the field is in its own frame by then: x/y across the floor, z up).
  *
- *  - Floor ("carpet" meshes): FTC foam tiles are 24 in squares that lock together with dovetail tabs (laid 23.5 in apart). A tile-sized
- *    texture with the real AndyMark tile outline (traced from the CAD, see tileOutline.ts) as a thin dark line and foam
- *    grain is repeated once per tile (look/Tiles.ts). The texture's edges are the tiles' straight edges (see TILE_PITCH).
  *  - HIVE frame ("sign" meshes): the two sticker plates are trapezoids (0.766 m wide at the bottom, 0.696 m at the top,
  *    about 0.164 m along the slope). Each gets the BIOBUZZ plate.
  *  - HIVE goals ("aprilTag_<id>" meshes): the four tag plates under the HIVEs (17 x 5 in) each get the real BIOBUZZ tag
@@ -22,12 +19,7 @@
 import * as THREE from "three";
 import type { GraphicsMode } from "../../Preferences";
 import { uiFont } from "../../themeColors";
-import { TILE_OUTLINE } from "./tileOutline";
 
-/** Tiles are laid 23.5 in apart (their tabs overlap), with straight edges at these field coordinates (from the CAD). */
-export const TILE_PITCH = 0.5969; // m
-export const TILE_X0 = -0.6072452; // m, a tile's left straight edge
-export const TILE_Y0 = 0.0102923; // m, a tile's bottom straight edge (field y)
 export const STICKER_WIDTH = 0.766; // m, bottom edge
 export const STICKER_TOP_WIDTH = 0.696; // m
 export const STICKER_HEIGHT = 0.164; // m, along the slope
@@ -48,62 +40,6 @@ function makeCanvas(width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  return canvas;
-}
-
-/** One foam tile: grain, then the tile's real dovetail outline as a thin dark line. */
-export function makeTileCanvas(size = 1024): HTMLCanvasElement {
-  const canvas = makeCanvas(size, size);
-  const ctx = canvas.getContext("2d")!;
-
-  // Foam: a light base with fine grain and some soft blotches
-  ctx.fillStyle = "#c9ccd1";
-  ctx.fillRect(0, 0, size, size);
-  const image = ctx.getImageData(0, 0, size, size);
-  let seed = 1234567;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < image.data.length; i += 4) {
-    const grain = (random() - 0.5) * 46 + (random() - 0.5) * 18;
-    image.data[i] = Math.max(0, Math.min(255, image.data[i] + grain));
-    image.data[i + 1] = Math.max(0, Math.min(255, image.data[i + 1] + grain));
-    image.data[i + 2] = Math.max(0, Math.min(255, image.data[i + 2] + grain * 1.02));
-  }
-  ctx.putImageData(image, 0, 0);
-  for (let i = 0; i < 90; i++) {
-    const x = random() * size;
-    const y = random() * size;
-    const r = 30 + random() * 90;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    const dark = random() < 0.5;
-    g.addColorStop(0, dark ? "rgba(60,64,72,0.10)" : "rgba(255,255,255,0.10)");
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-
-  // The tile's real outline (its tabs and blanks, chamfers and corners), drawn once per tile in a 3 by 3 block so the
-  // parts that reach past the canvas wrap around to the other side. Neighboring tiles' outlines lie on the same seam,
-  // so each seam is one thin, dark, bold line.
-  ctx.lineWidth = size * 0.005; // about 3 mm on the tile: thin, but solid black so it still reads from a distance
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#07080a";
-  for (const ox of [-1, 0, 1]) {
-    for (const oy of [-1, 0, 1]) {
-      ctx.beginPath();
-      for (let i = 0; i < TILE_OUTLINE.length; i += 2) {
-        const x = (TILE_OUTLINE[i] + ox) * size;
-        const y = (1 - TILE_OUTLINE[i + 1] + oy) * size; // v runs up the field, canvas y runs down
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      ctx.stroke();
-    }
-  }
   return canvas;
 }
 

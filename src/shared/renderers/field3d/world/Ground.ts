@@ -222,19 +222,20 @@ export const CHEESE_GLSL = `
     return c;
   }
 
-  /** The lamps on the masts, and strips of light along the field's walls in the colors of each end. */
+  /** The lamps on the masts, and the light in the walls at the ends. */
   vec3 fieldLight(vec2 p) {
     vec2 far_ = max(abs(p) - vec2(2.6, 2.2), 0.0);
     vec3 c = vec3(1.0, 0.74, 0.46) * 0.32 * exp(-dot(far_, far_) / 7.0);
-    vec2 off = abs(p) - vec2(1.86);
-    float from = length(max(off, 0.0));
+    // The strips of light in the walls at the ends
+    vec2 off = max(abs(p) - vec2(1.82, 1.70), 0.0);
     vec3 end = p.x < 0.0 ? vec3(1.0, 0.055, 0.045) * (1.0 + show.x) : vec3(0.04, 0.20, 1.0) * (1.0 + show.y);
+    c += end * 0.012 / (0.020 + dot(off, off)) * step(1.80, abs(p.x)) * exp(-length(off));
     // At a show the lamps on the masts take that color too
     c += (vec3(1.0, 0.07, 0.05) * show.x + vec3(0.05, 0.22, 1.0) * show.y) * 0.22 * exp(-dot(far_, far_) / 9.0);
     // And what falls out of the store's windows
     vec2 shop = p - vec2(${number(SHOP.x + 2.9 * Math.cos(SHOP.turn))}, ${number(SHOP.y + 2.9 * Math.sin(SHOP.turn))});
     c += vec3(1.0, 0.60, 0.30) * 0.75 * exp(-dot(shop, shop) / 5.0);
-    return c + 0.011 / (0.016 + from * from) * mix(vec3(0.55, 0.30, 0.08), end, smoothstep(-0.25, 0.25, off.x - off.y)) * exp(-from * 0.9);
+    return c;
   }
 `;
 
@@ -321,7 +322,10 @@ const GROUND_FRAGMENT = `
 
     float breath = 0.88 + 0.12 * sin(time * 0.9 + p.x * 0.35) * sin(time * 0.53 + p.y * 0.3);
     vec3 lit = vec3(light.r * shadowOfField(), light.g * (1.0 - 0.45 * pores), light.b * breath * (1.0 - 0.4 * pores));
-    vec3 c = cheese(base, n, v, lit, rough) + base * fieldLight(p) * light.g;
+    // Little light gets down to the foot of the field's walls
+    float foot = exp(-length(max(abs(p) - vec2(1.82), 0.0)) * 8.0);
+    lit.xy *= vec2(1.0 - 0.30 * foot, 1.0 - 0.70 * foot);
+    vec3 c = cheese(base, n, v, lit, rough) + base * fieldLight(p) * lit.y;
 
     if (pool < 0.10) {
       // Molten: slow currents carry a skin that cools, tears open and glows

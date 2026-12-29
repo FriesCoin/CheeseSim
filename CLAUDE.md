@@ -75,6 +75,9 @@ page, 3D field, sound                        files, dialogs, menus              
     Low power skips both (no shadows) and draws straight on the canvas, with the same film. So light is not limited to 1: a lamp's color is 5 or more.
   - **Models** come from workers (`workers/`) as `PackedMesh`es without materials, twice (`layers.ts`): FINE is what you see, ROUGH (a tenth of the triangles) only casts the
     shadow. The page gives them materials by name (`surfaces.ts`: metal, clear plastic, paint; `look/Tiles.ts`: the floor).
+  - **The field's looks:** FIRST's model comes in a drawing program's plain colors: `fieldColors.ts` has the real ones, for the drawn field too. `markRims.ts` finds the cut
+    edges of clear sheets, which `makeClear` lights up. The end walls glow at the bottom in their alliance's color (`sheetLight`; what falls on the tiles and the ground
+    is in `Tiles.ts` and `Ground.ts`). The floor is worked out from the tiles' outline (`look/tilePictures.ts`): keep it neutral gray and matte, lighter in the middle.
   - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer: sharpness first, then how often shadows are drawn. They never go
     away (that looked like a glitch), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
   - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky and the molten cheese share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the

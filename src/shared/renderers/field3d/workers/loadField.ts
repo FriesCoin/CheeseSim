@@ -10,6 +10,9 @@ import { Config3dField } from "../../../CheeseScopeAssets";
 import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import optimizeGeometries from "../OptimizeGeometries";
+import { paintPart } from "../fieldColors";
+import { tintRims } from "../markRims";
+import { DETAIL } from "../thinOut";
 import { makeCopies, pushOut } from "./makeCopies";
 import { PackedMesh, packMesh } from "./pack";
 import takeOutHives from "./takeOutHives";
@@ -40,6 +43,9 @@ self.onmessage = (event) => {
   const transfer: Transferable[] = [];
   const pack = (meshes: THREE.Mesh[]) => meshes.map((mesh) => packMesh(mesh, transfer));
   const copies = (meshes: THREE.Mesh[]) => pack(meshes.flatMap((mesh) => makeCopies(mesh, mode)));
+  // Clear sheets are thinner than the smallest detail
+  const sheets = (meshes: THREE.Mesh[]) =>
+    pack(meshes.flatMap((mesh) => makeCopies(mesh, mode, mode === "low-power" ? undefined : DETAIL.cinematic)));
   const result: PackedField = { field: [], stagedPieces: [], pieces: {}, hives: {} };
   const gltfLoader = new GLTFLoader();
   Promise.all([
@@ -49,6 +55,14 @@ self.onmessage = (event) => {
     )
   ]).then((gltfs) => {
     let gltfScenes = (gltfs as GLTF[]).map((gltf) => gltf.scene);
+    // Materials are shared: once each is enough
+    const painted = new Set<THREE.Material>();
+    for (const scene of gltfScenes)
+      scene.traverse((mesh) => {
+        if (!(mesh instanceof THREE.Mesh) || painted.has(mesh.material)) return;
+        painted.add(mesh.material);
+        paintPart(mesh);
+      });
     if (fieldConfig === undefined) return;
     let loadCount = 0;
     gltfScenes.forEach(async (scene, index) => {
@@ -83,9 +97,11 @@ self.onmessage = (event) => {
         );
         for (const [alliance, hive] of Object.entries(takeOutHives(scene, turn))) {
           const parts = optimizeGeometries(hive, mode, true, undefined, true);
+          if (mode !== "low-power") for (const { geometry } of parts.transparent) tintRims(geometry, alliance);
           // The plates for the tags get pictures: every corner stays
           result.hives[alliance] = [
-            ...copies([...parts.normal, ...parts.metal, ...parts.transparent]),
+            ...copies([...parts.normal, ...parts.metal]),
+            ...sheets(parts.transparent),
             ...pack(parts.aprilTags)
           ];
         }
@@ -94,7 +110,8 @@ self.onmessage = (event) => {
         scene.position.set(...fieldConfig.position);
         const parts = optimizeGeometries(scene, mode, true, 1, true);
         result.field = [
-          ...copies([...parts.normal, ...parts.metal, ...parts.transparent, ...parts.carpet]),
+          ...copies([...parts.normal, ...parts.metal, ...parts.carpet]),
+          ...sheets(parts.transparent),
           ...pack([...parts.sign.map((mesh) => pushOut(mesh, mode)), ...parts.aprilTags])
         ];
       } else {
