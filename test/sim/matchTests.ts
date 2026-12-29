@@ -16,6 +16,7 @@ import {
   worldBalls
 } from "../../src/shared/physics/FieldScore";
 import { BIOBUZZ, cellMouth } from "../../src/shared/physics/GamePresets";
+import { POLLEN_RADIUS } from "../../src/shared/physics/PiecePhysics";
 import { FRAME, IN } from "../../src/shared/physics/RobotConstants";
 import { FLOWER_SITES, TeleopWorld } from "../../src/shared/physics/TeleopWorld";
 import HumanPlayer from "../../src/shared/physics/robotsim/HumanPlayer";
@@ -984,6 +985,50 @@ console.log("\nOther robots");
       );
     return { sim, start, seen, auto, tips: sim.world.hive("red").tips, parked };
   };
+  // A ball against the wall beside a FLOWER, where no robot gets to, and one further off that is easy to take
+  const oneBot = (skill: "easy" | "hard", seed: number) => {
+    const sim = new RobotSim(setup, BIOBUZZ.starts.blue, seed);
+    sim.setOthers("blue", { count: "none", skill, crew: [{ name: "A", alliance: "blue", skill }] });
+    sim.world.flowers = sim.world.flowers.map(() => []);
+    sim.world.free = [];
+    return { sim, bot: (sim as any).bots.list[0] };
+  };
+  const waits: number[] = [];
+  for (let seed = 1; seed <= 6; seed++) {
+    const { sim, bot } = oneBot("hard", seed);
+    const lying = (x: number, y: number) => ({ x: x * IN, y: y * IN, z: POLLEN_RADIUS, vx: 0, vy: 0, vz: 0 });
+    Object.assign(bot, { x: 24 * IN, y: -45 * IN, held: 1 });
+    sim.world.free = [lying(19, -69), lying(-20, 50)];
+    sim.setPhase("teleop", 120);
+    let t = 0;
+    for (; t < 60 && sim.world.free.some((b) => b.y > 0.5); t += 0.1) sim.advance(0.1);
+    waits.push(t);
+  }
+  check(
+    "a ball it can't get to doesn't hold a robot up",
+    waits.every((t) => t < 15),
+    waits.map((t) => t.toFixed(0)).join(", ") + " s until it has the other one"
+  );
+  const left: number[] = [];
+  for (let seed = 1; seed <= 6; seed++) {
+    const { sim, bot } = oneBot("easy", seed);
+    sim.setPhase("teleop", 120);
+    // From its first shot on it stays where it is until it is empty
+    let from: [number, number] | null = null;
+    let far = 0;
+    for (let t = 0; t < 40 && bot.held > 0; t += 0.1) {
+      sim.advance(0.1);
+      if (bot.job.kind === "shoot" && bot.readyAt !== null) from ??= [bot.x, bot.y];
+      if (from !== null) far = Math.max(far, Math.hypot(bot.x - from[0], bot.y - from[1]));
+    }
+    left.push(bot.held > 0 ? 9 : far);
+  }
+  check(
+    "a slow robot shoots all it has before it drives off",
+    left.every((far) => far < 0.1),
+    left.map((far) => far.toFixed(2)).join(", ") + " m"
+  );
+
   const crew = new RobotSim(setup, BIOBUZZ.starts.red, 1);
   crew.setOthers("red", {
     count: "none",

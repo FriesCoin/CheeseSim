@@ -72,29 +72,29 @@ type Skill = {
   /** How often an opponent comes over to block you after emptying its robot. */
   defends: number;
 };
-/** Tuned so two of them together TIP their HIVE about 3, 6 and 10 times in a match (npm run test:match). */
+/** Tuned so two of them together TIP their HIVE about 3, 5 and 9 times in a match (npm run test:match). */
 const SKILLS: Record<BotSkill, Skill> = {
   easy: {
-    speed: 0.75,
-    accel: 1.2,
-    speedError: 0.055,
-    aimError: 4 * DEG,
-    think: 2,
-    ready: 1.8,
-    gap: 1.1,
-    take: 0.5,
+    speed: 0.62,
+    accel: 1.1,
+    speedError: 0.065,
+    aimError: 4.5 * DEG,
+    think: 2.8,
+    ready: 2.6,
+    gap: 1.4,
+    take: 0.7,
     nectar: 1,
     defends: 0
   },
   medium: {
-    speed: 1.1,
-    accel: 2,
-    speedError: 0.035,
-    aimError: 2.5 * DEG,
-    think: 1.1,
-    ready: 1,
-    gap: 0.7,
-    take: 0.3,
+    speed: 0.95,
+    accel: 1.8,
+    speedError: 0.042,
+    aimError: 2.8 * DEG,
+    think: 1.6,
+    ready: 1.5,
+    gap: 0.9,
+    take: 0.4,
     nectar: 3,
     defends: 0.15
   },
@@ -160,10 +160,10 @@ export interface Bot {
   giveUpAt: number;
   /** At its shooting spot: when it is ready to fire (null = not there yet). */
   readyAt: number | null;
-  /** Where it was a moment ago, to notice being stuck. */
-  mark: { x: number; y: number; t: number };
+  /** The nearest it has come to where its job is (m), and when: no nearer for a while means stuck. */
+  mark: { job: Job; far: number; t: number };
   /** What didn't work out: leave it alone until then. */
-  avoid: { x: number; y: number; until: number } | null;
+  avoid: { x: number; y: number; until: number }[];
 }
 
 /** What the bots know of your robot. */
@@ -306,8 +306,8 @@ export default class Bots {
       busyUntil: 0,
       giveUpAt: Infinity,
       readyAt: null,
-      mark: { x, y, t: this.now },
-      avoid: null
+      mark: { job: { kind: "wait" }, far: 0, t: this.now },
+      avoid: []
     };
   }
 
@@ -380,25 +380,47 @@ export default class Bots {
 
   private think(bot: Bot, driver: Driver) {
     bot.thinkAt = this.now + 0.4;
-    // Stuck: against somebody, or on the way to something that can't be reached
-    if (Math.hypot(bot.x - bot.mark.x, bot.y - bot.mark.y) > 0.05 || bot.way.length === 0) {
-      bot.mark = { x: bot.x, y: bot.y, t: this.now };
-    } else if (this.now - bot.mark.t > 1.6 && bot.job.kind !== "park") {
-      const [x, y] = bot.way[bot.way.length - 1];
-      bot.avoid = { x, y, until: this.now + 6 };
-      bot.job = { kind: "wait" };
+    if (this.isStuck(bot)) {
+      this.giveUp(bot);
       const turn = this.random.next() * 2 * Math.PI;
       const back = 0.4;
       bot.way = [[clamp(bot.x + back * Math.cos(turn), NEAREST), clamp(bot.y + back * Math.sin(turn), NEAREST)]];
-      bot.mark = { x: bot.x, y: bot.y, t: this.now };
       bot.thinkAt = this.now + 0.7;
       return;
     }
     const zone = this.parkSpot(bot);
     const home = Math.hypot(zone[0] - bot.x, zone[1] - bot.y) / bot.skill.speed + 2.2;
     if (this.left() < home) this.set(bot, { kind: "park" });
-    else if (bot.job.kind === "wait" || this.now > bot.giveUpAt || !this.stillGood(bot)) this.choose(bot, driver);
+    else {
+      if (this.now > bot.giveUpAt) this.giveUp(bot);
+      if (bot.job.kind === "wait" || !this.stillGood(bot)) this.choose(bot, driver);
+    }
     this.plan(bot, driver);
+  }
+
+  /** Against somebody, or on the way to something that can't be reached. Standing where the job is done isn't stuck. */
+  private isStuck(bot: Bot): boolean {
+    const end = bot.way[bot.way.length - 1];
+    const far = end === undefined ? 0 : Math.hypot(end[0] - bot.x, end[1] - bot.y);
+    // A new spot for the same job (the CELL's other side, a block that moves along) may be further away
+    const moved = far > bot.mark.far + 0.3;
+    if (bot.job !== bot.mark.job || moved || far < bot.mark.far - 0.03 || far < 0.06) {
+      bot.mark = { job: bot.job, far, t: this.now };
+      return false;
+    }
+    return this.now - bot.mark.t > 1.8 && bot.job.kind !== "park";
+  }
+
+  /** Leaves the job, and a ball or FLOWER it couldn't get to for a good while. */
+  private giveUp(bot: Bot) {
+    const { job } = bot;
+    bot.avoid = bot.avoid.filter((a) => a.until > this.now);
+    if (job.kind === "ball") bot.avoid.push({ x: job.ball.x, y: job.ball.y, until: this.now + 25 });
+    if (job.kind === "flower") {
+      const { x, y } = FLOWER_SITES[job.site];
+      bot.avoid.push({ x, y, until: this.now + 8 });
+    }
+    bot.job = { kind: "wait" };
   }
 
   private set(bot: Bot, job: Job, seconds = 12) {
@@ -470,7 +492,7 @@ export default class Bots {
     const side = bot.alliance === "red" ? -1 : 1;
     const allowed = (x: number, y: number) =>
       (this.phase !== "auto" || x * side > 0.25) &&
-      (bot.avoid === null || this.now > bot.avoid.until || Math.hypot(x - bot.avoid.x, y - bot.avoid.y) > 0.5);
+      !bot.avoid.some((a) => this.now < a.until && Math.hypot(x - a.x, y - a.y) < 0.15);
     let best: { cost: number; job: Job } | null = null;
     const offer = (cost: number, job: Job) => {
       const c = cost * (0.85 + 0.3 * this.random.next());
@@ -494,7 +516,13 @@ export default class Bots {
       const stop = stack.findIndex((b) => b !== "pollen");
       const balls = stop < 0 ? stack.length : stop;
       const [x, y] = [spot.x + spot.outward[0] * 0.35, spot.y + spot.outward[1] * 0.35];
-      if (balls === 0 || !allowed(x, y) || claimed.some((job) => job.kind === "flower" && job.site === site)) return;
+      if (
+        balls === 0 ||
+        !allowed(x, y) ||
+        !allowed(spot.x, spot.y) ||
+        claimed.some((job) => job.kind === "flower" && job.site === site)
+      )
+        return;
       if (Math.hypot(driver.x - x, driver.y - y) < 0.5) return;
       offer((Math.hypot(x - bot.x, y - bot.y) + 0.9) / Math.min(need, balls), { kind: "flower", site });
     });

@@ -45,3 +45,4 @@ B, 11:59: practice is on main. Next: **Spots** (`robotsim/spots.ts`, `src/hub/sp
 autonomous (Pedro or FTC / Road Runner coordinates, either alliance).
 
 B, 21:58: spots are on main. Nothing else of mine is half-finished.
+B, 22:35: the other robots no longer wait at a ball they can't reach or leave in the middle of a volley. Skill levels and the event's `ADDS` are measured again.

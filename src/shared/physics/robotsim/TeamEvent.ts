@@ -81,12 +81,12 @@ const FIELD: Record<EventLevel, Record<BotSkill, number>> = {
 };
 /**
  * What a robot adds to its alliance: TIPs, points from balls, and how often each of its two PARKs (end of AUTO, end of the match)
- * works. From full matches of the bots in pairs (Bots.ts): two easy ones made 2 TIPs, two medium ones 4 to 5, two hard ones 8 to 9.
+ * works. From full matches of the bots in pairs (Bots.ts): two easy ones made 3 or 4 TIPs, two medium ones 5, two hard ones 9.
  */
 const ADDS: Record<BotSkill, { tips: number; balls: number; parks: number }> = {
-  easy: { tips: 1.1, balls: 4, parks: 0.65 },
-  medium: { tips: 2.4, balls: 18, parks: 0.8 },
-  hard: { tips: 4.2, balls: 17, parks: 0.85 }
+  easy: { tips: 1.75, balls: 10, parks: 0.66 },
+  medium: { tips: 2.7, balls: 14, parks: 0.85 },
+  hard: { tips: 4.6, balls: 18, parks: 0.8 }
 };
 const STRENGTH: Record<BotSkill, number> = { easy: 0, medium: 1, hard: 2 };
 
