@@ -233,6 +233,38 @@ export function robotSimTests(check: Check) {
       angles
     );
   }
+  // An undershooter: its hood aims below level, and the ball comes down close to the robot, or under its front
+  {
+    const setup = teamRobot();
+    const hood = setup.mechanisms.find((m) => m.kind === "hood")!;
+    Object.assign(hood, { min: -30, start: -25, drives: [] });
+    const roller = setup.mechanisms.find((m) => m.kind === "roller")!;
+    const shoot = (intake: number) => {
+      const sim = new RobotSim(setup, { x: 0, y: -1.2, headingDeg: 0 }, 3) as any;
+      sim.world.free = [];
+      sim.path = [];
+      for (const d of roller.drives) sim.jog(d.device, d.flip ? -intake : intake);
+      sim.advance(0.5);
+      sim.byId.get(setup.balls.shooter.flywheel).w = 230;
+      sim.launch();
+      const [vx, , vz] = sim.flights[0].state.velocity;
+      sim.advance(1.2);
+      const ball = sim.world.free[0];
+      return { angle: (Math.atan2(vz, vx) * 180) / Math.PI, x: ball?.x ?? 0, y: ball?.y ?? 0, holds: sim.path.length };
+    };
+    const still = shoot(0);
+    const running = shoot(1);
+    check(
+      "a hood at -25 deg shoots 25 deg below level",
+      near(still.angle, -25, 2) && near(running.angle, -25, 2),
+      still.angle.toFixed(1) + " deg"
+    );
+    check(
+      "and the ball goes on in front of the robot: its own frame and intake don't take it",
+      [still, running].every((s) => s.x > 1 && near(s.y, -1.2, 0.2) && s.holds === 0),
+      still.x.toFixed(2) + " and " + running.x.toFixed(2) + " m ahead"
+    );
+  }
   // Two servos told opposite things fight: the part stops between them
   {
     const setup = bench("turret", { drives: [makeDrive("a"), makeDrive("b")] }, "Servo", "gobilda-torque");

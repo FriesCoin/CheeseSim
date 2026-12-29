@@ -167,7 +167,7 @@ To check or change the numbers, work down the page:
 3. **Encoders:** only the encoder ports that are wired to something other than their own motor, and which encoder it is.
 4. **Sensors:** where each sensor is, what it watches and its numbers, such as the odometry pods' model.
 5. **Balls:** the intake, the path through the robot, stoppers and the shooter. **The launch angle comes from the hood:** a hood's
-   position is the angle the ball leaves at (0° is level, 90° is straight up). So under the hood's servo, type in the angle the ball
+   position is the angle the ball leaves at (0° is level, 90° is straight up, below 0° it shoots down). So under the hood's servo, type in the angle the ball
    leaves at for one pulse, and give its hard stops as launch angles too. Only a shooter without a hood has a launch angle of its own.
 6. **Weight and power:** weight, size and battery.
 

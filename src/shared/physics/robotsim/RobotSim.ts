@@ -33,7 +33,7 @@ import {
   Vector3,
   mouthCrossing
 } from "../PhysicsEngine";
-import { NECTAR_RADIUS, POLLEN_RADIUS, PhysicsRobot, RobotBox, pieceRadius } from "../PiecePhysics";
+import { FieldPiece, NECTAR_RADIUS, POLLEN_RADIUS, PhysicsRobot, RobotBox, pieceRadius } from "../PiecePhysics";
 import { EMULATOR, IN } from "../RobotConstants";
 import {
   FLOWER_FOOT_ALONG_IN,
@@ -218,6 +218,9 @@ interface Flight {
 
 /** How many shots a view carries: more than can be in the air, so nobody misses how one ended. */
 const SHOTS_KEPT = 16;
+
+/** A ball shot down that is slower than this doesn't get out from under the robot by itself (m/s). */
+const SLOW_UNDER_ROBOT = 0.3;
 
 /** A refill of a robot that starts without balls: the most the rules let it hold (G407). */
 const REFILL = 4;
@@ -857,8 +860,10 @@ export class RobotSim {
       vy: py,
       omega: this.omega,
       wedgesSolid: !open,
-      boxes
+      boxes,
+      mine: true
     };
+    this.letGo();
     if (open) this.pickUp();
     this.bots?.step(dt, { x: this.x, y: this.y, alliance: this.alliance });
     this.world.update(dt, [robot, ...(this.bots?.bodies() ?? [])]);
@@ -1020,6 +1025,29 @@ export class RobotSim {
     return best;
   }
 
+  /** Whether a ball touches the space the robot stands on. */
+  private isOver(ball: FieldPiece): boolean {
+    const { aheadIn, lengthIn, widthIn } = this.setup.body;
+    const c = Math.cos(this.heading);
+    const s = Math.sin(this.heading);
+    const dx = ball.x - this.x;
+    const dy = ball.y - this.y;
+    const r = pieceRadius(ball);
+    return (
+      Math.abs(dx * c + dy * s - aheadIn * IN) < (lengthIn / 2) * IN + r &&
+      Math.abs(-dx * s + dy * c) < (widthIn / 2) * IN + r
+    );
+  }
+
+  /** Balls it shot down in front of itself are ordinary ones once they are clear of the robot, or came to rest under it. */
+  private letGo() {
+    for (const ball of this.world.free) {
+      if (!ball.leaving) continue;
+      const slow = Math.hypot(ball.vx - this.vx, ball.vy - this.vy) < SLOW_UNDER_ROBOT;
+      if (slow || !this.isOver(ball)) delete ball.leaving;
+    }
+  }
+
   private pathHasRoom(): boolean {
     return this.path.every((b) => b.s >= (diameterOf(b) + POLLEN_DIAMETER_IN) / 2);
   }
@@ -1047,7 +1075,7 @@ export class RobotSim {
     const s = Math.sin(this.heading);
     const r = POLLEN_DIAMETER_IN / 2;
     const at = this.world.free.findIndex((p) => {
-      if ((p.nectar !== undefined && !balls.nectar) || p.z > pieceRadius(p) + 0.03) return false;
+      if (p.leaving || (p.nectar !== undefined && !balls.nectar) || p.z > pieceRadius(p) + 0.03) return false;
       const dx = (p.x - this.x) / IN;
       const dy = (p.y - this.y) / IN;
       const lx = dx * c + dy * s;
@@ -1253,7 +1281,9 @@ export class RobotSim {
       if (z <= radius + 0.002) {
         // Down on the tiles: from here it is one of the loose balls robots push around
         const [vx, vy, vz] = state.velocity;
-        this.world.free.push({ x, y, z: Math.max(z, radius), vx, vy, vz, nectar: flight.nectar });
+        const ball: FieldPiece = { x, y, z: Math.max(z, radius), vx, vy, vz, nectar: flight.nectar };
+        if (flight.shot !== null && this.isOver(ball)) ball.leaving = true;
+        this.world.free.push(ball);
         this.endShot(flight, "floor");
         if (flight === newest) this.shotTrailOpen = false;
         continue;

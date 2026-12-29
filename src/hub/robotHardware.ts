@@ -810,7 +810,11 @@ export default class RobotHardwarePanel {
       true
     );
     const hood = m.kind === "hood";
-    if (hood) this.note(box, "A hood's position is the angle the ball leaves at: 0° is level, 90° is straight up.");
+    if (hood)
+      this.note(
+        box,
+        "A hood's position is the angle the ball leaves at: 0° is level, 90° is straight up, below 0° it shoots down."
+      );
     const devices: Option[] = [["", "choose…"], ...this.names("motor"), ...this.names("servo")];
     m.drives.forEach((drive, i) => {
       const part = this.group(box, "drive" + m.id + i, "Driven by " + (drive.device || "…"));
@@ -1268,7 +1272,7 @@ export default class RobotHardwarePanel {
     if (s.hood === "") this.num(shooter, "Launch angle", s, "fixedDeg", "deg", "Above level (90 = straight up)");
     else this.note(shooter, "The launch angle is the hood's position.");
     this.select(shooter, "Ball passes", s, "passes", [
-      ["front", "in front of the wheel (topspin)"],
+      ["front", "under or in front of the wheel (topspin)"],
       ["over", "over the wheel (backspin)"]
     ]);
     this.num(

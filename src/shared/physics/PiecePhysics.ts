@@ -57,6 +57,8 @@ export interface FieldPiece {
   vz: number;
   /** Set for a NECTAR (of that alliance's colour); a POLLEN otherwise. */
   nectar?: "red" | "blue";
+  /** The team's robot shot it down and it came out within its own frame: that doesn't stop it. */
+  leaving?: boolean;
 }
 
 export function pieceRadius(piece: FieldPiece): number {
@@ -108,10 +110,13 @@ export interface PhysicsRobot {
   wedgesSolid: boolean;
   /** Its solid boxes near the tiles, when it isn't the team's CAD robot. */
   boxes?: RobotBox[];
+  /** The team's own: a ball it just shot goes past it. */
+  mine?: boolean;
 }
 
 /** One contact of a sphere with the robot's boxes: pushes the piece out and bounces it off the moving body. */
 function collideRobot(piece: FieldPiece, robot: PhysicsRobot) {
+  if (piece.leaving === true && robot.mine === true) return;
   const r = pieceRadius(piece);
   const c = Math.cos(robot.heading);
   const s = Math.sin(robot.heading);
