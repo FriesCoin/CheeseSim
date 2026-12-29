@@ -12,7 +12,7 @@
 - **Plays full matches.** Your autonomous, then your TeleOp, on the match clock, on this season's field: HIVEs that tip by weight, FLOWERs, POLLEN, NECTAR, a live scoreboard and a referee.
 - **Shows your dashboards.** FTC Dashboard and Panels start with your code, beside the field, with live telemetry, graphs and settings you can change while it drives.
 - **Helps you improve.** Replay in slow motion, race the ghost of your best match, read a report with a shot map, and see how steady an autonomous is.
-- **Uses a controller or the keyboard,** and your own robot's CAD.
+- **Uses a controller or the keyboard,** also in the menu, and your own robot's CAD.
 
 ## Get it running
 
@@ -26,7 +26,7 @@ npm run compile
 npm start
 ```
 
-Then choose your robot project, press **Build**, pick your OpModes and press **Play match**.
+It opens with a menu. Choose your robot project there, press **Build**, then **Play a match**.
 
 **To update:** `git pull`, `npm run compile`, `npm start`.
 
