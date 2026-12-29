@@ -119,7 +119,8 @@ function addGrain(shader: Shader) {
       // The finest grain is smaller than a dot from a little farther away
       float grainDot = length(fwidth(vPlace)) * 420.0;
       float fineGrain = grainDot < 1.6 ? mix(grain(vPlace * 420.0), 0.5, smoothstep(0.8, 1.6, grainDot)) : 0.5;
-      roughnessFactor *= 0.85 + 0.16 * grain(vPlace * 40.0) + 0.14 * fineGrain;`
+      float broadGrain = 0.5 + 0.25 * (sin(dot(vPlace, vec3(131.0, 57.0, -89.0))) + sin(dot(vPlace, vec3(-43.0, 149.0, 101.0))));
+      roughnessFactor *= 0.85 + 0.16 * broadGrain + 0.14 * fineGrain;`
     );
 }
 

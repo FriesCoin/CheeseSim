@@ -36,10 +36,25 @@ const WEAR = `
   void main() { gl_FragColor = vec4(vec3(floorWear((at - 0.5) * ${WEAR_SIZE.toFixed(1)}) * 0.5), 1.0); }
 `;
 
+/** Seams dip and grain sticks out: how steep it is there, from how the picture changes. 0.5 = level. Worked out once too. */
+const SLOPE = `
+  varying vec2 at;
+  uniform sampler2D tile;
+  uniform float texel;
+  void main() {
+    vec2 slope = vec2(
+      texture2D(tile, at + vec2(texel, 0.0)).g - texture2D(tile, at - vec2(texel, 0.0)).g,
+      texture2D(tile, at + vec2(0.0, texel)).g - texture2D(tile, at - vec2(0.0, texel)).g
+    );
+    gl_FragColor = vec4(0.5 + 0.5 * slope, 0.0, 1.0);
+  }
+`;
+
 /** The foam tiles: their grain and seams, and wear. Matte, like the real ones. For any mesh in the field's frame, flat at zero. */
 export default class Tiles {
   private picture: THREE.CanvasTexture;
   private wear: THREE.WebGLRenderTarget;
+  private slope: THREE.WebGLRenderTarget | null = null;
   private material: THREE.Material;
 
   /** @param lamps The world's uniforms: the lamps' light falls on the floor (null = there are none). */
@@ -47,8 +62,21 @@ export default class Tiles {
     this.picture = new THREE.CanvasTexture(makeTileCanvas(mode === "low-power" ? 512 : 1024));
     this.picture.wrapS = this.picture.wrapT = THREE.RepeatWrapping;
     this.picture.colorSpace = THREE.SRGBColorSpace;
-    // It is looked at five times for each dot, so not as finely as the card can
     this.picture.anisotropy = Math.min(mode === "low-power" ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
+    if (mode !== "low-power")
+      this.slope = draw(
+        renderer,
+        new THREE.WebGLRenderTarget(1024, 1024, {
+          depthBuffer: false,
+          generateMipmaps: true,
+          minFilter: THREE.LinearMipmapLinearFilter,
+          wrapS: THREE.RepeatWrapping,
+          wrapT: THREE.RepeatWrapping,
+          anisotropy: 4
+        }),
+        SLOPE,
+        { tile: this.picture, texel: 1 / 1024 }
+      );
     this.wear = draw(
       renderer,
       new THREE.WebGLRenderTarget(WEAR_DOTS, WEAR_DOTS, {
@@ -78,12 +106,14 @@ export default class Tiles {
   dispose() {
     this.picture.dispose();
     this.wear.dispose();
+    this.slope?.dispose();
     this.material.dispose();
   }
 
   private build(shader: THREE.WebGLProgramParametersWithUniforms, lamps: Record<string, THREE.IUniform> | null) {
     Object.assign(shader.uniforms, lamps ?? {}, {
       tilePicture: { value: this.picture },
+      slopePicture: { value: this.slope?.texture ?? null },
       wearPicture: { value: this.wear.texture }
     });
     const both = "varying vec3 vFloor;\nvarying float vFloorUp;";
@@ -103,20 +133,19 @@ export default class Tiles {
         `vec2 tileAt = (vFloor.xy - vec2(${TILE_X0}, ${TILE_Y0})) / ${TILE_PITCH};
         vec3 tileLook = texture2D(tilePicture, tileAt).rgb;
         float tileFlat = smoothstep(0.6, 0.9, abs(vFloorUp));
-        // Seams dip and grain sticks out: how steep it is, from how the picture changes
-        const float TILE_DOT = ${(1 / 1024).toFixed(6)};
-        vec2 tileSlope = vec2(
-          texture2D(tilePicture, tileAt + vec2(TILE_DOT, 0.0)).g - texture2D(tilePicture, tileAt - vec2(TILE_DOT, 0.0)).g,
-          texture2D(tilePicture, tileAt + vec2(0.0, TILE_DOT)).g - texture2D(tilePicture, tileAt - vec2(0.0, TILE_DOT)).g
-        ) * tileFlat;
         diffuseColor.rgb *= tileLook * texture2D(wearPicture, vFloor.xy / ${WEAR_SIZE.toFixed(1)} + 0.5).r * 2.0;`
       );
     if (lamps === null) return;
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform mat3 normalMatrix;\nuniform vec2 show;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform mat3 normalMatrix;\nuniform vec2 show;\nuniform sampler2D slopePicture;"
+      )
       .replace(
         "#include <normal_fragment_maps>",
-        "#include <normal_fragment_maps>\nnormal = normalize(mix(normal, normalMatrix * normalize(vec3(-tileSlope * 0.55, 1.0)), tileFlat));"
+        `#include <normal_fragment_maps>
+        vec2 tileSlope = texture2D(slopePicture, tileAt).rg * 2.0 - 1.0;
+        normal = normalize(mix(normal, normalMatrix * normalize(vec3(-tileSlope * 0.55, 1.0)), tileFlat));`
       )
       .replace(
         "#include <lights_fragment_end>",

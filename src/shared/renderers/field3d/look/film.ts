@@ -173,7 +173,7 @@ export function loadFilm(mode: GraphicsMode) {
       .slice(0, start)
       .replaceAll("float shadow = 1.0;", "float shadow = 1.0, shadowShare = 1.0;") +
     "#elif defined( SHADOWMAP_TYPE_PCF_SOFT )\n" +
-    (mode === "cinematic" ? softShadow(10, 16) : softShadow(7, 9)) +
+    (mode === "cinematic" ? softShadow(10, 16) : softShadow(5, 9)) +
     original.shadowmap_pars_fragment
       .slice(end)
       .replace("return mix( 1.0, shadow,", SHARE_IN_BLOCK + "return mix( 1.0, shadow,");

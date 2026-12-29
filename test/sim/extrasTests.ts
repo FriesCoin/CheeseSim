@@ -636,10 +636,16 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
 // -------------------------------------------------------------------------------------------- The look keeps up with the computer
 {
   /** Draws for this long (s). `cost` = how long a frame takes (ms), given how much smaller the picture is. */
-  const run = (pace: Pace, from: number, seconds: number, cost: (share: number, second: number) => number) => {
+  const run = (
+    pace: Pace,
+    from: number,
+    seconds: number,
+    cost: (share: number, second: number) => number,
+    hertz = 60
+  ) => {
     const seen: number[] = [];
     for (let now = from; now < from + seconds * 1000; ) {
-      now += Math.max(1000 / 60, cost(pace.share, (now - from) / 1000));
+      now += Math.max(1000 / hertz, cost(pace.share, (now - from) / 1000));
       pace.drew(now, true);
       if (seen[seen.length - 1] !== pace.share) seen.push(pace.share);
     }
@@ -680,6 +686,11 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   for (let i = 1; i < 3000; i++) still.drew(i * 33, false);
   check("the idling world doesn't count as slow", still.share === 1);
 
+  const goal = new Pace();
+  goal.setGoal(120);
+  const eager = run(goal, 0, 60, (share) => 6 + 8 * share * share, 120);
+  check("on a fast screen it aims for 90 frames a second", eager[eager.length - 1] < 1, eager.join(" "));
+
   /** A 120 Hz screen: how many frames a second it gets after a while. `cost` = how long one takes (ms). */
   const fast = (pace: Pace, cost: (second: number) => number, from: number, seconds: number) => {
     let last = from;
@@ -694,13 +705,9 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   };
   const all = fast(new Pace(), () => 7, 0, 10);
   check("a fast screen gets all of its frames", all > 115, all + " a second");
-  const uneven = new Pace();
+  const uneven = new Pace(3); // Nothing left to give up
   const half = fast(uneven, (t) => (Math.floor(t * 120) % 3 === 0 ? 14 : 7), 0, 10);
-  check(
-    "or every other one, if some would come late",
-    Math.abs(half - 60) < 3 && uneven.share === 1,
-    half + " a second"
-  );
+  check("or every other one, if some would come late", Math.abs(half - 60) < 3, half + " a second");
   const again = fast(uneven, () => 7, 10000, 30);
   check("and all again when there is time for them", again > 115, again + " a second");
 }
