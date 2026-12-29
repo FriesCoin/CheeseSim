@@ -119,10 +119,15 @@ export default class Air {
           p.xy += vec2(0.55, 0.30) * vAge * vAge * 1.8 + 0.22 * sin(time * 0.4 + vOwn * 30.0 + vec2(0.0, 1.7));
           vec4 seen = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * seen;
-          gl_PointSize = min((0.8 + 2.4 * vAge) * pixels / -seen.z, 700.0);
           vShow = smoothstep(0.0, 0.2, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge)) * smoothstep(2.0, 5.0, -seen.z);
+          // (What can't be seen isn't drawn: it is large, and see-through things are all worked out, one behind the other)
+          gl_PointSize = vShow < 0.04 ? 0.0 : min((0.8 + 2.4 * vAge) * pixels / -seen.z, 420.0);
+          if (vShow < 0.04) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       `
+        const float steamStrength = ${(0.085 * Math.sqrt(56 / Math.max(1, amount))).toFixed(
+          3
+        )}; // Fewer puffs, thicker ones
         uniform sampler2D detail;
         varying float vAge;
         varying float vShow;
@@ -134,7 +139,7 @@ export default class Air {
           float a = vOwn * 40.0 + vAge * 0.8;
           vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * p;
           float wisp = smoothstep(0.30, 0.80, textureLod(detail, q * 0.07 + vOwn, 3.0).b * 0.6 + textureLod(detail, q * 0.15 + vOwn * 3.0 + vAge * 0.05, 2.0).b * 0.4);
-          float show = vShow * wisp * (1.0 - smoothstep(0.15, 1.0, r)) * 0.085;
+          float show = vShow * wisp * (1.0 - smoothstep(0.15, 1.0, r)) * steamStrength;
           vec3 c = mix(vec3(1.5, 0.66, 0.16), vec3(0.42, 0.24, 0.42), smoothstep(0.0, 0.55, vAge));
           gl_FragColor = vec4(c * show, show * 0.55);
           #include <tonemapping_fragment>

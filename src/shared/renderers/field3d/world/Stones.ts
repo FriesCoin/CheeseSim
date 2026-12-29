@@ -22,7 +22,7 @@ const direction = (random: Random) => {
 };
 
 /** A lump about 2 across: broken off flat in places, with round holes. */
-function makeLump(random: Random, detail: number): THREE.BufferGeometry {
+function makeLump(random: Random, detail: number, holes = 11): THREE.BufferGeometry {
   const ball = new THREE.IcosahedronGeometry(1, detail);
   ball.deleteAttribute("uv");
   ball.deleteAttribute("normal");
@@ -49,7 +49,7 @@ function makeLump(random: Random, detail: number): THREE.BufferGeometry {
     points.push(p);
   }
   const deep = new Float32Array(points.length);
-  for (let k = 0; k < (detail > 4 ? 11 : 4); k++) {
+  for (let k = 0; k < holes; k++) {
     // Each hole is a ball with its middle just outside: what is inside it moves out to its surface
     const way = direction(random);
     const top = points.reduce((best, p) => (p.dot(way) / p.length() > best.dot(way) / best.length() ? p : best));
@@ -121,10 +121,16 @@ const FRAGMENT = `
   void main() {
     vec3 way = vPlace - vEye;
     float dist = length(way);
-    vec3 v = -way / dist, n = normalize(vNormal_), o = abs(normalize(vOwnNormal));
-    o = pow(o, vec3(4.0));
-    o /= o.x + o.y + o.z;
-    vec4 d = texture2D(detail, vOwn.yz * 0.55) * o.x + texture2D(detail, vOwn.xz * 0.55 + 0.3) * o.y + texture2D(detail, vOwn.xy * 0.55 + 0.6) * o.z;
+    vec3 v = -way / dist, n = normalize(vNormal_);
+    #ifdef SHADED
+      vec4 d = texture2D(detail, vOwn.xy * 0.55 + vOwn.z * 0.3); // Too small to see from which side it is laid on
+    #else
+      vec3 o = abs(normalize(vOwnNormal));
+      o *= o;
+      o *= o;
+      o /= o.x + o.y + o.z;
+      vec4 d = texture2D(detail, vOwn.yz * 0.55) * o.x + texture2D(detail, vOwn.xz * 0.55 + 0.3) * o.y + texture2D(detail, vOwn.xy * 0.55 + 0.6) * o.z;
+    #endif
     n = normalize(n + vec3(d.xy * 2.0 - 1.0, 0.0) * 0.55 * (1.0 - smoothstep(10.0, 40.0, dist)));
     vec3 base = mix(vec3(0.82, 0.46, 0.055), vec3(0.94, 0.69, 0.23), smoothstep(0.25, 0.7, d.b));
     base = mix(base, vec3(0.66, 0.22, 0.012), vDeep * 0.75);
@@ -148,12 +154,14 @@ export default class Stones {
   /** @param uniforms The ground's. */
   constructor(uniforms: Record<string, THREE.IUniform>, crumbs: number, drifting: number) {
     const random = makeRandom(20262027);
-    const big = Array.from({ length: 5 }, () => makeLump(random, 7));
-    const small = Array.from({ length: 3 }, () => makeLump(random, 3));
-    // Most crumbs are smaller than an egg, and the pieces in the sky are 60 m away and more
+    // A triangle smaller than a few dots costs as much as a large one: only as many as one can see from the field
+    const big = Array.from({ length: 5 }, () => makeLump(random, 6));
+    const small = Array.from({ length: 3 }, () => makeLump(random, 2, 4));
     const own = makeRandom(5);
-    const tiny = Array.from({ length: 3 }, () => makeLump(own, 1));
-    const distant = Array.from({ length: 5 }, () => makeLump(own, 5));
+    const tiny = Array.from({ length: 3 }, () => makeLump(own, 1, 4));
+    const grains = Array.from({ length: 3 }, () => makeLump(own, 0, 0));
+    const farther = Array.from({ length: 5 }, () => makeLump(own, 4));
+    const distant = Array.from({ length: 5 }, () => makeLump(own, 3));
     const turned = () => new THREE.Euler(random() * 0.7 - 0.35, random() * 0.7 - 0.35, random() * 6.283);
 
     const boulders = BOULDERS.map(([x, y, size], i): Placed => {
@@ -164,7 +172,9 @@ export default class Stones {
       );
       return { x, y, z: size * 0.32, size: s, turn: turned(), kind: i % big.length };
     });
-    this.add(big, boulders, uniforms, "GROUND", false);
+    const isNear = ({ x, y }: Placed) => Math.hypot(x, y) < 13;
+    this.add(big, boulders, uniforms, "GROUND", false, isNear);
+    this.add(farther, boulders, uniforms, "GROUND", false, (boulder) => !isNear(boulder));
 
     // Crumbs: most of them near a boulder, as if they came off it
     const loose: Placed[] = [];
@@ -187,7 +197,8 @@ export default class Stones {
       });
     }
     this.add(small, loose, uniforms, "GROUND", true, ({ size }) => size.z >= 0.08);
-    this.add(tiny, loose, uniforms, "GROUND", true, ({ size }) => size.z < 0.08);
+    this.add(tiny, loose, uniforms, "GROUND", true, ({ size }) => size.z < 0.08 && size.z >= 0.04);
+    this.add(grains, loose, uniforms, "GROUND", true, ({ size }) => size.z < 0.04);
 
     // Pieces in the sky, most of them the way the planet is
     const sky: Placed[] = [];

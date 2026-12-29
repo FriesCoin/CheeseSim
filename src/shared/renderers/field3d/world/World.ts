@@ -50,16 +50,16 @@ const QUALITY: Record<GraphicsMode, Quality> = {
   standard: {
     stars: 3200,
     ground: { near: 1280, far: 1024, around: 352, rings: 150 },
-    crumbs: 380,
+    crumbs: 320,
     drifting: 16,
-    air: [240, 36]
+    air: [160, 16]
   },
   cinematic: {
     stars: 5200,
     ground: { near: 2048, far: 1536, around: 480, rings: 200 },
     crumbs: 620,
     drifting: 24,
-    air: [420, 56]
+    air: [360, 36]
   }
 };
 
