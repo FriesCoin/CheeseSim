@@ -99,3 +99,29 @@ export function sortAssets({ field3ds, robots }: CheeseScopeAssets): CheeseScope
     )
   };
 }
+
+/**
+ * Which of these files is which part of a field model. Names may have something in front ("1a2b-model_0.glb").
+ * @returns The files by the name they need, or what is wrong.
+ */
+export function sortFieldFiles(
+  names: string[],
+  config: string | null
+): { name: string; files: Record<string, string> } | string {
+  if (config === null) return "Choose the field's config.json too, together with its .glb files.";
+  let field: Config3dField | null = null;
+  try {
+    field = parseField(JSON.parse(config));
+  } catch {
+    // Said below
+  }
+  if (field === null) return "This config.json isn't an FTC field's.";
+  const files: Record<string, string> = {};
+  for (const name of names) {
+    const part = /(?:^|-)(config\.json|model(?:_\d+)?\.glb)$/i.exec(name)?.[1].toLowerCase();
+    if (part !== undefined) files[part] = name;
+  }
+  const missing = ["model.glb", ...field.gamePieces.map((_, i) => "model_" + i + ".glb")].filter((f) => !(f in files));
+  if (missing.length > 0) return "Choose these files too: " + missing.join(", ") + ".";
+  return { name: field.name, files };
+}

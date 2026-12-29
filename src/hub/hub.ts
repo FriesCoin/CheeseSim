@@ -131,12 +131,21 @@ async function useSound(file: File, path: string) {
   });
 }
 
-// A robot CAD (.glb), a sound for the match clock, or a robot project's folder, dropped anywhere on the window
+/** A config.json and models, or a Field3d_ folder. */
+const isFieldModel = (names: string[]) =>
+  names.some((name) => name.startsWith("Field3d_") || /config\.json$/i.test(name));
+
+// A robot CAD (.glb), a field's files, a sound for the match clock, or a robot project's folder, dropped anywhere on the window
 document.addEventListener("dragover", (event) => event.preventDefault());
 document.addEventListener("drop", (event) => {
   event.preventDefault();
-  const file = event.dataTransfer?.files[0];
-  if (file === undefined) return;
+  const files = [...(event.dataTransfer?.files ?? [])];
+  if (files.length === 0) return;
+  if (isFieldModel(files.map((f) => f.name))) {
+    window.host.send("import-field", files.map(window.host.filePath));
+    return;
+  }
+  const [file] = files;
   const path = window.host.filePath(file);
   if (/\.(wav|mp3|ogg|m4a)$/i.test(file.name)) void useSound(file, path);
   else if (/\.\w+$/.test(file.name)) window.host.send("import-cad", path);

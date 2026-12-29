@@ -25,6 +25,7 @@ import type Preferences from "../../shared/Preferences";
 import type { Envelope, ToMain } from "../../shared/WindowMessages";
 import { APP_ROOT, RESOURCES, WINDOW_FILENAME, WINDOW_ICON } from "./ElectronConstants";
 import { getUserAssetsPath, loadAssets } from "./assetLoader";
+import { importFieldCad } from "./fieldCad";
 import { addMatchSound, readMatchSounds, showMatchSounds } from "./matchSounds";
 import { importRobotCad } from "./robotCad";
 import { handleSimMessage, stopSim } from "./robotSim";
@@ -168,6 +169,9 @@ ipcMain.on("to-main", (event, message: Envelope<ToMain>) => {
     case "import-cad":
       importCad(message.data);
       break;
+    case "import-field":
+      importField(message.data);
+      break;
     case "open-code":
       if (/\.(java|kt)$/.test(message.data) && fs.existsSync(message.data)) shell.openPath(message.data);
       break;
@@ -192,6 +196,12 @@ ipcMain.on("to-main", (event, message: Envelope<ToMain>) => {
       break;
   }
 });
+
+async function importField(files: string[] | null) {
+  if (main === null) return;
+  const window = main;
+  if (await importFieldCad(window, files)) send(window, "assets", loadAssets());
+}
 
 async function importCad(file: string | null) {
   if (main === null) return;
@@ -243,6 +253,7 @@ const graphicsItem = (): MenuItemConstructorOptions => ({
 });
 const cadItems = (): MenuItemConstructorOptions[] => [
   { label: "Import Robot CAD…", click: () => importCad(null) },
+  { label: "Import Field CAD…", click: () => importField(null) },
   {
     label: "Reload Robot CAD",
     click: () => {

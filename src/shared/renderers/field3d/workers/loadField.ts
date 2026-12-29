@@ -10,7 +10,9 @@ import { Config3dField } from "../../../CheeseScopeAssets";
 import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import optimizeGeometries from "../OptimizeGeometries";
+import thinOut, { DETAIL } from "../thinOut";
 import { prepareTransfer } from "./prepareTransfer";
+import takeOutHives from "./takeOutHives";
 
 self.onmessage = (event) => {
   // WORKER SETUP
@@ -31,6 +33,15 @@ self.onmessage = (event) => {
   let field = new THREE.Object3D();
   let fieldStagedPieces = new THREE.Object3D();
   let fieldPieces: { [key: string]: THREE.Mesh } = {};
+
+  /** The HIVEs, on their own so that they can tip. */
+  const hives: { [alliance: string]: THREE.Group } = {};
+  /** Leaves out what is too small to see: FIRST's model has more than three million triangles. */
+  const lighten = (mesh: THREE.Mesh) => {
+    if (mode !== "cinematic" && ["normal", "transparent"].includes(mesh.name))
+      mesh.geometry = thinOut(mesh.geometry, DETAIL[mode]);
+    return mesh;
+  };
 
   const gltfLoader = new GLTFLoader();
   Promise.all([
@@ -75,6 +86,18 @@ self.onmessage = (event) => {
           fieldStagedPieces.add(fieldStagedPiecesMeshes.transparent[0]);
         if (fieldStagedPiecesMeshes.carpet.length > 0) fieldStagedPieces.add(fieldStagedPiecesMeshes.carpet[0]);
 
+        const turn = new THREE.Matrix4().compose(
+          new THREE.Vector3(...fieldConfig.position),
+          rotationSequenceToQuaternion(fieldConfig.rotations),
+          new THREE.Vector3(1, 1, 1)
+        );
+        for (const [alliance, hive] of Object.entries(takeOutHives(scene, turn))) {
+          const parts = optimizeGeometries(hive, mode, materialSpecular, materialShininess, true);
+          hives[alliance] = new THREE.Group();
+          for (const mesh of [...parts.normal, ...parts.transparent, ...parts.aprilTags])
+            hives[alliance].add(lighten(mesh));
+        }
+
         scene.rotation.setFromQuaternion(rotationSequenceToQuaternion(fieldConfig.rotations));
         scene.position.set(...fieldConfig.position);
         let fieldMeshes = optimizeGeometries(scene, mode, materialSpecular, materialShininess, true, 1);
@@ -88,7 +111,7 @@ self.onmessage = (event) => {
           ...fieldMeshes.carpet,
           ...fieldMeshes.sign,
           ...fieldMeshes.aprilTags
-        ].forEach((mesh) => field.add(mesh));
+        ].forEach((mesh) => field.add(lighten(mesh)));
       } else {
         let gamePieceConfig = fieldConfig.gamePieces[index - 1];
         scene.rotation.setFromQuaternion(rotationSequenceToQuaternion(gamePieceConfig.rotations));
@@ -107,6 +130,7 @@ self.onmessage = (event) => {
           fieldPiecesSerialized[name] = mesh.toJSON();
         });
         let result = {
+          hives: Object.fromEntries(Object.entries(hives).map(([alliance, hive]) => [alliance, hive.toJSON()])),
           field: fieldSerialized,
           fieldStagedPieces: fieldStagedPiecesSerialized,
           fieldPieces: fieldPiecesSerialized

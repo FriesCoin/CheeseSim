@@ -11,11 +11,10 @@ import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import { SHADOW_ONLY } from "../ObjectManager";
 import optimizeGeometries from "../OptimizeGeometries";
-import thinOut from "../thinOut";
+import thinOut, { DETAIL } from "../thinOut";
 import { prepareTransfer } from "./prepareTransfer";
 
-/** The smallest detail worth drawing (m). Cinematic draws the CAD as it is. */
-const DETAIL = { standard: 0.002, "low-power": 0.005 };
+/** ...and for its shadow (m). */
 const SHADOW_DETAIL = 0.008;
 
 self.onmessage = (event) => {

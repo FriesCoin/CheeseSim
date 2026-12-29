@@ -63,7 +63,7 @@ page, 3D field, sound                        files, dialogs, menus              
 - **`src/shared/physics/`**: `PhysicsEngine` (a ball in flight), `TeleopWorld` + `PiecePhysics` (HIVEs, FLOWERs, loose balls), `GamePresets` (the season's
   field), `FieldScore` (points), `FieldSolids`.
 - **`src/hub/`**: `hub.ts` starts the page, `DriveSim.ts` is its logic (panel, Driver Station, project), `FieldView.ts` the 3D field with the readouts,
-  `simField.ts` turns a `RobotSimView` into what is drawn, `robotHardware.ts` the Hardware page, `gamepads.ts` controllers and keyboard, `RunExtras.ts`
+  `src/main/electron/fieldCad.ts` adds a person's own copy of FIRST's field; `takeOutHives` lifts the HIVEs out of it so they tip, and `DrawnHive.ts` draws them when it isn't there. `simField.ts` turns a `RobotSimView` into what is drawn, `robotHardware.ts` the Hardware page, `gamepads.ts` controllers and keyboard, `RunExtras.ts`
   replay, ghost, report and sound. `CodeDrawing.ts` listens to the dashboards' web sockets and draws the code's field overlay on the 3D floor. `matchSounds.ts` plays the match clock's sounds (manual Table 9-1): `matchRecording.ts` cuts
   them out of `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`), and what it lacks is synthesized. Don't commit
   FIRST's own recordings. A team's own go in `<userData>/matchSounds` (dropped on the window). In `www/hub.html` an element with `data-el="x"` is `this.el.x` in DriveSim.

@@ -18,7 +18,7 @@ import type { Spot } from "../shared/physics/robotsim/spots";
 import type { Field3dCommand, Field3dObject } from "../shared/renderers/Field3dRenderer";
 
 const IN = 0.0254;
-/** The game's field without its fixed HIVE bars and staged balls: the sim draws those itself, so they can move. */
+/** An older model of the game's field, without HIVEs: those came as robots beside it. */
 const TIPPING_FIELD = "FTC:BioBuzz Sim Field";
 const HIVE_MODELS = ["BioBuzz HIVE Red", "BioBuzz HIVE Blue"];
 const LAST_SHOT_COLOR = "#ffd75e";
@@ -40,16 +40,10 @@ export function robotModel(wanted: string): Config3dRobot | undefined {
 
 function chooseField(): string {
   const fields = window.assets?.field3ds ?? [];
-  if (fields.some((field) => field.id === TIPPING_FIELD)) return TIPPING_FIELD;
-  // The newest season's ("20262027FTCField")
+  // The newest season's own model ("2026-2027 Field"): its HIVEs are taken out and tipped
   const year = (id: string) => Number(/20\d{2}/.exec(id)?.[0] ?? 0);
-  return [...fields].sort((a, b) => year(b.id) - year(a.id))[0]?.id ?? DRAWN_FIELD.id;
-}
-
-/** What to tell the driver when the tipping field isn't on this computer (null = it is). */
-export function fieldNotice(): string | null {
-  if (window.assets === null || [TIPPING_FIELD, DRAWN_FIELD.id].includes(chooseField())) return null;
-  return "The tipping field isn't installed, so the HIVEs don't tip on screen. The sim still weighs them.";
+  const official = [...fields].filter((f) => f.id !== TIPPING_FIELD).sort((a, b) => year(b.id) - year(a.id))[0];
+  return official?.id ?? fields[0]?.id ?? DRAWN_FIELD.id;
 }
 
 /** Where each of the CAD's moving parts is, in the robot's frame. */
@@ -131,20 +125,11 @@ export function drawField(
     pieces("Pollen", view.held);
     pieces("Nectar (Red)", view.nectarRed);
     pieces("Nectar (Blue)", view.nectarBlue);
-    if (field === DRAWN_FIELD.id) {
-      view.hives.forEach(({ translation, quaternion }, i) =>
-        objects.push({ type: "hive", alliance: i === 0 ? "red" : "blue", pose: { translation, rotation: quaternion } })
-      );
-    } else if (field === TIPPING_FIELD) {
-      view.hives.forEach(({ translation, quaternion }, i) =>
-        objects.push({
-          type: "robot",
-          model: HIVE_MODELS[i],
-          pose: { translation, rotation: quaternion },
-          components: []
-        })
-      );
-    }
+    view.hives.forEach(({ translation, quaternion }, i) => {
+      const pose = { translation, rotation: quaternion };
+      if (field === TIPPING_FIELD) objects.push({ type: "robot", model: HIVE_MODELS[i], pose, components: [] });
+      else objects.push({ type: "hive", alliance: i === 0 ? "red" : "blue", pose });
+    });
     for (const { name, alliance, pose, holding, nectar } of view.others)
       objects.push({
         type: "bot",

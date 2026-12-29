@@ -6,7 +6,16 @@
 
 /** Checks the Drive Sim's extras: shot records, run statistics, replay and ghost (`npm run test:extras`). */
 
-import { BIOBUZZ, cellMouth, hiveSolids, simToLogTranslation } from "../../src/shared/physics/GamePresets";
+import * as THREE from "three";
+import { sortFieldFiles } from "../../src/main/assetUtil";
+import {
+  BIOBUZZ,
+  HIVE_SHAPE,
+  cellMouth,
+  hiveAngleFor,
+  hiveSolids,
+  simToLogTranslation
+} from "../../src/shared/physics/GamePresets";
 import { cutMatch } from "../../src/shared/physics/robotsim/matchRecording";
 import { makeSensor } from "../../src/shared/physics/robotsim/RobotSetup";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
@@ -15,6 +24,7 @@ import RunStats, { advice } from "../../src/shared/physics/robotsim/RunStats";
 import SoundCues, { Cue, motorRoles } from "../../src/shared/physics/robotsim/SoundCues";
 import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/shared/physics/robotsim/TagVision";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
+import takeOutHives from "../../src/shared/renderers/field3d/workers/takeOutHives";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -433,7 +443,7 @@ check(
     robot.sensors.push(makeSensor("camera", "limelight", { x: 5, y: 2, z: 11, pitchDeg: 25, mechanism }));
     return robot;
   };
-  const spot = { x, y: 1.35, headingDeg: -80 };
+  const spot = { x, y: 1.6, headingDeg: -80 };
   const robot = new RobotSim(withCamera(), spot, 4);
   robot.advance(0.03);
   check("a picture takes time", robot.limelightAnswer() === null);
@@ -461,7 +471,8 @@ check(
   const after = JSON.parse(aimed.limelightAnswer()!).Fiducial.find((f: { fID: number }) => f.fID === target.fID);
   check(
     "turning by tx centers the tag",
-    Math.abs(after.tx) < 1.5 && Math.abs(target.tx) > 3,
+    // Not exactly: the camera isn't in the middle of the robot, so it moves too
+    Math.abs(after.tx) < 2.5 && Math.abs(target.tx) > 10,
     target.tx.toFixed(1) + " -> " + after.tx.toFixed(1)
   );
 
@@ -474,6 +485,53 @@ check(
   check("a robot without a camera has no answer", sim.limelightAnswer() === null && end.tags === null);
 }
 check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1);
+
+{
+  const config = JSON.stringify({
+    name: "2026-2027 Field",
+    isFTC: true,
+    widthInches: 143,
+    heightInches: 143,
+    gamePieces: [{ name: "Pollen" }, { name: "Nectar (Blue)" }]
+  });
+  const all = ["1a2b-config.json", "model.glb", "3c4d-model_0.glb", "model_1.glb", "notes.txt"];
+  const sorted = sortFieldFiles(all, config);
+  check(
+    "each file gets its name",
+    typeof sorted === "object" && sorted.files["model_0.glb"] === all[2] && Object.keys(sorted.files).length === 4
+  );
+  check("a missing one is named", String(sortFieldFiles(all.slice(0, 3), config)).includes("model_1.glb"));
+  check("config.json is asked for", String(sortFieldFiles(["model.glb"], null)).includes("config.json"));
+  check("another json is refused", typeof sortFieldFiles(all, "{}") === "string");
+
+  // FIRST's model has the HIVEs tipped, turned Y-up. Out of it they are level, with the pivot at the origin.
+  const { pivotX, pivotHeight } = HIVE_SHAPE;
+  const turn = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+  const scene = new THREE.Group();
+  const hive = new THREE.Group();
+  hive.userData.name = "am-5853-Red Hive <1>";
+  scene.add(hive);
+  const placed = turn
+    .clone()
+    .invert()
+    .multiply(new THREE.Matrix4().makeTranslation(-pivotX, 0, pivotHeight))
+    .multiply(new THREE.Matrix4().makeRotationX(hiveAngleFor("audience")));
+  for (const [name, y] of [
+    ["Red Cell (Scoring) <1>", 0.4],
+    ["Red Cell (Audience) <1>", -0.4]
+  ] as const) {
+    const cell = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1));
+    cell.userData.name = name;
+    cell.applyMatrix4(placed.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, 0)));
+    hive.add(cell);
+  }
+  const { red, blue } = takeOutHives(scene, turn);
+  const at = new THREE.Vector3();
+  red!.updateMatrixWorld(true);
+  red!.children[0].children[0].getWorldPosition(at);
+  check("a HIVE comes out level", near(at.x, 0, 1e-6) && near(at.y, 0.4, 1e-6) && near(at.z, 0, 1e-6));
+  check("and is gone from the field", scene.children.length === 0 && blue === undefined);
+}
 
 console.log(failed === 0 ? "\nAll passed" : "\n" + failed + " FAILED");
 if (failed > 0) process.exit(1);

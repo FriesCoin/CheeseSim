@@ -6,6 +6,9 @@
 
 import * as THREE from "three";
 
+/** The smallest detail worth drawing (m). Cinematic draws the CAD as it is. */
+export const DETAIL = { standard: 0.002, "low-power": 0.005 };
+
 /**
  * A lighter copy of a CAD model. Corners in the same `size` (m) cube become one, and triangles that lose their area to that
  * go: screws, threads and fillets too small to see are most of a robot's triangles. Edges stay sharp, colors stay put.

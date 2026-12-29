@@ -28,7 +28,7 @@ const TILE_PITCH = 0.5969; // m
 const TILE_X0 = -0.6072452; // m, a tile's left straight edge
 const TILE_Y0 = 0.0102923; // m, a tile's bottom straight edge (field y)
 export const STICKER_WIDTH = 0.766; // m, bottom edge
-const STICKER_TOP_WIDTH = 0.696; // m
+export const STICKER_TOP_WIDTH = 0.696; // m
 export const STICKER_HEIGHT = 0.164; // m, along the slope
 /** HIVE goal tag plates: 17 x 5 in, carrying four 36h11 tags (3.25 in black square, so 3.25 * 10 / 8 in with the white border). */
 const TAG_PLATE_WIDTH_IN = 17;

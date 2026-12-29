@@ -46,7 +46,7 @@ import { showNotes } from "./refereeNotes";
 import RepeatPanel from "./repeatPanel";
 import RobotHardwarePanel from "./robotHardware";
 import ShotPanel from "./shotPanel";
-import { fieldNotice, robotChoices, robotModel } from "./simField";
+import { robotChoices, robotModel } from "./simField";
 import SpotsPanel from "./spotsPanel";
 
 /** Your robot, start spot and project are kept here. (The name is from the app's first version: people's robots are in it.) */
@@ -705,6 +705,7 @@ export default class DriveSim {
       this.field.focus();
     });
     click("importCad", () => window.host.send("import-cad", null));
+    click("importField", () => window.host.send("import-field", null));
     click("saveXml", () =>
       this.post({ t: "saveFile", name: "robot.xml", text: writeRobotConfig(this.config.setup), kind: "xml" })
     );
@@ -1286,8 +1287,6 @@ export default class DriveSim {
       );
       if (stalled.length > 0) warnings.push("Stalled: " + stalled.map(([name]) => name).join(", "));
     }
-    const notice = fieldNotice();
-    if (notice !== null) warnings.push(notice);
     if (this.opState?.error) warnings.push("Your code stopped: " + this.opState.error);
     const seconds = this.runStart === null ? 0 : this.clock - this.runStart;
     if (this.config.playing === "single" && this.opState?.state === "running" && seconds > TELEOP_SECONDS)

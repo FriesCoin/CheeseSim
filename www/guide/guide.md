@@ -202,6 +202,16 @@ A CAD you import is drawn in one piece until you say what moves:
 
 If it says the CAD is one solid piece, export it from your CAD program again as an assembly.
 
+<a id="field-cad"></a>
+
+## The field's CAD
+
+CheeseScope draws the field itself. If you have FIRST's own model of it, use that: press **Import field CAD…** on the Drive page and
+choose **`config.json`** and **all the `.glb` files** together. You can also drop them on the window. You do this once per computer.
+The HIVEs tip in it like the real ones.
+
+The model stays on your computer. It is FIRST's, so don't post it anywhere.
+
 <a id="limelight"></a>
 
 ## Limelight
@@ -240,6 +250,6 @@ If your robot's configuration has a Limelight, it finds the AprilTags under the 
 | Keys do nothing                          | Click the field. Is an OpMode running? Does your code use that button?                                                                                |
 | The controller does nothing              | Click the window and press a button on it. It works only while the window is in front.                                                                |
 | No dashboard after Build                 | See the **Log** page. Another program may be using its port (8080 and 8000 for FTC Dashboard, 8001 and 8002 for Panels).                              |
-| The field looks simpler than in pictures | FIRST's field model isn't on this computer. See `BUILDING.md`.                                                                                        |
+| The field looks simpler than in pictures | FIRST's field model isn't on this computer. See [the field's CAD](#field-cad).                                                                        |
 | It stutters                              | Gear → **Graphics** → **Low power**.                                                                                                                  |
 | Something else                           | Ask in the software channel, with a screenshot and the text of the Log page.                                                                          |

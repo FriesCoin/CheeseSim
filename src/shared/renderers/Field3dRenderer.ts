@@ -32,7 +32,7 @@ export type Field3dPieces = {
 export type Field3dTrail = { type: "trajectory"; color: string; poses: Pose3d[] };
 /** Another run of your robot, see-through. The frame's sizes are in meters; `ahead` = its middle in front of the pose. */
 export type Field3dGhost = { type: "ghost"; pose: Pose3d; frame: { length: number; width: number; ahead: number } };
-/** A HIVE bar of the drawn field. (FIRST's field has its own models for them, drawn as robots.) */
+/** A HIVE bar: the field model's own, or a drawn one. (The older "sim field" has them as robots.) */
 export type Field3dHive = { type: "hive"; alliance: "red" | "blue"; pose: Pose3d };
 /** Another robot in the match. */
 export type Field3dBot = {

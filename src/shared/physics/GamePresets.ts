@@ -105,9 +105,19 @@ const CELL_ROD_X = 9.655 * IN;
 const CELL_ROD_ACROSS = 6.22 * IN;
 const CELL_ROD_RADIUS = 0.185 * IN;
 const TRAY_THICKNESS = 0.25 * IN;
-/** Where the frame's legs meet the crossbar (robot repo: ESTIMATED just above the pivot). */
-const FRAME_APEX_Z = 46 * IN;
-const FRAME_LEG_HALF_THICKNESS = 0.5 * IN;
+/**
+ * The arm between the CELLs and the frame that carries both HIVEs, from FIRST's field model. The legs lean in as well as
+ * toward each other: `foot` and `top` are the middles of their ends (x, y, z).
+ */
+const HIVE_ARM = { halfWidth: 0.55 * IN, top: -1.7 * IN, bottom: -2.7 * IN, start: 4.7 * IN };
+const FRAME_LEG = {
+  foot: [23.8 * IN, 18.6 * IN, 0.7 * IN] as Vector3,
+  top: [12.7 * IN, 0.5 * IN, 41.4 * IN] as Vector3,
+  half: 0.5 * IN
+};
+const FRAME_CROSSBAR_Z = 41.4 * IN;
+/** The two sign panels under the crossbar: their upper and lower edges (y, z). */
+const FRAME_SIGN = { halfWidth: 15.1 * IN, upper: [1.6 * IN, 40 * IN], lower: [4.25 * IN, 34.2 * IN] };
 
 /** One HIVE bar's solids, tipped `angle` rad (+ raises the rear / +y CELL). Sim frame, metres. */
 export function hiveBarSolids(alliance: Alliance, angle: number): FieldSolid[] {
@@ -121,7 +131,18 @@ export function hiveBarSolids(alliance: Alliance, angle: number): FieldSolid[] {
   const t = TRAY_THICKNESS;
   const name = alliance + "-hive";
   const solids: FieldSolid[] = [
-    makeBox(name + "-beam", -w, w, -CELL_NEAR, CELL_NEAR, floor - t, floor, angle, origin, e)
+    makeBox(
+      name + "-arm",
+      -HIVE_ARM.halfWidth,
+      HIVE_ARM.halfWidth,
+      -CELL_MOUTH_DISTANCE,
+      CELL_MOUTH_DISTANCE,
+      HIVE_ARM.bottom,
+      HIVE_ARM.top,
+      angle,
+      origin,
+      e
+    )
   ];
   for (const side of [1, -1]) {
     const cell = name + (side > 0 ? "-rear" : "-audience");
@@ -201,35 +222,43 @@ export function hiveBarSolids(alliance: Alliance, angle: number): FieldSolid[] {
   return solids;
 }
 
-/** The HIVE frame above its base bars (the bars themselves are `obstacles`): four sloped legs and the crossbar. */
+/** The HIVE frame above its base bars (the bars themselves are `obstacles`): four leaning legs, the crossbar and the signs. */
 export function hiveFrameSolids(): FieldSolid[] {
   const e = LOOSE_BALLS.trayRestitution;
-  const legX = (FRAME_BAR_IN + FRAME_BAR_OUT) / 2;
-  const h = FRAME_LEG_HALF_THICKNESS;
   const origin: Vector3 = [0, 0, 0];
+  const { foot, top, half: h } = FRAME_LEG;
   const solids: FieldSolid[] = [];
+  // A solid can't lean two ways at once, so a leg is a stack of short pieces
+  const pieces = 10;
+  const at = (k: number) => foot.map((v, axis) => v + ((top[axis] - v) * k) / pieces);
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) {
-      solids.push(
-        makePrism(
-          "frame-leg",
-          "x",
-          [
-            [end * FRAME_FOOT_Y - h, 1 * IN],
-            [end * FRAME_FOOT_Y + h, 1 * IN],
-            [h, FRAME_APEX_Z],
-            [-h, FRAME_APEX_Z]
-          ],
-          side * legX - h,
-          side * legX + h,
-          0,
-          origin,
-          e
-        )
-      );
+      for (let k = 0; k < pieces; k++) {
+        const [low, high] = [at(k), at(k + 1)];
+        const x = (side * (low[0] + high[0])) / 2;
+        const outline: [number, number][] = [
+          [end * low[1] - h, low[2]],
+          [end * low[1] + h, low[2]],
+          [end * high[1] + h, high[2]],
+          [end * high[1] - h, high[2]]
+        ];
+        solids.push(makePrism("frame-leg", "x", outline, x - h, x + h, 0, origin, e));
+      }
     }
   }
-  solids.push(makeBox("frame-crossbar", -legX, legX, -h, h, FRAME_APEX_Z - h, FRAME_APEX_Z + h, 0, origin, e));
+  const { halfWidth, upper, lower } = FRAME_SIGN;
+  for (const end of [-1, 1]) {
+    const thick = 0.25 * IN;
+    const outline: [number, number][] = [
+      [end * upper[0], upper[1]],
+      [end * lower[0], lower[1]],
+      [end * (lower[0] - thick), lower[1]],
+      [end * (upper[0] - thick), upper[1]]
+    ];
+    solids.push(makePrism("frame-sign", "x", outline, -halfWidth, halfWidth, 0, origin, e));
+  }
+  const z = FRAME_CROSSBAR_Z;
+  solids.push(makeBox("frame-crossbar", -top[0], top[0], -h, h, z - h, z + h, 0, origin, e));
   return solids;
 }
 
@@ -256,11 +285,11 @@ const HALF = 72 * IN;
 /** Wall to pose point for a robot backed against its wall (the back plate touching it). */
 const START_BACK = (FRAME.lengthIn / 2 - FRAME.aheadIn + 0.15) * IN;
 
-// HIVE frame base bars and FLOWER feet: the solid parts a robot can't drive through, from the robot repo's BioBuzzField
-// (FRAME_BAR_IN/OUT, FRAME_FOOT_Y, FLOWER_ALONG, FLOWER_FOOT_*). The frame is two floor bars joined by sloped legs and a
-// crossbar high overhead, so a robot can drive between the bars (under the HIVEs) but not across them.
-const FRAME_BAR_IN = 24 * IN;
-const FRAME_BAR_OUT = 25 * IN;
+// HIVE frame base bars (FIRST's field model) and FLOWER feet (the robot repo's BioBuzzField): the solid parts a robot can't
+// drive through. The frame is two floor bars joined by sloped legs and a crossbar high overhead, so a robot can drive between
+// the bars (under the HIVEs) but not across them.
+const FRAME_BAR_IN = 22.7 * IN;
+const FRAME_BAR_OUT = 24.7 * IN;
 const FRAME_FOOT_Y = 19.4 * IN;
 const FLOWER_ALONG = 23.392 * IN;
 const FLOWER_FOOT_ALONG = 5.951 * IN;
@@ -314,24 +343,29 @@ export const HIVE_SHAPE = {
   wallTop: CELL_RIDGE_HEIGHT - CELL_ROOF_SLOPE * (CELL_HALF_WIDTH - CELL_RIDGE_HALF_WIDTH),
   thickness: TRAY_THICKNESS,
   rods: { x: CELL_ROD_X, z: CELL_ROD_ACROSS, radius: CELL_ROD_RADIUS },
+  arm: HIVE_ARM,
   frame: {
     barIn: FRAME_BAR_IN,
     barOut: FRAME_BAR_OUT,
     barHeight: 1 * IN,
     footY: FRAME_FOOT_Y,
-    apexZ: FRAME_APEX_Z,
-    legHalfThickness: FRAME_LEG_HALF_THICKNESS
+    leg: FRAME_LEG,
+    crossbarZ: FRAME_CROSSBAR_Z,
+    sign: FRAME_SIGN
   }
 };
 
 /**
  * The AprilTags: four in a row on the plate under each CELL (36h11, IDs counting up from left to right). IDs and spacing are
- * the FTC SDK's; where exactly the plate hangs under the CELL is an estimate.
+ * the FTC SDK's. Where the plate is comes from FIRST's field model: its middle along the bar, and its face below the pivot.
  */
 export const HIVE_TAGS = {
   size: 3.25 * IN,
   offsets: [-6.5 * IN, -2.75 * IN, 2.75 * IN, 6.5 * IN],
-  below: 0.37 * IN,
+  along: 14.02 * IN,
+  face: -1.55 * IN,
+  /** The white plate they are on: across and along the bar. */
+  plate: [17 * IN, 5 * IN] as [number, number],
   first: { red: { rear: 30, audience: 34 }, blue: { audience: 38, rear: 42 } }
 };
 

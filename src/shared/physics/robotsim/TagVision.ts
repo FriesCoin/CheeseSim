@@ -74,7 +74,7 @@ export function poseNumbers({ at, axes: [x, y, z] }: Placed): number[] {
 /** Every AprilTag on the field, with the HIVE bars tipped like this (rad, + raises the rear CELL). Field frame, m. */
 export function fieldTags(angles: Record<Alliance, number>): FieldTag[] {
   const tags: FieldTag[] = [];
-  const { pivotX, pivotHeight, near, mouth, floor, thickness } = HIVE_SHAPE;
+  const { pivotX, pivotHeight } = HIVE_SHAPE;
   for (const alliance of ["red", "blue"] as const) {
     const [c, s] = [Math.cos(angles[alliance]), Math.sin(angles[alliance])];
     const turn = ([x, y, z]: Vector3): Vector3 => [x, y * c - z * s, y * s + z * c];
@@ -82,7 +82,7 @@ export function fieldTags(angles: Record<Alliance, number>): FieldTag[] {
     for (const cell of ["rear", "audience"] as HiveCell[]) {
       // The plate faces the tiles, its top toward the CELL's mouth: upright for someone in front of that CELL
       const side = cell === "rear" ? 1 : -1;
-      const middle: Vector3 = [0, (side * (near + mouth)) / 2, floor - thickness - HIVE_TAGS.below];
+      const middle: Vector3 = [0, side * HIVE_TAGS.along, HIVE_TAGS.face];
       const right: Vector3 = [-side, 0, 0];
       const axes: FieldTag["axes"] = [turn(right), turn([0, -side, 0]), turn([0, 0, 1])];
       HIVE_TAGS.offsets.forEach((offset, i) =>

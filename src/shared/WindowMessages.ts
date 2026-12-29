@@ -26,6 +26,8 @@ export type ToMain = {
   "import-cad": string | null;
   /** Keep a sound file for the match clock, under this name. */
   "add-match-sound": { path: string; name: string };
+  /** Dropped files of a field model (null = ask for them). */
+  "import-field": string[] | null;
   guide: null;
   /** Shows one of the team's own files in the program they edit code in. */
   "open-code": string;

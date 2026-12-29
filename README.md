@@ -30,7 +30,7 @@ Then choose your robot project, press **Build**, pick your OpModes and press **P
 
 **To update:** `git pull`, `npm run compile`, `npm start`.
 
-**For FIRST's own field model,** copy the `lite/static/bundledAssets` folder from a teammate, or [take it from an installed SolversScope](BUILDING.md#firsts-field-model). It is FIRST's CAD, so it isn't in this repository. Without it CheeseScope draws the field itself.
+**For FIRST's own field model,** press **Import field CAD…** and choose its `config.json` and `.glb` files. To have it in the installers too, copy the `lite/static/bundledAssets` folder from a teammate, or [take it from an installed SolversScope](BUILDING.md#firsts-field-model). It is FIRST's CAD, so it isn't in this repository. Without it CheeseScope draws the field itself.
 
 ## More
 

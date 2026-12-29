@@ -14,7 +14,7 @@ import { rotation3dToQuaternion, rotationSequenceToQuaternion } from "../geometr
 import { themeColor } from "../themeColors";
 import { checkArrayType, clampValue } from "../util";
 import { Field3dCommand, Field3dObject, Field3dRobot } from "./Field3dRenderer";
-import { makeBiobuzzField, makeBiobuzzPieces } from "./field3d/BiobuzzField";
+import { makeBiobuzzField, makeBiobuzzPieces, makeHiveBar } from "./field3d/BiobuzzField";
 import FollowCamera, { isFollowCamera } from "./field3d/FollowCamera";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
 import MoonArena from "./field3d/MoonArena";
@@ -97,6 +97,8 @@ export default class Field3dRendererImpl {
   private field: THREE.Object3D | null = null;
   private fieldStagedPieces: THREE.Object3D | null = null;
   private fieldPieces: { [key: string]: THREE.Mesh } = {};
+  /** The HIVEs that came with the field's model, level, by alliance. */
+  private fieldHives: { [alliance: string]: THREE.Object3D } = {};
   private primaryRobotGroup: THREE.Group;
   private fixedCameraObj: THREE.Object3D;
   private grid: THREE.GridHelper | null = null;
@@ -248,7 +250,11 @@ export default class Field3dRendererImpl {
 
     // Add lights
     {
-      const light = new THREE.HemisphereLight(0xffffff, 0x444444, mode === "cinematic" ? 0.25 : 2);
+      // From below in Cinematic: what the gray tiles throw back up
+      const light =
+        mode === "cinematic"
+          ? new THREE.HemisphereLight(0xffffff, 0xd8d0dc, 0.55)
+          : new THREE.HemisphereLight(0xffffff, 0x444444, 2);
       this.scene.add(light);
     }
     if (mode !== "cinematic") {
@@ -447,7 +453,9 @@ export default class Field3dRendererImpl {
         manager = new GhostManager(...args);
         break;
       case "hive":
-        manager = new HiveManager(...args);
+        manager = new HiveManager(...args, (alliance) =>
+          this.lastFieldId === DRAWN_FIELD.id ? makeHiveBar(alliance, this.mode) : this.fieldHives[alliance] ?? null
+        );
         break;
       case "bot":
         manager = new BotManager(...args);
@@ -626,6 +634,7 @@ export default class Field3dRendererImpl {
 
       // Insert new field
       let newFieldPieces: typeof this.fieldPieces = {};
+      let newHives: typeof this.fieldHives = {};
       let newFieldReady = () => {
         // Add new field
         if (this.field) {
@@ -641,6 +650,12 @@ export default class Field3dRendererImpl {
         });
         this.fieldPieces = newFieldPieces;
 
+        // The HIVEs are this field's own now
+        this.objectManagers.filter((entry) => entry.type === "hive").forEach((entry) => entry.manager.dispose());
+        this.objectManagers = this.objectManagers.filter((entry) => entry.type !== "hive");
+        Object.values(this.fieldHives).forEach((hive) => disposeObject(hive));
+        this.fieldHives = newHives;
+
         // Render new frame
         this.shouldRender = true;
       };
@@ -649,7 +664,7 @@ export default class Field3dRendererImpl {
       if (fieldId === DRAWN_FIELD.id) {
         this.field = makeBiobuzzField(this.mode);
         applyFtcFieldDetail(this.field, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
-        newFieldPieces = makeBiobuzzPieces();
+        newFieldPieces = makeBiobuzzPieces(this.mode);
         this.fieldStagedPieces = new THREE.Object3D();
         newFieldReady();
       } else {
@@ -667,6 +682,11 @@ export default class Field3dRendererImpl {
           this.fieldStagedPieces = loader.parse(result.fieldStagedPieces);
           Object.entries(result.fieldPieces).forEach(([name, meshData]) => {
             newFieldPieces[name] = loader.parse(meshData) as THREE.Mesh;
+          });
+          Object.entries(result.hives).forEach(([alliance, data]) => {
+            const hive = loader.parse(data);
+            applyFtcFieldDetail(hive, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
+            newHives[alliance] = hive;
           });
           newFieldReady();
           this.isFieldLoading = false;
