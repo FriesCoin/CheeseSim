@@ -48,7 +48,7 @@ const WIDE_VIEW = 1.4;
 const IDLE_FPS = 30;
 const IDLE_FPS_STRUGGLING = 12;
 /** Where the browser keeps how much this computer can draw (Pace.ts), for each quality. */
-const PACE_KEY = "cheesescope.pace.";
+const PACE_KEY = "cheesescope.pace2.";
 /** No two frames closer together than this (ms). A 90 Hz screen gets all of them, a 120 Hz one half. */
 const SHORTEST_MS = 9.5;
 const IDLE_FOR_MS = 90000;
@@ -914,7 +914,7 @@ export default class Field3dRendererImpl {
     const { clientWidth, clientHeight } = this.canvas;
     // Sizing the canvas throws its memory away, even to the size it has: only when something changed
     const pixelRatio =
-      this.picture === null ? window.devicePixelRatio * 0.75 * this.pace.share : Math.min(window.devicePixelRatio, 2);
+      this.picture === null ? window.devicePixelRatio * this.pace.share : Math.min(window.devicePixelRatio, 2);
     const size = [clientWidth, clientHeight, pixelRatio].join();
     if (size !== this.lastCanvasSize) {
       this.lastCanvasSize = size;
@@ -940,7 +940,8 @@ export default class Field3dRendererImpl {
     this.scene.updateMatrixWorld();
     const seen = {
       eye: this.camera.getWorldPosition(new THREE.Vector3()),
-      dot: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, height)
+      // (The window's dots, even when the picture has fewer: models don't get coarser because of that)
+      dot: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, clientHeight * window.devicePixelRatio)
     };
     if (this.field !== null) chooseLevels(this.field.children, LEVELS[this.mode], seen);
     for (const { manager } of this.objectManagers) manager.look(seen);

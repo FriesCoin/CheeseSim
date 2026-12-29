@@ -14,14 +14,14 @@ import type { GraphicsMode } from "../../Preferences";
 
 /** The smallest detail in each copy (m). */
 export const LEVELS: Record<GraphicsMode, number[]> = {
-  cinematic: [0.0007, 0.002, 0.004, 0.0065],
-  standard: [0.002, 0.004, 0.0065],
-  "low-power": [0.0035, 0.0065]
+  cinematic: [0.0007, 0.002, 0.004],
+  standard: [0.002, 0.004],
+  "low-power": [0.0035]
 };
 /** The smallest detail in what only casts a shadow (m). */
 export const ROUGH_DETAIL = 0.008;
-/** A detail may be missing if it is no larger than this many dots: its corners move by a third of that. */
-const DOTS = 1.2;
+/** A detail may be missing if it is no larger than this many of the window's dots. With more, models look pixelated from far away. */
+const DOTS = 0.45;
 
 /** Where the picture is taken from, and how wide a dot of it is 1 m away (m). */
 export type Seen = { eye: THREE.Vector3; dot: number };

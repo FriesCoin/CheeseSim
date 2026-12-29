@@ -4,14 +4,13 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-/** What is given up on a computer that can't keep up, one step at a time. Shadows never go away, and never wait: they would lag behind. */
+/** What is given up on a computer that can't keep up, one step at a time. Shadows never go away, and never wait: they would lag behind.
+ * The picture is never drawn much smaller than the window, nor with rougher edges: what is far away would look pixelated. */
 const STEPS = [
   { share: 1, corners: true, samples: 4 },
-  { share: 0.85, corners: true, samples: 4 },
-  { share: 0.72, corners: true, samples: 4 },
-  { share: 0.62, corners: false, samples: 2 },
-  { share: 0.52, corners: false, samples: 2 },
-  { share: 0.42, corners: false, samples: 2 }
+  { share: 0.88, corners: true, samples: 4 },
+  { share: 0.88, corners: false, samples: 4 },
+  { share: 0.77, corners: false, samples: 4 }
 ];
 /** Slower than this (ms a frame, about 45 a second) is too slow to drive with. */
 const SLOW_MS = 22;
