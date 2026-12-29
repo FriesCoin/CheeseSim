@@ -315,11 +315,13 @@ export default class Field3dRendererImpl {
   }
 
   saveState(): unknown {
+    const view = { cameraIndex: this.cameraIndex, orbitFov: this.orbitFov };
+    // Closed before the first picture: the camera isn't anywhere yet
+    if (this.shouldResetCamera) return view;
     let position = this.controls.getPosition(new THREE.Vector3());
     let target = this.controls.getTarget(new THREE.Vector3());
     return {
-      cameraIndex: this.cameraIndex,
-      orbitFov: this.orbitFov,
+      ...view,
       cameraPosition: [position.x, position.y, position.z],
       cameraTarget: [target.x, target.y, target.z]
     };

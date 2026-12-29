@@ -26,7 +26,8 @@ export type Hud = {
   telemetry: string;
 };
 
-const CAMERA_KEY = "cheesescope.camera";
+/** (The 2: the world around the field is new, so everyone starts from the new spot once.) */
+const CAMERA_KEY = "cheesescope.camera2";
 
 const esc = (text: string) =>
   text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
