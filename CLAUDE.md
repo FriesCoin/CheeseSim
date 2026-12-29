@@ -57,7 +57,7 @@ page, 3D field, sound                        files, dialogs, menus              
   Loose files next to a library's classes (Panels' field pictures) come from Gradle as `RES`. Tried with FTC Dashboard 0.4.17, 0.5 and 0.6 and Panels 1.0.x before and after Sinister.
 - **`src/shared/physics/robotsim/`**: `RobotSetup` (the Hardware page's data, configuration XML, `setupProblems`), `RobotSim` (the physics),
   `setupQuestions` + `wheelNames` (from a team's configuration to its own robot), `MotorCatalog`, `TeamRobot` (the default robot), `messages.ts`, then what watches a run: `RunScore`, `MatchRunner`, `Referee`, `HumanPlayer`,
-  `RunStats`, `RunRecorder`, `MatchCues`, `BallCues`, `RepeatTest`. `Bots` + `botPaths` are the other robots: ours, not the team's code, so rule 1 isn't about
+  `RunStats`, `RunRecorder`, `MatchCues`, `BallCues`, `RepeatTest`. `SmoothView` is what is drawn: a moment between two reports, so the robot moves evenly on any screen. `Bots` + `botPaths` are the other robots: ours, not the team's code, so rule 1 isn't about
   them. They share the field's balls with the robot (`TeleopWorld`) and are drawn by `BotManager`. `ShotFinder` is Find shots.
   `spots` turns marked places into Java poses. `TagVision` is what a Limelight sees: it works out where the HIVEs' tags are in the picture (none is drawn),
   and `RobotSimHost` hands the answer to `LimelightServer.java` as `ll`. Its numbers are in `EMULATOR.limelight`.

@@ -33,6 +33,7 @@ import {
 } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import RunScore from "../shared/physics/robotsim/RunScore";
+import SmoothView from "../shared/physics/robotsim/SmoothView";
 import { teamRobot } from "../shared/physics/robotsim/TeamRobot";
 import { fieldNow } from "../shared/physics/robotsim/fieldNow";
 import { hoodReader, readHoodCad } from "../shared/physics/robotsim/hoodAngles";
@@ -235,6 +236,8 @@ export default class DriveSim {
   private logLines: { text: string; bad: boolean }[] = [];
   private logDirty = false;
   private view: RobotSimView | null = null;
+  /** What is drawn: the robot a moment ago, so it moves evenly. */
+  private smooth = new SmoothView();
   private runScore = new RunScore();
   private referee = new Referee(this.config.setup);
   private humans = (["red", "blue"] as const).map(
@@ -598,6 +601,7 @@ export default class DriveSim {
     const swung = this.view?.hives.some((h, i) => Math.abs(h.quaternion[2] - v.hives[i].quaternion[2]) > 1e-5) ?? false;
     this.lastViewT = v.t;
     this.view = v;
+    this.smooth.add(v, performance.now() / 1000);
     this.updateScore(v);
     this.match.update(this.clock);
     this.recordEvent();
@@ -1321,7 +1325,8 @@ export default class DriveSim {
 
   // -------------------------------------------------------------------------------------------- Every frame
 
-  render() {
+  /** @param time When this frame is (the page's clock, ms). */
+  render(time: number) {
     const now = Date.now();
     if (this.page === "angles") this.angles.update(this.config.setup, this.view, this.busy());
     if (now - this.lastSlowMs > SLOW_MS) {
@@ -1345,7 +1350,7 @@ export default class DriveSim {
     const next = this.config.playing === "single" ? this.ops.find((o) => o.cls === this.config.opMode) : undefined;
     const waiting = this.skipsAuto() ? { auto: null, teleop: TELEOP_SECONDS, minute: 60 }[this.config.from] : null;
     const score = this.runScore.toLiveScore(next?.auto ?? null, this.match.secondsLeft() ?? waiting);
-    const shown = this.extras.shown(this.view);
+    const shown = this.extras.shown(this.smooth.at(time / 1000));
     const ghost = this.extras.ghostNow(this.clock);
     this.field.render(
       shown,

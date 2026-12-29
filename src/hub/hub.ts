@@ -152,8 +152,8 @@ document.addEventListener("drop", (event) => {
   else sim.openProject(path);
 });
 
-function frame() {
-  sim.render();
+function frame(time: number) {
+  sim.render(time);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

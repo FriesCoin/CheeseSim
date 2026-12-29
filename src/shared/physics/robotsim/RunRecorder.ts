@@ -115,8 +115,13 @@ function unpack(t: number, data: Int16Array): ReplayMoment {
 const mix = (a: number, b: number, f: number) => a + (b - a) * f;
 
 function mixPoints(a: Vector3[], b: Vector3[], f: number): Vector3[] {
-  // A ball was picked up, shot or scored in between: the lists no longer line up
-  if (a.length !== b.length) return f < 0.5 ? a : b;
+  // A ball that was picked up, shot or scored in between is missing from one of them
+  if (a.length !== b.length) {
+    const [near, other] = f < 0.5 ? [a, b] : [b, a];
+    return mixPoints(near.slice(0, other.length), other.slice(0, near.length), f < 0.5 ? f : 1 - f).concat(
+      near.slice(other.length)
+    );
+  }
   return a.map((p, i) => {
     const q = b[i];
     if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > SAME_BALL) return f < 0.5 ? p : q;

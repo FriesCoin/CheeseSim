@@ -50,6 +50,8 @@ const IDLE_FPS_STRUGGLING = 12;
 /** Where the browser keeps how much this computer can draw (Pace.ts), for each quality. */
 const PACE_KEY = "cheesescope.pace2.";
 const IDLE_FOR_MS = 90000;
+/** Robot code can draw on the floor in every loop. Handing the picture to the graphics card takes a while: this often is enough (ms). */
+const FLOOR_MS = 60;
 
 type PictureLook = {
   /** Samples for smooth edges, and directions and steps to look for corners in (Picture.ts). */
@@ -138,6 +140,7 @@ export default class Field3dRendererImpl {
   /** Something drawn on the floor (the robot code's own drawing), and which version of it. */
   private floor: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   private floorVersion = -1;
+  private floorAt = 0;
 
   private shouldRender = false;
   private cameraIndex: CameraIndex = CameraIndexEnum.OrbitField;
@@ -398,7 +401,8 @@ export default class Field3dRendererImpl {
       this.floor.renderOrder = 1;
       this.wpilibFieldCoordinateGroup.add(this.floor);
     }
-    if (this.floor.visible && version === this.floorVersion) return;
+    if (this.floor.visible && (version === this.floorVersion || performance.now() - this.floorAt < FLOOR_MS)) return;
+    this.floorAt = performance.now();
     this.floor.visible = true;
     this.floorVersion = version;
     this.floor.material.map!.needsUpdate = true;

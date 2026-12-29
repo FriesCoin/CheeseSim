@@ -23,6 +23,7 @@ import { makeSensor } from "../../src/shared/physics/robotsim/RobotSetup";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
 import RunRecorder, { GhostWriter, ghostPose, readGhost } from "../../src/shared/physics/robotsim/RunRecorder";
 import RunStats, { advice } from "../../src/shared/physics/robotsim/RunStats";
+import SmoothView from "../../src/shared/physics/robotsim/SmoothView";
 import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/shared/physics/robotsim/TagVision";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import Pace from "../../src/shared/renderers/field3d/look/Pace";
@@ -227,6 +228,64 @@ check(
   const short = new RunRecorder(2);
   views.forEach((v) => short.add(v.t, v));
   check("old moments are dropped", near(short.end() - short.start(), 2, 0.05));
+}
+
+// The robot moves evenly on the screen, though the reports about it come unevenly
+for (const [hertz, name] of [
+  [60, "a 60 Hz screen"],
+  [120, "a 120 Hz screen"]
+] as const) {
+  const smooth = new SmoothView();
+  const speed = 1.6;
+  const still: RobotSimView = { ...views[0], others: [] };
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // About every 16 ms, and a little late, sometimes very
+  const reports: { t: number; came: number }[] = [];
+  for (let t = 3; t < 9; t += 0.015 + 0.002 * random())
+    reports.push({ t, came: t + 40 + 0.0004 + 0.0025 * random() + (random() < 0.02 ? 0.012 : 0) });
+  let next = 0;
+  let last: number | null = null;
+  let uneven = 0;
+  let steps = 0;
+  let latest = 0;
+  const behind: number[] = [];
+  for (let now = 43; now < 48.9; now += 1 / hertz) {
+    for (; reports[next].came <= now; next++) {
+      const { t, came } = reports[next];
+      latest = t;
+      smooth.add({ ...still, t, pose: [(t - 6) * speed, 0, 0] }, came);
+    }
+    const shown = smooth.at(now);
+    if (shown === null || now < 44) continue;
+    const x = shown.pose[0];
+    if (last !== null) {
+      steps++;
+      if (Math.abs((x - last) * hertz - speed) > 0.1 * speed) uneven++;
+    }
+    last = x;
+    behind.push(latest - (x / speed + 6));
+  }
+  check("the robot moves evenly on " + name, uneven / steps < 0.02, uneven + " of " + steps + " steps are off");
+  behind.sort((a, b) => a - b);
+  const typical = behind[Math.floor(behind.length / 2)];
+  check(
+    "and what you see is hardly late",
+    typical < 0.014,
+    (typical * 1000).toFixed(1) + " ms behind the newest report"
+  );
+}
+{
+  const smooth = new SmoothView();
+  const parked: RobotSimView = views[0];
+  const seen = new Set<RobotSimView | null>();
+  for (let i = 0; i < 40; i++) {
+    smooth.add({ ...parked, t: 1 + i * 0.016 }, 5 + i * 0.016);
+    if (i > 5) seen.add(smooth.at(5 + i * 0.016 + 0.004));
+  }
+  check("a field where nothing moves isn't drawn again", seen.size === 1);
+  smooth.add({ ...parked, t: 0.016, pose: [1, 1, 0] }, 6);
+  check("a new robot shows up at once", smooth.at(6)!.pose[0] === 1);
 }
 
 // Ghost
@@ -591,25 +650,50 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
     "...nor for what is slow to load",
     run(new Pace(), 0, 60, (_, t) => (t < 4 ? 700 : t > 20 && t < 22 ? 900 : 12)).join() === "1"
   );
-  const slow = run(new Pace(), 0, 60, (share) => 6 + 40 * share * share);
-  check("a slow one gives up just enough", slow[slow.length - 1] === 0.62, slow.join(" "));
+  const slow = run(new Pace(), 0, 60, (share) => 6 + 20 * share * share);
+  check("a slow one gives up just enough", slow[slow.length - 1] === 0.88, slow.join(" "));
   const slowest = run(new Pace(), 0, 60, () => 700);
-  check("the slowest ends at the last step", slowest[slowest.length - 1] === 0.42, slowest.join(" "));
+  check("the slowest ends at the last step", slowest[slowest.length - 1] === 0.77, slowest.join(" "));
+  check("and is still sharp enough far away", Math.min(...slowest) > 0.75);
   let kept = 0;
   run(new Pace(0, (step) => (kept = step)), 0, 60, () => 60);
   check(
     "...and starts there the next time",
-    new Pace(kept).share === 0.42 && new Pace(99).share === 0.42,
+    new Pace(kept).share === 0.77 && new Pace(99).share === 0.77,
     "step " + kept
   );
   // Near the limit it must not keep switching: that is worse to look at than a soft picture
-  const edge = run(new Pace(), 0, 1200, (share) => 6 + 40 * share * share);
+  const edge = run(new Pace(), 0, 1200, (share) => 6 + 20 * share * share);
   check("it doesn't keep switching", edge.length < 14, edge.length + " changes in 20 min");
   const busy = run(new Pace(), 0, 240, (_, t) => (t < 30 ? 60 : 10));
-  check("after a build it gets sharp again", busy.includes(0.52) && busy[busy.length - 1] === 1, busy.join(" "));
+  check("after a build it gets sharp again", busy.includes(0.77) && busy[busy.length - 1] === 1, busy.join(" "));
   const still = new Pace();
   for (let i = 1; i < 3000; i++) still.drew(i * 33, false);
   check("the idling world doesn't count as slow", still.share === 1);
+
+  /** A 120 Hz screen: how many frames a second it gets after a while. `cost` = how long one takes (ms). */
+  const fast = (pace: Pace, cost: (second: number) => number, from: number, seconds: number) => {
+    let last = from;
+    let frames = 0;
+    for (let now = from; now < from + seconds * 1000; now += 1000 / 120) {
+      if (now - last < Math.max(pace.shortestMs, cost((now - from) / 1000))) continue;
+      last = now;
+      pace.drew(now, true);
+      if (now > from + (seconds - 1) * 1000) frames++;
+    }
+    return frames;
+  };
+  const all = fast(new Pace(), () => 7, 0, 10);
+  check("a fast screen gets all of its frames", all > 115, all + " a second");
+  const uneven = new Pace();
+  const half = fast(uneven, (t) => (Math.floor(t * 120) % 3 === 0 ? 14 : 7), 0, 10);
+  check(
+    "or every other one, if some would come late",
+    Math.abs(half - 60) < 3 && uneven.share === 1,
+    half + " a second"
+  );
+  const again = fast(uneven, () => 7, 10000, 30);
+  check("and all again when there is time for them", again > 115, again + " a second");
 }
 
 // -------------------------------------------------------------------------------------------- Lighter models
