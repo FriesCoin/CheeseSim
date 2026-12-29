@@ -74,6 +74,9 @@ window.host.receive((message) => {
     case "camera":
       field.setCamera(message.data);
       break;
+    case "screen":
+      field.setScreen(message.data);
+      break;
     case "frame-rate":
       field.toggleSpeed();
       break;
@@ -156,7 +159,9 @@ document.addEventListener("drop", (event) => {
 });
 
 function frame(time: number) {
+  const start = performance.now();
   sim.render(time);
+  field.took(performance.now() - start);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

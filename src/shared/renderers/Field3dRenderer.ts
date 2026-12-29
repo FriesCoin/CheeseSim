@@ -52,6 +52,7 @@ export default class Field3dRenderer {
   private spinner: HTMLElement;
   private engine: Field3dRendererImpl | null = null;
   private mode: GraphicsMode | null = null;
+  private hertz = 0;
   private hud: MatchHud;
   /** A saved view, until there is an engine to give it to. */
   private camera: unknown = null;
@@ -86,8 +87,14 @@ export default class Field3dRenderer {
     this.engine?.setFov(fov);
   }
 
-  speed(): { fps: number | null; how: string } | null {
+  speed(): ReturnType<Field3dRendererImpl["speed"]> | null {
     return this.engine?.speed() ?? null;
+  }
+
+  /** How many pictures a second the screen shows. */
+  setScreen(hertz: number) {
+    this.hertz = hertz;
+    this.engine?.setScreen(hertz);
   }
 
   /** A picture to lay on the floor of the field (null = none). */
@@ -106,6 +113,7 @@ export default class Field3dRenderer {
     this.canvas.replaceWith(canvas);
     this.canvas = canvas;
     this.engine = new Field3dRendererImpl(mode, canvas, this.container, this.alert, this.spinner);
+    this.engine.setScreen(this.hertz);
     if (camera !== null) this.engine.restoreState(camera);
   }
 

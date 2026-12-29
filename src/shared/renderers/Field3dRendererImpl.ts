@@ -20,6 +20,7 @@ import ObjectManager from "./field3d/ObjectManager";
 import disposeObject from "./field3d/disposeObject";
 import { FINE } from "./field3d/layers";
 import { LEVELS, chooseLevels } from "./field3d/levels";
+import ChipTimer from "./field3d/look/ChipTimer";
 import Pace from "./field3d/look/Pace";
 import Picture from "./field3d/look/Picture";
 import Shadows from "./field3d/look/Shadows";
@@ -173,6 +174,7 @@ export default class Field3dRendererImpl {
   private surroundings: THREE.WebGLRenderTarget | null = null;
   private lastCanvasSize = "";
   private dots = 0;
+  private timer: ChipTimer;
   private chip: string;
   private lastPeriod = "";
   /** Fields or robots changed since the last frame drawn (a frame can be skipped before it gets to them). */
@@ -209,8 +211,12 @@ export default class Field3dRendererImpl {
     this.renderer = new THREE.WebGLRenderer({
       canvas: canvas,
       powerPreference: mode === "cinematic" ? "high-performance" : mode === "low-power" ? "low-power" : "default",
-      antialias: mode === "low-power" // Picture.ts does it for the others
+      // Picture.ts does both for the others, on a picture of its own
+      antialias: mode === "low-power",
+      depth: mode === "low-power",
+      stencil: false
     });
+    this.timer = new ChipTimer(this.renderer.getContext() as WebGL2RenderingContext);
     this.chip = chipName(this.renderer.getContext());
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.CustomToneMapping; // Our own film
@@ -372,11 +378,17 @@ export default class Field3dRendererImpl {
   }
 
   /** How many frames a second it draws (null = nothing moves, so it needn't), and what draws how much. */
-  speed(): { fps: number | null; how: string } {
+  speed(): { fps: number | null; how: string; chipMs: number | null } {
     return {
       fps: this.pace.fps(performance.now()),
-      how: this.chip + ", " + (this.dots / 1e6).toFixed(1) + " million dots"
+      how: this.chip + ", " + (this.dots / 1e6).toFixed(1) + " million dots, step " + this.pace.now,
+      chipMs: this.timer.ms
     };
+  }
+
+  /** How many pictures a second the screen shows (0 = nobody knows). */
+  setScreen(hertz: number) {
+    this.pace.setGoal(hertz);
   }
 
   /** Switches the selected camera. */
@@ -965,13 +977,16 @@ export default class Field3dRendererImpl {
     };
     if (this.field !== null) chooseLevels(this.field.children, LEVELS[this.mode], seen);
     for (const { manager } of this.objectManagers) manager.look(seen);
+    this.timer.begin();
     if (this.picture === null) {
       this.renderer.render(this.scene, this.camera);
+      this.timer.end();
       return;
     }
     // Nothing on the field moves while the world idles: its shadows are still good
     if (!still) this.shadows?.draw(this.world.backdrop);
     this.picture.render(this.scene, this.camera, share, this.pace.corners, this.pace.samples);
+    this.timer.end();
   }
 
   /** Is it time to draw a frame just because the world is alive? */

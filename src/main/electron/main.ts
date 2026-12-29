@@ -40,8 +40,9 @@ const CREDITS =
 const WINDOW_COLORS = { dark: "#1a1228", light: "#e7dcf5" };
 const MAC = process.platform === "darwin";
 
-// A computer with two graphics chips starts apps on the weak one unless they ask for the other
-if (getPreferences().graphics !== "low-power") app.commandLine.appendSwitch("force_high_performance_gpu");
+// A computer with two graphics chips starts apps on the weak one unless they ask for the other. (An Apple chip is only one)
+if (getPreferences().graphics !== "low-power" && !(MAC && process.arch === "arm64"))
+  app.commandLine.appendSwitch("force_high_performance_gpu");
 // Chromium draws without the graphics card if it isn't sure about its driver. That is slower than any driver
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
 
@@ -113,6 +114,7 @@ function createWindow() {
   });
   for (const event of ["minimize", "hide"] as const) window.on(event as "hide", () => send(window, "hidden", true));
   for (const event of ["restore", "show"] as const) window.on(event as "show", () => send(window, "hidden", false));
+  window.on("moved", sendScreen);
   window.on("enter-full-screen", () => send(window, "fullscreen", true));
   window.on("leave-full-screen", () => send(window, "fullscreen", false));
   // A reload starts over: the page builds its robot again
@@ -121,6 +123,11 @@ function createWindow() {
   });
   openLinksInBrowser(window);
   window.loadFile(path.join(APP_ROOT, "www", "hub.html"));
+}
+
+/** How many pictures a second the screen shows that the window is on. */
+function sendScreen() {
+  if (main !== null) send(main, "screen", screen.getDisplayMatching(main.getBounds()).displayFrequency);
 }
 
 /** An Intel version on an Apple chip is translated while it runs: many times slower, and nothing else says so. */
@@ -174,6 +181,7 @@ ipcMain.on("ready", (event) => {
   send(main, "assets", loadAssets());
   send(main, "match-sounds", readMatchSounds());
   send(main, "fullscreen", main.isFullScreen());
+  sendScreen();
 });
 
 ipcMain.on("to-main", (event, message: Envelope<ToMain>) => {

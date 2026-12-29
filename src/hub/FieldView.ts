@@ -57,6 +57,9 @@ export default class FieldView {
   private showSpeed = localStorage.getItem(SPEED_KEY) === "on";
   private isSlow = false;
   private speedChangedAt = 0;
+  private hertz = 0;
+  /** How long the page itself works on a frame (ms). */
+  private pageMs = 0;
   /** What the last frame was drawn from: an unchanged robot isn't worked out again. */
   private last: { inputs: unknown[]; command: ReturnType<typeof drawField> } | null = null;
 
@@ -110,6 +113,16 @@ export default class FieldView {
     this.field.setFov(fov);
   }
 
+  setScreen(hertz: number) {
+    this.hertz = hertz;
+    this.field.setScreen(hertz);
+  }
+
+  took(ms: number) {
+    // (The longest ones count: most frames there is nothing to do)
+    this.pageMs = Math.max(ms, this.pageMs * 0.98);
+  }
+
   toggleSpeed() {
     this.showSpeed = !this.showSpeed;
     localStorage.setItem(SPEED_KEY, this.showSpeed ? "on" : "off");
@@ -125,7 +138,9 @@ export default class FieldView {
       this.speedChangedAt = now;
     }
     if (!this.isSlow && !this.showSpeed) return [];
-    return [Math.round(fps) + " frames a second (" + speed.how + ")"];
+    const parts = [speed.how, "screen " + this.hertz + " Hz", "page " + this.pageMs.toFixed(1) + " ms"];
+    if (speed.chipMs !== null) parts.push("chip " + speed.chipMs.toFixed(1) + " ms");
+    return [Math.round(fps) + " frames a second (" + parts.join(", ") + ")"];
   }
 
   render(

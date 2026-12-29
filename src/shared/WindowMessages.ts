@@ -50,6 +50,8 @@ export type ToWindow = {
   "sim-cad": string;
   camera: number;
   fov: number;
+  /** How many pictures a second the screen shows (Hz). */
+  screen: number;
   /** Shows or hides how many frames a second it draws. */
   "frame-rate": null;
 };

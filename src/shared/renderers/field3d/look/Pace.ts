@@ -14,10 +14,13 @@ const STEPS = [
   { share: 0.88, corners: false, samples: 4 },
   { share: 0.77, corners: false, samples: 4 }
 ];
-/** Slower than this (ms a frame, about 45 a second) is too slow to drive with. */
+/** Slower than this (ms a frame, about 45 a second) is too slow to drive with, if nobody knows the screen. */
 const SLOW_MS = 22;
+/** Else it has to be this many frames a second, or all the screen shows. A little less is all right. */
+const GOAL = 90;
+const ALMOST = 1.15;
 /** This much of it in a row (ms) before giving something up. */
-const PATIENCE_MS = 1200;
+const PATIENCE_MS = 900;
 /** It judges by the last frames: at least and at most this many. */
 const FEWEST = 12;
 const MOST = 40;
@@ -62,6 +65,7 @@ export default class Pace {
   private late = 0;
   private quickAt = 0;
   private wait = QUICK_AGAIN_MS;
+  private slowMs = SLOW_MS;
 
   /**
    * @param start The step this computer ended on last time.
@@ -72,6 +76,16 @@ export default class Pace {
     private keep: (step: number) => void = () => {}
   ) {
     this.step = Math.max(0, Math.min(STEPS.length - 1, Math.floor(start) || 0));
+  }
+
+  /** @param hertz How many pictures a second the screen shows (0 = nobody knows). */
+  setGoal(hertz: number) {
+    this.slowMs = hertz < 20 ? SLOW_MS : (1000 / Math.min(GOAL, hertz)) * ALMOST;
+  }
+
+  /** How many things it has given up. */
+  get now(): number {
+    return this.step;
   }
 
   /** How much smaller than the window the picture is drawn. */
@@ -115,7 +129,7 @@ export default class Pace {
     if (!this.quick && nowMs > this.quickAt) {
       this.quick = true;
       this.late = 0;
-    } else if (this.quick && inARow) {
+    } else if (this.quick && inARow && (this.step === STEPS.length - 1 || nowMs < this.notDown)) {
       // Four good ones make up for a late one
       this.late = Math.max(0, this.late + (gap > LATE_MS ? 1 : -0.25));
       if (this.late > MOST_LATE) {
@@ -130,7 +144,7 @@ export default class Pace {
     if (this.gaps.length < FEWEST) return;
     if (this.gaps.length > MOST) this.gaps.shift();
     const usual = this.usual();
-    if (usual > SLOW_MS) {
+    if (usual > this.slowMs) {
       this.slowFor += gap;
       this.fastFor = 0;
     } else {
