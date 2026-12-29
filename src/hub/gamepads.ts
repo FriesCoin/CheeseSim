@@ -158,7 +158,7 @@ export default class Gamepads {
   private keyboardDrives(event: KeyboardEvent): boolean {
     const target = event.target instanceof HTMLElement ? event.target : null;
     if (target?.closest("input:not([type=checkbox]), select, textarea, [role=dialog]")) return false;
-    if (event.code === "Enter" && target?.closest("button")) return false;
+    if (event.code === "Enter" && target?.closest("button, summary")) return false;
     return this.controllers().length === 0;
   }
 

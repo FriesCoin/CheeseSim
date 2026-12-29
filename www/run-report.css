@@ -299,9 +299,20 @@
 
 #run-tools {
   display: flex;
+  justify-content: safe flex-end;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  /* What doesn't fit in a small window can be scrolled to. (The padding is for the ring around what has the focus) */
+  margin: -6px -5px;
+  padding: 6px 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#run-tools > *,
+#layout {
+  flex: none;
 }
 
 #top #run-tools button {
@@ -342,14 +353,30 @@
   accent-color: var(--cs-pick);
 }
 
-@media (max-width: 1000px) {
-  #run-tools {
-    flex: 1;
-    justify-content: flex-end;
+/* (Its width without the room for the window's own buttons) */
+#top {
+  container: top / inline-size;
+}
+
+/* Less room: narrower buttons, and with the dashboard's among them no slider (the loudspeaker still turns the sound off) */
+@container top (max-width: 1130px) {
+  #layout:not([hidden]) ~ #run-tools .volume input {
+    display: none;
   }
 
+  #layout > button,
+  #top #layout:not([hidden]) ~ #run-tools :is(.segmented > button, [data-tool]:not([data-tool="mute"])) {
+    padding-inline: 7px;
+  }
+}
+
+@container top (max-width: 980px) {
   #run-tools .volume input {
     width: 48px;
+  }
+
+  #top #run-tools :is(.segmented > button, [data-tool]:not([data-tool="mute"])) {
+    padding-inline: 7px;
   }
 }
 

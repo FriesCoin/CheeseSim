@@ -781,6 +781,12 @@ export default class DriveSim {
   /** Connects the panel in hub.html: every [data-el] in it is `this.el[name]`. */
   private buildSide() {
     this.side.querySelectorAll<HTMLElement>("[data-el]").forEach((e) => (this.el[e.dataset.el!] = e));
+    // Scrolling on with the pointer over the number you just typed would change it
+    this.side.addEventListener(
+      "wheel",
+      ({ target }) => target instanceof HTMLInputElement && target.type === "number" && target.blur(),
+      { passive: true }
+    );
     this.side.querySelectorAll<HTMLElement>("[data-page]").forEach((b) =>
       b.addEventListener("click", () => {
         this.page = b.dataset.page as typeof this.page;
