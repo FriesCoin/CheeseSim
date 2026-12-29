@@ -21,6 +21,7 @@ import {
 } from "electron";
 import fs from "fs";
 import path from "path";
+import { version as VERSION } from "../../../package.json";
 import type Preferences from "../../shared/Preferences";
 import type { Envelope, ToMain } from "../../shared/WindowMessages";
 import { APP_ROOT, RESOURCES, WINDOW_FILENAME, WINDOW_ICON } from "./ElectronConstants";
@@ -181,7 +182,7 @@ function openGuide() {
 
 ipcMain.on("ready", (event) => {
   if (main === null || event.sender !== main.webContents) return;
-  send(main, "version", app.getVersion());
+  send(main, "version", VERSION);
   send(main, "preferences", getPreferences());
   send(main, "assets", loadAssets());
   send(main, "match-sounds", readMatchSounds());
@@ -443,7 +444,7 @@ function showAbout() {
   dialog.showMessageBox({
     type: "info",
     title: "About",
-    message: "CheeseSim " + app.getVersion(),
+    message: "CheeseSim " + VERSION,
     detail:
       CREDITS +
       "\n\nElectron " +
