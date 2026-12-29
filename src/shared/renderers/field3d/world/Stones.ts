@@ -158,8 +158,8 @@ export default class Stones {
     const big = Array.from({ length: 5 }, () => makeLump(random, 6));
     const small = Array.from({ length: 3 }, () => makeLump(random, 2, 4));
     const own = makeRandom(5);
-    const tiny = Array.from({ length: 3 }, () => makeLump(own, 1, 4));
-    const grains = Array.from({ length: 3 }, () => makeLump(own, 0, 0));
+    const tiny = Array.from({ length: 2 }, () => makeLump(own, 1, 4));
+    const grains = [makeLump(own, 0, 0)];
     const farther = Array.from({ length: 5 }, () => makeLump(own, 4));
     const distant = Array.from({ length: 5 }, () => makeLump(own, 3));
     const turned = () => new THREE.Euler(random() * 0.7 - 0.35, random() * 0.7 - 0.35, random() * 6.283);
@@ -286,7 +286,7 @@ export default class Stones {
     this.materials.push(material);
     const matrix = new THREE.Matrix4();
     kinds.forEach((geometry, kind) => {
-      const mine = placed.filter((p) => p.kind === kind && which(p));
+      const mine = placed.filter((p) => p.kind % kinds.length === kind && which(p));
       if (mine.length === 0) return;
       const mesh = new THREE.InstancedMesh(geometry, material, mine.length);
       mine.forEach(({ x, y, z, size, turn }, i) =>

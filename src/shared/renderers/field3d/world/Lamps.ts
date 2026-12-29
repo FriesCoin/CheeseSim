@@ -94,8 +94,12 @@ export default class Lamps {
     this.pixels.value = pixels;
     for (const end of ["red", "blue"] as const)
       for (const material of this.ends[end]) material.color.copy(END[end]).multiplyScalar(0.8 + show[end]);
-    this.flash.value.setRGB(0, 0, 0).add(END.red.clone().multiplyScalar(show.red));
-    this.flash.value.add(END.blue.clone().multiplyScalar(show.blue));
+    const { red, blue } = END;
+    this.flash.value.setRGB(
+      red.r * show.red + blue.r * show.blue,
+      red.g * show.red + blue.g * show.blue,
+      red.b * show.red + blue.b * show.blue
+    );
     camera.getWorldPosition(this.camera);
     this.group.worldToLocal(this.camera);
     for (const { group, normal, reach } of this.sides) {

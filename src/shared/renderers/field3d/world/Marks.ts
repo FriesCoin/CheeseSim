@@ -46,7 +46,7 @@ function draw(): THREE.CanvasTexture {
   ctx.fillStyle = gray(156);
   sole(7);
   ctx.filter = "blur(2px)";
-  ctx.fillStyle = gray(52);
+  ctx.fillStyle = gray(56);
   sole(0);
   ctx.save();
   ctx.beginPath();
@@ -54,8 +54,8 @@ function draw(): THREE.CanvasTexture {
   ctx.ellipse(54, 198, 19, 31, 0, 0, 7);
   ctx.clip();
   ctx.filter = "blur(1px)";
-  ctx.strokeStyle = gray(104);
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = gray(82);
+  ctx.lineWidth = 5;
   for (let y = 34; y < 236; y += 17) {
     ctx.beginPath();
     ctx.moveTo(18, y + 5);
@@ -291,6 +291,21 @@ export default class Marks {
       random,
       0.8
     );
+    // In front of the audience, to have a look at the robots
+    walk(
+      strips,
+      [
+        [-3.7, -2.5],
+        [-2.0, -2.8],
+        [0.1, -2.65],
+        [2.1, -2.85],
+        [3.8, -2.3]
+      ],
+      random,
+      0.9
+    );
+    wait(strips, [-1.3, -2.85], Math.PI / 2, random, 3);
+    wait(strips, [1.2, -2.8], Math.PI / 2 + 0.2, random, 2);
     wait(strips, [-3.3, 0.1], 0, random);
     wait(strips, [3.3, 0], Math.PI, random);
     wait(strips, [5.1, 5.0], PIT_LOOK, random, 3);

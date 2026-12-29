@@ -351,7 +351,10 @@ export default class Shop {
         parts.ball(fruit[i].map((c) => Math.min(1, c * shade)) as Color, at, [r, r * 0.95, r], 8);
       }
       // A price on a stick
-      lights.box([0.95, 0.86, 0.62], [u + 0.27, u + 0.41], [v + 0.13, v + 0.22], [w + 0.13, w + 0.134]);
+      const [x, y, wide, high] = CELLS.prices;
+      const card: Cell = [x + (col * wide) / 3, y + (row * high) / 2, wide / 3, high / 2];
+      lights.sheet(card, [u + 0.24, u + 0.44], [v + 0.13, v + 0.211], w + 0.134, [0.95, 0.9, 0.8]);
+      lights.box([0.5, 0.45, 0.36], [u + 0.24, u + 0.44], [v + 0.13, v + 0.211], [w + 0.13, w + 0.133]);
       parts.rod(WOODEN, [u + 0.34, v, w + 0.128], [u + 0.34, v + 0.14, w + 0.128], 0.005, 4);
     }
     for (const u of [-2.28, -0.18]) {
@@ -572,8 +575,18 @@ export default class Shop {
         const width = 0.09 + 0.08 * random();
         const color = colors[Math.floor(random() * colors.length)];
         const tall = small + 0.14 * random();
-        for (let k = 0; k < 1 + Math.floor(random() * high); k++)
-          thing(color, [u, u + width], [floor + k * (tall + 0.006), floor + k * (tall + 0.006) + tall], w);
+        const label = colors[Math.floor(random() * colors.length)];
+        for (let k = 0; k < 1 + Math.floor(random() * high); k++) {
+          const v = floor + k * (tall + 0.006);
+          thing(color, [u, u + width], [v, v + tall], w);
+          lights.sheet(
+            null,
+            [u + 0.01, u + width - 0.01],
+            [v + tall * 0.32, v + tall * 0.7],
+            w[1] + 0.002,
+            dim(label, 0.85)
+          );
+        }
         u += width + 0.03 + 0.1 * random();
       }
     };

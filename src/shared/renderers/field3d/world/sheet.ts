@@ -26,6 +26,7 @@ export const CELLS = {
   laptop: [1032, 640, 200, 104],
   number: [1240, 640, 296, 104],
   label: [1544, 640, 104, 104],
+  prices: [1656, 640, 384, 104],
   wall: [0, 752, 640, 268],
   /** (On its side: its top is to the right.) */
   board: [648, 752, 416, 256]
@@ -314,6 +315,15 @@ const PAINT: Record<keyof typeof CELLS, Paint> = {
     ctx.arc(w / 2, w / 2, w * 0.44, 0, 7);
     ctx.fill();
     sandwich(ctx, w / 2, w / 2, 0.36);
+  },
+  prices: (ctx, w, h) => {
+    ctx.fillStyle = "#fff4d2";
+    ctx.fillRect(0, 0, w, h);
+    ctx.textBaseline = "middle";
+    ["Oranges", "Apples", "Lemons", "Limes", "Peaches", "Plums"].forEach((name, i) => {
+      const [x, y] = [((i % 3) + 0.5) * (w / 3), (Math.floor(i / 3) + 0.5) * (h / 2)];
+      center(ctx, name, x, y + 1, uiFont(25, 800), i % 2 === 0 ? "#b3301f" : "#1f4a34");
+    });
   },
   laptop: (ctx, w, h) => {
     const own = makeRandom(12);
