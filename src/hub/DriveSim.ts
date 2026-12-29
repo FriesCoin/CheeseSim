@@ -331,12 +331,13 @@ export default class DriveSim {
     });
     this.hardware.build();
     new ShotPanel(this.el.shots, () => this.config.setup);
-    this.repeatPanel = new RepeatPanel(this.el.repeat, this.repeat, (count) => {
+    const test = (count: number) => {
       this.sendEdits();
       this.repeat.begin(count, this.startPose());
       this.sendOthers();
       this.refreshSide();
-    });
+    };
+    this.repeatPanel = new RepeatPanel(this.el.repeat, this.repeat, test, () => this.stopOpMode());
     this.angles = new AnglesPanel(this.el.angles, () => {
       const { shooter } = this.config.setup.balls;
       shooter.back = !shooter.back;

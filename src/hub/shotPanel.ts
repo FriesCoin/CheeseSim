@@ -114,7 +114,12 @@ export default class ShotPanel {
     };
     const hood = shots.some((s) => s.hood !== null);
     const head = line(["Inches", "Ticks/s", ...(hood ? ["Hood", "Servo"] : []), "Room"], "th");
+    head.children[0].setAttribute(
+      "title",
+      "From the turret (or the middle of a robot without one) to the opening of your CELL, along the floor"
+    );
     head.children[1].setAttribute("title", motor);
+    head.lastElementChild!.setAttribute("title", "How far off the flywheel's speed may be: the ball still goes in");
     if (hood && servoName !== null) head.children[3].setAttribute("title", servoName);
     for (const s of shots) {
       const row = line(
