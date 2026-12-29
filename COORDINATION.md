@@ -20,7 +20,7 @@ CLAUDE.md for the whole app now, with a part for each of your features**. Correc
 
 **Session C** (wrote `RunStats`, `RunRecorder`, `SoundCues` / `simSound`). Done and on main: replay, ghost, report with a shot map, sounds,
 camera views, the field drawn in code (`BiobuzzField.ts`, `HiveManager.ts`), frame rate.
-C, 22:58: a Limelight now finds the HIVEs' AprilTags (`robotsim/TagVision.ts`). Next: a check of the whole app after everyone's changes.
+C, 22:58: a Limelight now finds the HIVEs' AprilTags (`robotsim/TagVision.ts`). Whole app checked after everyone's changes: a full match, report, replay and start-up work. Nothing of mine is half-finished.
 
 **Session B** (this file's author). On main and tested (`npm run test:match`): match runner, referee, human player and NECTAR,
 build on save, "Test an autonomous". `test/standin/` is a robot without Java: with
