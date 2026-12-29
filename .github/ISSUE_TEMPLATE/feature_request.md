@@ -1,6 +1,6 @@
 ---
 name: Idea
-about: Something CheeseScope should do
+about: Something CheeseSim should do
 title: ""
 labels: enhancement
 assignees: ""
@@ -8,4 +8,4 @@ assignees: ""
 
 **What are you trying to do?**
 
-**What should CheeseScope do?**
+**What should CheeseSim do?**

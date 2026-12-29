@@ -8,7 +8,7 @@
 
 /** Everything a stack trace goes through on the way to the team's code. */
 const NOT_THEIRS =
-  /^(java|javax|jdk|sun|kotlin|kotlinx|android|com\.(qualcomm|acmerobotics|bylazar|google|pedropathing|seattlesolvers)|org\.(cheesescope|firstinspires\.ftc\.(?!teamcode)))\b/;
+  /^(java|javax|jdk|sun|kotlin|kotlinx|android|com\.(qualcomm|acmerobotics|bylazar|google|pedropathing|seattlesolvers)|org\.(cheesesim|firstinspires\.ftc\.(?!teamcode)))\b/;
 
 export type CodeLine = { file: string; line: number };
 

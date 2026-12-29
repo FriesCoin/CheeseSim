@@ -7,7 +7,7 @@
 */
 
 /*
-  CheeseScope's colors, type and shapes. Every window gets this file through global.css; canvas and WebGL code reads
+  CheeseSim's colors, type and shapes. Every window gets this file through global.css; canvas and WebGL code reads
   the same values through src/shared/themeColors.ts. Re-brand here, not in the other style sheets.
 
   Each team color has one job:

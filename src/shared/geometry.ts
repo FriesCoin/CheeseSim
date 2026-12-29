@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 import * as THREE from "three";
-import type { Config3d_Rotation } from "./CheeseScopeAssets";
+import type { Config3d_Rotation } from "./CheeseSimAssets";
 
 /** Meters (x, y, z). */
 export type Translation3d = [number, number, number];

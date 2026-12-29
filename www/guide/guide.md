@@ -1,7 +1,7 @@
-# How to Use CheeseScope
+# How to Use CheeseSim
 
-CheeseScope runs **your own robot code** on a simulated robot, on this season's field. Nothing in your code changes, and
-CheeseScope doesn't know what any button does: only your code does. If your code doesn't map a button, nothing happens, just
+CheeseSim runs **your own robot code** on a simulated robot, on this season's field. Nothing in your code changes, and
+CheeseSim doesn't know what any button does: only your code does. If your code doesn't map a button, nothing happens, just
 like on the real robot.
 
 **In this guide:** [Start](#start) · [Play a match](#match) · [Drive](#drive) · [Dashboards](#dashboards) ·
@@ -12,10 +12,10 @@ like on the real robot.
 
 ## Start
 
-**You need** your robot project on this computer, and **Android Studio**: CheeseScope uses its Java to build your code.
+**You need** your robot project on this computer, and **Android Studio**: CheeseSim uses its Java to build your code.
 
 1. Under **Robot code**, press **Choose project…** and pick the folder you open in Android Studio (the one with `gradlew` in
-   it). You can also drop the folder on the window. CheeseScope picks a project by itself if it finds one.
+   it). You can also drop the folder on the window. CheeseSim picks a project by itself if it finds one.
 2. Press **Build**. The first time takes a few minutes. If your code has a mistake, the error shows here.
 3. Check the **Hardware** page: the robot there has to be yours, or your code won't find its motors.
    [How to set it up](#hardware).
@@ -24,7 +24,7 @@ like on the real robot.
 Hardware page starts with.
 
 With **Build again when I save my code** ticked, saving in Android Studio is enough from then on, and your code loads by itself when
-you open CheeseScope. While an OpMode runs, new code waits until it ends.
+you open CheeseSim. While an OpMode runs, new code waits until it ends.
 
 <a id="match"></a>
 
@@ -48,7 +48,7 @@ when you close the app.
 **The match clock** sounds as at an event: 3, 2, 1 and a cavalry charge, three buzzers when AUTO ends, "pick up your controllers", three
 bells for TELEOP, a chime at one minute, a train whistle at 20 seconds and the long buzzer. The only other sounds are a thump when your robot shoots and a pop when it picks up a ball. **To use another
 recording** (an .mp3 of a match timer, for example), drop it on the window. It has to be a whole match, quiet between the sounds, and
-CheeseScope finds each sound in it. To go back, or to use single sounds, choose gear → **Match Sounds Folder**: the README in it has the names. The slider in the top bar sets how loud it is.
+CheeseSim finds each sound in it. To go back, or to use single sounds, choose gear → **Match Sounds Folder**: the README in it has the names. The slider in the top bar sets how loud it is.
 
 Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page.
 
@@ -220,7 +220,7 @@ If it says the CAD is one solid piece, export it from your CAD program again as 
 
 ## The field's CAD
 
-CheeseScope draws the field itself. If you have FIRST's own model of it, use that: press **Import field CAD…** on the Drive page and
+CheeseSim draws the field itself. If you have FIRST's own model of it, use that: press **Import field CAD…** on the Drive page and
 choose **`config.json`** and **all the `.glb` files** together. You can also drop them on the window. You do this once per computer.
 The HIVEs tip in it like the real ones.
 

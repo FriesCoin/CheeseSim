@@ -692,6 +692,13 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   for (let i = 1; i < 3000; i++) still.drew(i * 33, false);
   check("the idling world doesn't count as slow", still.share === 1);
 
+  const inMatch = new Pace();
+  inMatch.hold(true);
+  const steady = run(inMatch, 0, 60, () => 45);
+  check("in a match the picture doesn't change, however slow it is", steady.join() === "1", steady.join(" "));
+  inMatch.hold(false);
+  check("the next one gets a step less", inMatch.share < 1, String(inMatch.share));
+
   const goal = new Pace();
   goal.setGoal(120);
   const eager = run(goal, 0, 60, (share) => 6 + 8 * share * share, 120);

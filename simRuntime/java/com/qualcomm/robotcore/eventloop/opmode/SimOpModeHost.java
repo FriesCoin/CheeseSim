@@ -10,7 +10,7 @@ import com.qualcomm.robotcore.hardware.*;
 import com.qualcomm.robotcore.robocol.TelemetryMessage;
 import java.util.*;
 import java.util.concurrent.*;
-import org.cheesescope.sim.rt.Link;
+import org.cheesesim.sim.rt.Link;
 import org.firstinspires.ftc.robotcore.internal.opmode.OpModeServices;
 
 /**

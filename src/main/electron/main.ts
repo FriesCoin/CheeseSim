@@ -85,7 +85,7 @@ function createWindow() {
   const { maximized, ...bounds } = lastBounds();
   const window = new BrowserWindow({
     ...bounds,
-    title: "CheeseScope",
+    title: "CheeseSim",
     minWidth: 820,
     minHeight: 520,
     show: false,
@@ -136,7 +136,7 @@ function sendScreen() {
 function tellIntelVersion() {
   dialog.showMessageBox({
     type: "warning",
-    message: "CheeseScope runs slowly: this is the version for Intel Macs",
+    message: "CheeseSim runs slowly: this is the version for Intel Macs",
     detail: app.isPackaged
       ? "Your Mac has an Apple chip (M1 or newer). Get the version for Apple chips, and it will be much faster."
       : "Your Mac has an Apple chip (M1 or newer), but its Node.js is for Intel. Install Node.js for Apple chips from " +
@@ -162,7 +162,7 @@ function openGuide() {
     return;
   }
   guide = new BrowserWindow({
-    title: "How to use CheeseScope",
+    title: "How to use CheeseSim",
     width: 860,
     height: 820,
     minWidth: 480,
@@ -309,11 +309,11 @@ const soundsItem = (): MenuItemConstructorOptions => ({
   }
 });
 const guideItem = (): MenuItemConstructorOptions => ({
-  label: "How to Use CheeseScope",
+  label: "How to Use CheeseSim",
   accelerator: "F1",
   click: openGuide
 });
-const aboutItem = (): MenuItemConstructorOptions => ({ label: "About CheeseScope", click: showAbout });
+const aboutItem = (): MenuItemConstructorOptions => ({ label: "About CheeseSim", click: showAbout });
 
 /** The gear in the top bar. */
 function settingsMenu(): MenuItemConstructorOptions[] {
@@ -427,7 +427,7 @@ function showAbout() {
   dialog.showMessageBox({
     type: "info",
     title: "About",
-    message: "CheeseScope " + app.getVersion(),
+    message: "CheeseSim " + app.getVersion(),
     detail:
       CREDITS +
       "\n\nElectron " +
@@ -443,7 +443,7 @@ function showAbout() {
 
 // ------------------------------------------------------------------------------------------------ Start
 
-app.setName("CheeseScope");
+app.setName("CheeseSim");
 // The simulated robot's web servers can only be open once
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

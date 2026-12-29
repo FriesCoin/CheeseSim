@@ -7,7 +7,7 @@
 import CameraControls from "camera-controls";
 import * as THREE from "three";
 import WorkerManager from "../../hub/WorkerManager";
-import { CheeseScopeAssets, Config3dField, DRAWN_FIELD } from "../CheeseScopeAssets";
+import { CheeseSimAssets, Config3dField, DRAWN_FIELD } from "../CheeseSimAssets";
 import type { GraphicsMode } from "../Preferences";
 import { rotation3dToQuaternion, rotationSequenceToQuaternion } from "../geometry";
 import { totalPoints } from "../physics/FieldScore";
@@ -192,7 +192,7 @@ export default class Field3dRendererImpl {
   private lastDevicePixelRatio: number | null = null;
   private lastIsDark: boolean | null = null;
   private lastCommand: Field3dCommand | null = null;
-  private lastAssets: CheeseScopeAssets | null = null;
+  private lastAssets: CheeseSimAssets | null = null;
   lastFieldId: string = "";
   private keysPressed: Set<string> = new Set();
 
@@ -603,7 +603,7 @@ export default class Field3dRendererImpl {
     let isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     // The page replaces the command and the assets when they change, so it is enough to see whether they are the same objects
     const newAssets = window.assets !== this.lastAssets;
-    const changed = (key: keyof CheeseScopeAssets) =>
+    const changed = (key: keyof CheeseSimAssets) =>
       newAssets && JSON.stringify(window.assets?.[key]) !== JSON.stringify(this.lastAssets?.[key]);
     if (changed("field3ds")) this.newFieldAssets = true;
     if (changed("robots")) this.newRobotAssets = true;

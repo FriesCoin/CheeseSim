@@ -1,6 +1,6 @@
 # CLAUDE.md: developer guide
 
-**CheeseScope** is the app of **FTC Team 11997 Chopped Cheese in Space**. It does one thing: it runs a team's own robot code on a
+**CheeseSim** (called CheeseScope until December 29, 2026) is the app of **FTC Team 11997 Chopped Cheese in Space**. It does one thing: it runs a team's own robot code on a
 simulated robot, on this season's field (BIOBUZZ, 2026-27). It is a modified SolversScope (FTC 23511 Seattle Solvers), which is built on
 AdvantageScope (Littleton Robotics). **Keep both credits** (README, About box, `LICENSE`, file headers): the license requires them.
 The old, much larger app is in the history at `27cd264`.
@@ -24,7 +24,7 @@ npm run format
 
 ## Rules without exceptions
 
-1. **No built-in controls or robot behaviors.** The robot does only what the team's code maps. CheeseScope is the world, not the robot.
+1. **No built-in controls or robot behaviors.** The robot does only what the team's code maps. CheeseSim is the world, not the robot.
 2. **Never commit FIRST's CAD, artwork or manual** (`lite/static/bundledAssets`, `www/textures/biobuzz-sign.webp`: gitignored), installers, keys or tokens.
    Rules from the manual are written in our own words.
 3. **Never guess a motor or servo model** from a configuration file: it only names the brand. An imported one doesn't turn until its model is picked.
@@ -39,7 +39,7 @@ window (src/hub, www)  <- WindowMessages ->  main process (src/main/electron)  <
 page, 3D field, sound                        files, dialogs, menus                  physics every 0.25 ms, Gradle, clock                      the team's code on the real FTC SDK
 ```
 
-- **`src/main/robotSim/RobotSimHost.ts`** (no Electron) builds the project with its own Gradle wrapper plus `simRuntime/cheesescope.init.gradle`,
+- **`src/main/robotSim/RobotSimHost.ts`** (no Electron) builds the project with its own Gradle wrapper plus `simRuntime/cheesesim.init.gradle`,
   compiles `simRuntime/java` against that project's SDK (kept until either changes), starts it and steps the robot in real time.
   `buildCache.ts` skips Gradle when no file of the project changed.
 - **`simRuntime/java`** plays the Robot Controller app: hubs are emulated at `LynxUsbDevice`, I2C chips at register level. `SimClassLoader` changes
@@ -99,7 +99,8 @@ page, 3D field, sound                        files, dialogs, menus              
 - **Measured, so don't "fix" them:** drive motors are 312 RPM 1:1 (65.3 in/s on the real robot; the CAD notes' 12.2:1 is wrong). the ready-made robot's hood
   (tilted 12 to 29 deg) and `efficiency` 0.62 fit the code's own SHOT_MAP. HIVE: 8 POLLEN tip it, 7 don't, 3 NECTAR + 3 POLLEN do. `test:sim` checks all of these.
 - **CELLs count only through their mouth,** and balls bounce off the trays (`hiveSolids`). Test shots from in front of a mouth.
-- **Kept names:** the browser storage key `solversscope.robotSimSetup` holds people's robots, and `carryOver.ts` reads the old `SolversScope` folder once.
+- **Kept names:** the browser storage keys `solversscope.robotSimSetup` (people's robots) and `cheesescope.…` (everything else they saved). `carryOver.ts` reads the old `CheeseScope` or
+  `SolversScope` settings folder once. The repository is still called SolversScope.
 - TypeScript strict, Prettier with 120 columns. New files start with `Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space` and the same license lines;
   files that came from the others keep their header.
 

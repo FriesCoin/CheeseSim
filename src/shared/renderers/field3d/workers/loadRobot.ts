@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { Config3dRobot } from "../../../CheeseScopeAssets";
+import { Config3dRobot } from "../../../CheeseSimAssets";
 import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import optimizeGeometries from "../OptimizeGeometries";

@@ -13,8 +13,11 @@ import { carryOver } from "./carryOver";
 // has to happen before anything reads userData, which is why it is up here.
 // (--user-data-dir gives a dev run its own folder, so a test never touches your settings)
 if (!app.commandLine.hasSwitch("user-data-dir")) {
-  if (!app.isPackaged) app.setPath("userData", path.join(app.getPath("appData"), "CheeseScope"));
-  carryOver(path.join(app.getPath("appData"), "SolversScope"), app.getPath("userData"));
+  if (!app.isPackaged) app.setPath("userData", path.join(app.getPath("appData"), "CheeseSim"));
+  carryOver(
+    ["CheeseScope", "SolversScope"].map((name) => path.join(app.getPath("appData"), name)),
+    app.getPath("userData")
+  );
 }
 
 export const APP_ROOT = path.join(__dirname, "..");

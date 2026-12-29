@@ -271,7 +271,7 @@ class Model {
 
   write(file: string) {
     const json: Record<string, any> = {
-      asset: { version: "2.0", generator: "CheeseScope tools/robot/dress.ts" },
+      asset: { version: "2.0", generator: "CheeseSim tools/robot/dress.ts" },
       scene: 0,
       scenes: [{ nodes: [] as number[] }],
       nodes: [],

@@ -242,7 +242,7 @@ export function shotTableJava({ shots, motor, servoName }: ShotTable): string {
     motor +
     " ticks/s" +
     (hood ? ", " + servoName + " position" : "") +
-    "\n    // From CheeseScope's Find shots: check a few on the robot and correct them\n" +
+    "\n    // From CheeseSim's Find shots: check a few on the robot and correct them\n" +
     "    public static final double[][] SHOTS = {\n" +
     lines.join(",\n") +
     "\n    };\n"

@@ -7,7 +7,7 @@
 
 import fs from "fs";
 import path from "path";
-import { CheeseScopeAssets } from "../../shared/CheeseScopeAssets";
+import { CheeseSimAssets } from "../../shared/CheeseSimAssets";
 import { parseField, parseRobot, sortAssets } from "../assetUtil";
 import { BUNDLED_ASSETS, FIELD_ASSETS, USER_ASSETS } from "./ElectronConstants";
 import { getPreferences } from "./settings";
@@ -27,8 +27,8 @@ export function getUserAssetsPath() {
 }
 
 /** Finds every field and robot model: yours first, then the ones that come with the app. */
-export function loadAssets(): CheeseScopeAssets {
-  const assets: CheeseScopeAssets = { field3ds: [], robots: [] };
+export function loadAssets(): CheeseSimAssets {
+  const assets: CheeseSimAssets = { field3ds: [], robots: [] };
   for (const parent of [getUserAssetsPath(), BUNDLED_ASSETS, FIELD_ASSETS]) {
     if (!fs.existsSync(parent)) continue;
     for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {

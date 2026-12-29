@@ -1,7 +1,7 @@
 {
-  "name": "cheesescope",
-  "productName": "CheeseScope",
-  "version": "1.3.0",
+  "name": "cheesesim",
+  "productName": "CheeseSim",
+  "version": "1.4.0",
   "description": "Drives a simulated FTC robot with your own TeleOp code",
   "author": {
     "name": "FTC Team 11997 Chopped Cheese in Space",
@@ -45,7 +45,7 @@
     ]
   },
   "build": {
-    "appId": "io.github.friescoin.cheesescope",
+    "appId": "io.github.friescoin.cheesesim",
     "copyright": "Copyright © 2021-2026 Littleton Robotics, FTC Team 23511 Seattle Solvers & FTC Team 11997 Chopped Cheese in Space",
     "npmRebuild": false,
     "publish": null,

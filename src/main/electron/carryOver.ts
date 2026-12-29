@@ -5,23 +5,29 @@
 // at the root directory of this project.
 
 /**
- * Each app name has its own settings folder. The first time CheeseScope opens, this brings over what you had in
- * SolversScope, the app it is based on: settings, your robot setup and your robot CAD. SolversScope keeps its own copy.
+ * Each app name has its own settings folder. The first time CheeseSim opens, this brings over what you had in CheeseScope (what it was
+ * called until December 29, 2026) or else in SolversScope, the app it is based on: settings, your robot and its CAD, best runs, and what
+ * was compiled already. The old app keeps its own copy.
  */
 
 import fs from "fs";
 import path from "path";
 
-/** prefs.json comes last: once it is there, everything else is too. */
-const COPIED = ["userAssets", "Local Storage", "prefs.json"];
+/** The page's own memory (your robot is in it) comes last: once it is there, everything else is too. */
+const COPIED = ["userAssets", "matchSounds", "robotSim", "window.json", "prefs.json", "Local Storage"];
+/** An app that was ever opened has it. */
+const USED = "Local Storage";
 
-export function carryOver(from: string, to: string) {
-  if (!fs.existsSync(path.join(from, "prefs.json")) || fs.existsSync(path.join(to, "prefs.json"))) return;
+/** @param from Where to look, the best first. */
+export function carryOver(from: string[], to: string) {
+  if (fs.existsSync(path.join(to, USED))) return;
+  const old = from.find((folder) => fs.existsSync(path.join(folder, USED)));
+  if (old === undefined) return;
   fs.mkdirSync(to, { recursive: true });
   for (const name of COPIED) {
-    if (!fs.existsSync(path.join(from, name))) continue;
+    if (!fs.existsSync(path.join(old, name))) continue;
     try {
-      fs.cpSync(path.join(from, name), path.join(to, name), {
+      fs.cpSync(path.join(old, name), path.join(to, name), {
         recursive: true,
         // Where the disk can (macOS), a copy takes no time or space until one of the two changes
         mode: fs.constants.COPYFILE_FICLONE,

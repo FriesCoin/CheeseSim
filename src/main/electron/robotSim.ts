@@ -23,7 +23,7 @@ function ensureSim(window: BrowserWindow): UtilityProcess {
   const runtime = path.join(RESOURCES, "simRuntime");
   const cache = path.join(app.getPath("userData"), "robotSim");
   const child = utilityProcess.fork(path.join(__dirname, "robotSimProcess.js"), [runtime, cache], {
-    serviceName: "CheeseScope simulated robot"
+    serviceName: "CheeseSim simulated robot"
   });
   sim = child;
   child.on("message", (message: FromSim) => send(window, "sim", message));

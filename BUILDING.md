@@ -1,4 +1,4 @@
-# Building CheeseScope
+# Building CheeseSim
 
 ## Run from source
 
@@ -20,9 +20,9 @@ HOME=/tmp/home JAVA_HOME=$PWD/test/standin/jdk npm start
 
 ## FIRST's field model
 
-The field, its tipping HIVEs and the sign on them are FIRST's CAD and artwork. They may not be redistributed, so they are **not in git**. Keep them in `lite/static/bundledAssets/` (gitignored). Without them CheeseScope draws the field itself.
+The field, its tipping HIVEs and the sign on them are FIRST's CAD and artwork. They may not be redistributed, so they are **not in git**. Keep them in `lite/static/bundledAssets/` (gitignored). Without them CheeseSim draws the field itself.
 
-Copy that folder from a teammate, or take it from an installed SolversScope, the app CheeseScope is based on. On a Mac:
+Copy that folder from a teammate, or take it from an installed SolversScope, the app CheeseSim is based on. On a Mac:
 
 ```bash
 npx @electron/asar extract /Applications/SolversScope.app/Contents/Resources/app.asar /tmp/solversscope-app
@@ -49,5 +49,5 @@ They are written to `dist/`. **Don't publish them:** they contain FIRST's field 
 If a Mac says a copy you built "quit unexpectedly":
 
 ```bash
-codesign --force --deep --sign - /Applications/CheeseScope.app && xattr -cr /Applications/CheeseScope.app
+codesign --force --deep --sign - /Applications/CheeseSim.app && xattr -cr /Applications/CheeseSim.app
 ```

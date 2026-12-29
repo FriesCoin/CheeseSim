@@ -12,7 +12,7 @@ import path from "path";
 import BuildCache, { fingerprint } from "../../src/main/robotSim/buildCache";
 
 export function buildCacheTests(check: (name: string, ok: boolean, info?: string) => void) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cheesescope-test-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cheesesim-test-"));
   const write = (name: string, text: string) => {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.writeFileSync(path.join(root, name), text);

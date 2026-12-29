@@ -75,7 +75,7 @@ export function spotsJava(spots: Spot[], frame: SpotFrame, alliance: Alliance): 
       ? "Pedro Pathing: inches from the corner on the audience's left"
       : "FTC and Road Runner: inches from the middle of the field";
   return [
-    "// Marked in CheeseScope, " + alliance + " alliance. " + where,
+    "// Marked in CheeseSim, " + alliance + " alliance. " + where,
     ...spots.map((spot, i) => {
       const [x, y, heading] = spotIn(frame, spot.alliance === alliance ? spot : turned(spot));
       return (

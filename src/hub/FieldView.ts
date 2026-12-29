@@ -7,7 +7,7 @@
 
 /** The 3D field with the readouts over it. */
 
-import type { Config3dRobot } from "../shared/CheeseScopeAssets";
+import type { Config3dRobot } from "../shared/CheeseSimAssets";
 import type { LiveScore } from "../shared/physics/FieldScore";
 import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";

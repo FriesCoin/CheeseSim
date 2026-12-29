@@ -1,10 +1,10 @@
-# CheeseScope
+# CheeseSim
 
-**Drive your robot before it's built.** CheeseScope runs your FTC team's own robot code, unchanged, on a simulated robot. It is made by **FTC Team 11997 Chopped Cheese in Space** and works with any team's code.
+**Drive your robot before it's built.** CheeseSim runs your FTC team's own robot code, unchanged, on a simulated robot. It is made by **FTC Team 11997 Chopped Cheese in Space** and works with any team's code.
 
 [Get it running](#get-it-running) · [User guide](www/guide/guide.md) · [Build and release](BUILDING.md) · [Privacy](PRIVACY.md)
 
-![A robot scores in its HIVE on the BIOBUZZ field, on a moon made of cheese next to the team's corner store](.github/cheesescope.webp)
+![A robot scores in its HIVE on the BIOBUZZ field, on a moon made of cheese next to the team's corner store](.github/cheesesim.webp)
 
 ## What it does
 
@@ -19,8 +19,8 @@
 You need [Node.js](https://nodejs.org) (LTS), [Git](https://git-scm.com), and Android Studio with your robot project.
 
 ```bash
-git clone https://github.com/FriesCoin/SolversScope.git CheeseScope
-cd CheeseScope
+git clone https://github.com/FriesCoin/SolversScope.git CheeseSim
+cd CheeseSim
 npm install
 npm run compile
 npm start
@@ -30,17 +30,17 @@ Then choose your robot project, press **Build**, pick your OpModes and press **P
 
 **To update:** `git pull`, `npm run compile`, `npm start`.
 
-**For FIRST's own field model,** press **Import field CAD…** and choose its `config.json` and `.glb` files. To have it in the installers too, copy the `lite/static/bundledAssets` folder from a teammate, or [take it from an installed SolversScope](BUILDING.md#firsts-field-model). It is FIRST's CAD, so it isn't in this repository. Without it CheeseScope draws the field itself.
+**For FIRST's own field model,** press **Import field CAD…** and choose its `config.json` and `.glb` files. To have it in the installers too, copy the `lite/static/bundledAssets` folder from a teammate, or [take it from an installed SolversScope](BUILDING.md#firsts-field-model). It is FIRST's CAD, so it isn't in this repository. Without it CheeseSim draws the field itself.
 
 ## More
 
-- [User guide](www/guide/guide.md): also in the app, under **Help → How to Use CheeseScope** or **F1**
+- [User guide](www/guide/guide.md): also in the app, under **Help → How to Use CheeseSim** or **F1**
 - [`BUILDING.md`](BUILDING.md): the field model, tests and installers
 - [`CLAUDE.md`](CLAUDE.md): how the code is laid out, for developers
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`PRIVACY.md`](PRIVACY.md)
 
-CheeseScope used to do more: log graphs, Shot Lab, a driving game with online matches, and Ask. That version is in the history at commit [`27cd264`](https://github.com/FriesCoin/SolversScope/tree/27cd264).
+CheeseSim was called CheeseScope until December 2026. An older version did more: log graphs, Shot Lab, a driving game with online matches, and Ask. It is in the history at commit [`27cd264`](https://github.com/FriesCoin/SolversScope/tree/27cd264).
 
 ## Credits and license
 
-CheeseScope is a modified version of [SolversScope](https://github.com/FTC-23511/SolversScope) by FTC Team 23511 Seattle Solvers, which is built on [AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope) by Littleton Robotics. Thank you to both teams. Their copyright notices and [license](LICENSE) stay with the code.
+CheeseSim is a modified version of [SolversScope](https://github.com/FTC-23511/SolversScope) by FTC Team 23511 Seattle Solvers, which is built on [AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope) by Littleton Robotics. Thank you to both teams. Their copyright notices and [license](LICENSE) stay with the code.

@@ -7,7 +7,7 @@
 
 /** Reads the config.json of a field or robot model. Anything missing or malformed falls back to its default. */
 
-import { CheeseScopeAssets, Config3dField, Config3dRobot, Config3d_Rotation } from "../shared/CheeseScopeAssets";
+import { CheeseSimAssets, Config3dField, Config3dRobot, Config3d_Rotation } from "../shared/CheeseSimAssets";
 
 type Raw = Record<string, unknown>;
 
@@ -89,7 +89,7 @@ export function parseRobot(value: unknown): Config3dRobot | null {
 }
 
 /** One of each (the first found wins), newest field first, robots by name. */
-export function sortAssets({ field3ds, robots }: CheeseScopeAssets): CheeseScopeAssets {
+export function sortAssets({ field3ds, robots }: CheeseSimAssets): CheeseSimAssets {
   const unique = <T>(list: T[], key: (item: T) => string) => [
     ...new Map([...list].reverse().map((item) => [key(item), item])).values()
   ];

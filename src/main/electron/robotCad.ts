@@ -14,14 +14,14 @@ import { getUserAssetsPath } from "./assetLoader";
 /**
  * Copies a robot model into the user assets folder and returns its name.
  *
- * - `model.glb` inside a CheeseScope robot folder (one with config.json): the whole folder is copied.
+ * - `model.glb` inside a CheeseSim robot folder (one with config.json): the whole folder is copied.
  * - Any other .glb (e.g. exported from Onshape/Fusion, Y-up in meters): a robot folder is made for it.
  *   Adjust `rotations`/`position` in its config.json if it sits wrong.
  */
 function installRobotCad(file: string): string {
   if (path.extname(file).toLowerCase() !== ".glb") {
     throw new Error(
-      "CheeseScope reads robot CAD as .glb files. Export your robot from Onshape, Fusion or SolidWorks as glTF/GLB " +
+      "CheeseSim reads robot CAD as .glb files. Export your robot from Onshape, Fusion or SolidWorks as glTF/GLB " +
         "(or convert a STEP file at products.aspose.app/3d/conversion or in Blender), then add it again."
     );
   }

@@ -18,9 +18,9 @@ const BUILT_IN = path.join(APP_ROOT, "www", "sounds", "match.mp3");
 const LARGEST = 60e6;
 const SOUND = /\.(wav|mp3|ogg|m4a)$/i;
 
-const READ_ME = `Put your own match sounds here and CheeseScope plays them instead of the recording it comes with.
+const READ_ME = `Put your own match sounds here and CheeseSim plays them instead of the recording it comes with.
 
-A recording of a whole match can have any name: CheeseScope finds the sounds in it. Dropping it on CheeseScope's window does
+A recording of a whole match can have any name: CheeseSim finds the sounds in it. Dropping it on CheeseSim's window does
 the same as putting it here.
 
 Single sounds need these names (.wav, .mp3, .ogg or .m4a). Any you leave out stay as they are:
@@ -35,7 +35,7 @@ Single sounds need these names (.wav, .mp3, .ogg or .m4a). Any you leave out sta
   endmatch            the end
   fogblast            the match was stopped (silent without your file)
 
-To go back, delete your files. They are read when CheeseScope starts, and when you come back to its window
+To go back, delete your files. They are read when CheeseSim starts, and when you come back to its window
 from this folder.
 `;
 

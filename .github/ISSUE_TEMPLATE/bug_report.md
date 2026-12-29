@@ -13,7 +13,7 @@ assignees: ""
 1. Press '...'
 2. ...
 
-**Which version?** (Settings → About CheeseScope)
+**Which version?** (Settings → About CheeseSim)
 
 **If it's about your robot code:** the text on the Log page, your FTC SDK version, and the dashboards or libraries you use.
 

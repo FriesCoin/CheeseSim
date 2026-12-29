@@ -284,7 +284,7 @@ export class RobotSimHost {
     this.stopJava();
     this.stopBuild();
     const run = ++this.run;
-    const init = path.join(this.runtimeDir, "cheesescope.init.gradle");
+    const init = path.join(this.runtimeDir, "cheesesim.init.gradle");
     const cache = (this.cache = new BuildCache(this.cacheDir, this.project.root));
     try {
       this.status("building", "Building your robot code…");
@@ -305,7 +305,7 @@ export class RobotSimHost {
         "--console=plain",
         "--no-configuration-cache",
         "-Dorg.gradle.daemon.idletimeout=600000",
-        ":" + this.project.module + ":cheeseScopeClasspath"
+        ":" + this.project.module + ":cheeseSimClasspath"
       ];
       // .bat files need a shell; quote anything it could trip over (spaces, "&" or "(" in a folder name)
       const quoted = windows ? args.map((a) => (/^[\w:.=-]+$/.test(a) ? a : '"' + a + '"')) : args;
@@ -467,7 +467,7 @@ export class RobotSimHost {
     if (javaVersion(java) >= 23) flags.push("--sun-misc-unsafe-memory-access=allow");
     const child = spawn(
       tool(java, "java"),
-      [...flags, "-cp", [this.runtime, asm].join(path.delimiter), "org.cheesescope.sim.boot.Boot", args],
+      [...flags, "-cp", [this.runtime, asm].join(path.delimiter), "org.cheesesim.sim.boot.Boot", args],
       { cwd: storage, windowsHide: true }
     );
     this.java = child;

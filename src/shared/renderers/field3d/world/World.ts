@@ -5,7 +5,7 @@
 // at the root directory of this project.
 
 /**
- * CheeseScope's world: the field stands on a moon made of cheese, under a violet night sky. A chopped cheese the size of a planet
+ * CheeseSim's world: the field stands on a moon made of cheese, under a violet night sky. A chopped cheese the size of a planet
  * rises behind it, with a ring of lettuce and one of red onion.
  *
  *  - far away: pictures on a dome (heaven.ts, Sky.ts), painted ahead of time by tools/world

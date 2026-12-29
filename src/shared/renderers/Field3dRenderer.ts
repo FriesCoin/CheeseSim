@@ -13,7 +13,7 @@ import MatchHud from "./MatchHud";
 
 /** What the 3D field draws. Poses are in the field model's own frame (GamePresets.simToLogTranslation). */
 export type Field3dCommand = {
-  /** Field id (CheeseScopeAssets). */
+  /** Field id (CheeseSimAssets). */
   field: string;
   objects: Field3dObject[];
   /** The scoreboard (null = nothing to score yet). */

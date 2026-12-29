@@ -12,7 +12,7 @@
  * it to. The Driver Station runs one OpMode at a time, or a full match: an autonomous and a TeleOp on the match clock.
  */
 
-import type { Config3dRobot } from "../shared/CheeseScopeAssets";
+import type { Config3dRobot } from "../shared/CheeseSimAssets";
 import type { HostRequest, ToMain } from "../shared/WindowMessages";
 import { CodeLine, buildLine, fileName, missingDevice, shortError } from "../shared/codeErrors";
 import { LiveScore, TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shared/physics/FieldScore";

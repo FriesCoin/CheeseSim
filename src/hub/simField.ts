@@ -7,7 +7,7 @@
 
 /** Turns what the simulated robot reports into what the 3D field draws. */
 
-import { Config3dRobot, DRAWN_FIELD } from "../shared/CheeseScopeAssets";
+import { Config3dRobot, DRAWN_FIELD } from "../shared/CheeseSimAssets";
 import type { Pose3d } from "../shared/geometry";
 import type { LiveScore } from "../shared/physics/FieldScore";
 import { simToLogHeading, simToLogTranslation } from "../shared/physics/GamePresets";

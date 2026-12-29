@@ -6,7 +6,7 @@
 
 /** What the window and the main process say to each other, over one message port. */
 
-import type { CheeseScopeAssets } from "./CheeseScopeAssets";
+import type { CheeseSimAssets } from "./CheeseSimAssets";
 import type { FromSim, ToSim } from "./physics/robotsim/messages";
 import type { RobotSetup } from "./physics/robotsim/RobotSetup";
 import type Preferences from "./Preferences";
@@ -37,7 +37,7 @@ export type ToMain = {
 };
 
 export type ToWindow = {
-  assets: CheeseScopeAssets;
+  assets: CheeseSimAssets;
   preferences: Preferences;
   fullscreen: boolean;
   /** Minimized or hidden: the robot runs on, but nothing needs drawing. */

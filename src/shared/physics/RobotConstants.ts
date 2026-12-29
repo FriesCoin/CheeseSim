@@ -6,7 +6,7 @@
 
 /**
  * The one place for numbers measured on the real robot and the real game pieces. Change one, run `npm run test:sim`, then
- * `npm run compile` and restart CheeseScope.
+ * `npm run compile` and restart CheeseSim.
  *
  * Each group says where its numbers come from in `source`: "estimate" means nobody has measured it yet. When you do, put
  * the value in (the unit is in the name: `In` inches, `Grams`, `Sec`...) and say how, e.g. "measured 2026-12-05, 10 drops".
