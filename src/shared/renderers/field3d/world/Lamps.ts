@@ -273,6 +273,7 @@ export default class Lamps {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         fog: false,
         blending: THREE.AdditiveBlending,
         uniforms: { time: this.time, tint: { value: tint }, start: { value: from }, aim: { value: aim } },

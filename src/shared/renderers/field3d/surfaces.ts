@@ -124,8 +124,7 @@ export function makeMetal(look: { color?: THREE.ColorRepresentation; roughness?:
   const material = new THREE.MeshStandardMaterial({
     color: look.color ?? 0xffffff,
     metalness: 1,
-    roughness: look.roughness ?? 0.3,
-    side: THREE.DoubleSide
+    roughness: look.roughness ?? 0.3
   });
   material.onBeforeCompile = (shader) => {
     addGrain(shader);
@@ -151,7 +150,8 @@ export function makeClear(look: { color?: THREE.ColorRepresentation; opacity: nu
     transparent: true,
     opacity: look.opacity,
     depthWrite: false,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    forceSinglePass: true
   });
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -168,7 +168,7 @@ export function makeClear(look: { color?: THREE.ColorRepresentation; opacity: nu
  * are aluminum. (In FIRST's field they can be plastic. Its metal is told apart by OptimizeGeometries.)
  */
 function makePaint(grayIsMetal: boolean) {
-  const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, vertexColors: true, roughness: 0.46 });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46 });
   material.onBeforeCompile = (shader) => {
     addGrain(shader);
     // The whitest plastic there is still keeps some of the light
@@ -206,7 +206,7 @@ const TOW = 0.0014;
  */
 function makeCarbon(mode: GraphicsMode) {
   const plain = mode === "low-power";
-  const look = { side: THREE.DoubleSide, vertexColors: true };
+  const look = { vertexColors: true };
   const material = plain
     ? new THREE.MeshPhongMaterial({ ...look, specular: 0x222222 })
     : new THREE.MeshPhysicalMaterial({ ...look, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.28 });
@@ -257,7 +257,10 @@ const TWILL_GLSL = `
   }
 `;
 
-/** Gives a model that was just loaded its real materials. The floor, the sign and the tags have their own (FtcFieldDetail). */
+/**
+ * Gives a model that was just loaded its real materials. The floor, the sign and the tags have their own (FtcFieldDetail).
+ * Only what faces you is drawn: the other sides are inside, where nobody sees them (OptimizeGeometries.closeUp).
+ */
 export function dressSurfaces(root: THREE.Object3D, mode: GraphicsMode, what: "field" | "robot" | "ball") {
   const looks: { [name: string]: THREE.Material } = {};
   root.traverse((mesh) => {
@@ -268,6 +271,9 @@ export function dressSurfaces(root: THREE.Object3D, mode: GraphicsMode, what: "f
     if (mesh.name === "sign" || mesh.name.startsWith("aprilTag")) mesh.castShadow = true;
     if (["normal", "metal", "carbon", "transparent"].includes(mesh.name))
       mesh.material = looks[mesh.name] ??= makeModelLook(mesh.name, mode, what);
+    // Shadows are thrown by both sides
+    if (mesh.name === "shadow")
+      mesh.material = looks.shadow ??= new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
     if (mesh.name === "picture") mesh.material = withPicture((mesh.material as THREE.MeshBasicMaterial).map!, mode);
   });
 }
@@ -304,9 +310,10 @@ function makeModelLook(name: string, mode: GraphicsMode, what: "field" | "robot"
     return new THREE.MeshPhongMaterial({
       color: name === "metal" ? 0xa4a9b2 : 0xdddddd,
       vertexColors: true,
-      side: THREE.DoubleSide,
       specular: name === "metal" ? 0x555555 : 0x111111,
-      ...(name === "transparent" ? { transparent: true, opacity: 0.2, depthWrite: false } : {})
+      ...(name === "transparent"
+        ? { transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }
+        : {})
     });
   const material =
     name === "metal"

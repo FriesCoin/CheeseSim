@@ -147,7 +147,8 @@ const neonMaterial = (map: THREE.Texture, bright: number) =>
     color: new THREE.Color(bright, bright, bright),
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    forceSinglePass: true
   });
 
 export default class Shop {

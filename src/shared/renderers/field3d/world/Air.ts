@@ -156,6 +156,7 @@ export default class Air {
         depthWrite: false,
         fog: false,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         blending: THREE.AdditiveBlending,
         vertexShader: `
           uniform float time;

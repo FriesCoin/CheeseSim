@@ -19,6 +19,7 @@ import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
 import ObjectManager from "./field3d/ObjectManager";
 import disposeObject from "./field3d/disposeObject";
 import { FINE } from "./field3d/layers";
+import { LEVELS, chooseLevels } from "./field3d/levels";
 import Pace from "./field3d/look/Pace";
 import Picture from "./field3d/look/Picture";
 import Shadows from "./field3d/look/Shadows";
@@ -45,6 +46,8 @@ const WIDE_VIEW = 1.4;
 
 /** The world moves a little even when nothing happens (steam, stars): this often a second, and this long after the last change. */
 const IDLE_FPS = 30;
+/** No two frames closer together than this (ms). A 90 Hz screen gets all of them, a 120 Hz one half. */
+const SHORTEST_MS = 9.5;
 const IDLE_FOR_MS = 90000;
 
 type PictureLook = {
@@ -206,6 +209,7 @@ export default class Field3dRendererImpl {
     this.renderer.shadowMap.autoUpdate = false; // Shadows.ts says when
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(HAZE, 14, 150);
+    this.scene.matrixWorldAutoUpdate = false; // Once a frame is enough (render)
 
     // Change camera menu
     let startPx: [number, number] | null = null;
@@ -585,6 +589,8 @@ export default class Field3dRendererImpl {
     }
 
     let now = performance.now();
+    // On a fast screen every other frame is enough: the robot itself moves 60 times a second
+    if (now - this.lastFrameTime < SHORTEST_MS) return;
     this.asked++;
     if (this.shouldRender) this.lastChange = now;
     else if (this.isIdling(now)) this.shouldRender = true;
@@ -930,7 +936,16 @@ export default class Field3dRendererImpl {
     turnSurroundings(this.scene, this.wpilibCoordinateGroup);
     // The lamps are placed around an FTC field
     if (this.world.lamps !== null) this.world.lamps.group.visible = fieldId.startsWith("FTC:");
-    this.world.update(now / 1000, this.camera, dots.y * (this.picture === null ? 1 : share), this.sun);
+    const height = dots.y * (this.picture === null ? 1 : share);
+    this.world.update(now / 1000, this.camera, height, this.sun);
+    // Everything is where it is now, for every pass of this frame
+    this.scene.updateMatrixWorld();
+    const seen = {
+      eye: this.camera.getWorldPosition(new THREE.Vector3()),
+      dot: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, height)
+    };
+    if (this.field !== null) chooseLevels(this.field.children, LEVELS[this.mode], seen);
+    for (const { manager } of this.objectManagers) manager.look(seen);
     if (this.picture === null) {
       this.renderer.render(this.scene, this.camera);
       return;

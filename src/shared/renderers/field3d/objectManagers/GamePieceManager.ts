@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { Pose3d, Rotation3d } from "../../../geometry";
 import type { GraphicsMode } from "../../../Preferences";
 import type { Field3dPieces } from "../../Field3dRenderer";
+import type { Seen } from "../levels";
 import ObjectManager from "../ObjectManager";
 import ResizableInstancedMesh from "../ResizableInstancedMesh";
 
@@ -75,6 +76,10 @@ export default class GamePieceManager extends ObjectManager<Field3dPieces> {
     // Don't dispose game piece geometries/materials
     // (owned by main renderer and disposed there)
     this.instances?.dispose(false, false);
+  }
+
+  look(seen: Seen): void {
+    this.instances?.look(seen);
   }
 
   setObjectData(object: Field3dPieces): void {

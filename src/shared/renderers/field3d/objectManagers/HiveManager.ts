@@ -11,6 +11,7 @@ import type { Alliance } from "../../../physics/GamePresets";
 import type { Field3dHive } from "../../Field3dRenderer";
 import ObjectManager from "../ObjectManager";
 import disposeObject from "../disposeObject";
+import { LEVELS, Seen, chooseLevels } from "../levels";
 
 /** A HIVE, from the field's own model or drawn in code (BiobuzzField.ts), tipped the way the sim has it. */
 export default class HiveManager extends ObjectManager<Field3dHive> {
@@ -35,6 +36,10 @@ export default class HiveManager extends ObjectManager<Field3dHive> {
     // The field's own belongs to the field
     if (this.bar !== null && this.getBar(this.alliance as Alliance) !== this.bar) disposeObject(this.bar);
     this.group = this.bar = null;
+  }
+
+  look(seen: Seen): void {
+    if (this.bar !== null) chooseLevels(this.bar.children, LEVELS[this.mode], seen);
   }
 
   setObjectData({ alliance, pose }: Field3dHive): void {

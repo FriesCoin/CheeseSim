@@ -49,6 +49,75 @@ const METAL_COLORS = new Set([0xe6e6e6, 0xb3b3b3, 0x9aa5af, 0x999999]);
 const METAL = "Metal";
 const CARBON = "Carbon fiber";
 
+/**
+ * Only the outside of a part is drawn (surfaces.ts), and that is all one ever sees of a solid one. Anything else gets its other side
+ * too: a single sheet, or a part whose surface faces in.
+ */
+export function closeUp(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const position = geometry.getAttribute("position");
+  const normal = geometry.getAttribute("normal");
+  const index = geometry.getIndex();
+  const count = index?.count ?? position.count;
+  const corner = (k: number) => (index === null ? k : index.getX(k));
+  // Everything that faces one way is made up for by what faces the other way, all around a solid. And it has an inside
+  let [x, y, z, all, volume] = [0, 0, 0, 0, 0];
+  for (let k = 0; k + 2 < count; k += 3) {
+    const a = corner(k);
+    const b = corner(k + 1);
+    const c = corner(k + 2);
+    const px = position.getX(a);
+    const py = position.getY(a);
+    const pz = position.getZ(a);
+    const ux = position.getX(b) - px;
+    const uy = position.getY(b) - py;
+    const uz = position.getZ(b) - pz;
+    const vx = position.getX(c) - px;
+    const vy = position.getY(c) - py;
+    const vz = position.getZ(c) - pz;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    if (nx * normal.getX(a) + ny * normal.getY(a) + nz * normal.getZ(a) < 0) [nx, ny, nz] = [-nx, -ny, -nz];
+    x += nx;
+    y += ny;
+    z += nz;
+    all += Math.sqrt(nx * nx + ny * ny + nz * nz);
+    volume += px * nx + py * ny + pz * nz;
+  }
+  if (volume > 0 && Math.sqrt(x * x + y * y + z * z) < 0.02 * all) return geometry;
+
+  const corners = position.count;
+  const both = new THREE.BufferGeometry();
+  for (const [name, attribute, sign] of [
+    ["position", position, 1],
+    ["normal", normal, -1]
+  ] as const) {
+    const list = new Float32Array(corners * 6);
+    for (let i = 0; i < corners * 3; i++) {
+      list[i] = attribute.getComponent(Math.floor(i / 3), i % 3);
+      list[corners * 3 + i] = sign * list[i];
+    }
+    both.setAttribute(name, new THREE.BufferAttribute(list, 3));
+  }
+  const color = geometry.getAttribute("color");
+  if (color instanceof THREE.BufferAttribute) {
+    const list = new Uint8Array(corners * 6);
+    list.set(color.array);
+    list.set(color.array, corners * 3);
+    both.setAttribute("color", new THREE.BufferAttribute(list, 3, true));
+  }
+  // Which way around doesn't matter: thinOut puts that right
+  if (index !== null) {
+    const triangles = new Uint32Array(count * 2);
+    for (let k = 0; k < count; k++) {
+      triangles[k] = index.getX(k);
+      triangles[count + k] = corners + triangles[k];
+    }
+    both.setIndex(new THREE.BufferAttribute(triangles, 1));
+  }
+  return both;
+}
+
 /** The page gives everything its real material (surfaces.ts), going by the mesh's name. */
 const NO_MATERIAL = new THREE.MeshBasicMaterial();
 
@@ -272,6 +341,7 @@ function getGeometries(
 
       // Save final geometry
       if (include) {
+        if (!isTransparent) geometry = closeUp(geometry);
         let outputIndex = 0;
         if (slicingSize !== undefined && maxRadius * 2 < slicingSize) {
           outputIndex = 1 + getSpiralIndex(Math.floor(center.x / slicingSize), Math.floor(center.y / slicingSize));

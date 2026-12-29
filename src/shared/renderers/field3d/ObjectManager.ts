@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import type { GraphicsMode } from "../../Preferences";
 import type { Field3dObject } from "../Field3dRenderer";
+import type { Seen } from "./levels";
 
 export default abstract class ObjectManager<ObjectType extends Field3dObject> {
   protected root: THREE.Object3D;
@@ -30,4 +31,7 @@ export default abstract class ObjectManager<ObjectType extends Field3dObject> {
 
   /** Updates the state of the objects based on a command. */
   abstract setObjectData(object: ObjectType): void;
+
+  /** Called before each picture: things far away don't have to be drawn as fine (levels.ts). */
+  look(_seen: Seen): void {}
 }

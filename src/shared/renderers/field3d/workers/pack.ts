@@ -16,6 +16,9 @@ export type PackedMesh = {
   castShadow: boolean;
   corners: { [attribute: string]: { list: List; size: number; normalized: boolean } };
   triangles: Uint32Array | null;
+  /** The smallest detail in it, if there are finer or coarser copies of it (levels.ts), and the ball around it: x, y, z, radius. */
+  detail?: number;
+  around: [number, number, number, number];
   /** What is on it, for those named "picture". */
   picture?: ImageBitmap;
 };
@@ -41,12 +44,16 @@ export function packMesh(mesh: THREE.Mesh, transfer: Transferable[]): PackedMesh
     for (let i = 0; i < list.length; i++) list[i] = attribute.getComponent(Math.floor(i / size), i % size);
     corners[name] = { list: move(list), size, normalized: false };
   }
+  if (mesh.geometry.boundingSphere === null) mesh.geometry.computeBoundingSphere();
+  const { center, radius } = mesh.geometry.boundingSphere!;
   const packed: PackedMesh = {
     name: mesh.name,
     layers: mesh.layers.mask,
     castShadow: mesh.castShadow,
     corners,
-    triangles: index === null ? null : move(new Uint32Array(index.array))
+    triangles: index === null ? null : move(new Uint32Array(index.array)),
+    detail: mesh.userData.detail,
+    around: [center.x, center.y, center.z, radius]
   };
   if (mesh.name === "picture") {
     const { image } = (mesh.material as THREE.MeshBasicMaterial).map!;
@@ -62,7 +69,10 @@ export function unpackMesh(packed: PackedMesh): THREE.Mesh {
   for (const [name, { list, size, normalized }] of Object.entries(packed.corners))
     geometry.setAttribute(name, new THREE.BufferAttribute(list, size, normalized));
   if (packed.triangles !== null) geometry.setIndex(new THREE.BufferAttribute(packed.triangles, 1));
+  const [x, y, z, radius] = packed.around;
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
   const mesh = new THREE.Mesh(geometry);
+  if (packed.detail !== undefined) mesh.userData.detail = packed.detail;
   mesh.name = packed.name;
   mesh.layers.mask = packed.layers;
   mesh.castShadow = packed.castShadow;

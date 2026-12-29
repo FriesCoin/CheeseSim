@@ -6,11 +6,6 @@
 
 import * as THREE from "three";
 
-/** The smallest detail worth drawing (m). */
-export const DETAIL = { cinematic: 0.0007, standard: 0.002, "low-power": 0.005 };
-/** ...in a shadow (m). */
-export const ROUGH_DETAIL = 0.008;
-
 /** Gives each different row of whole numbers a number of its own, in the order they come. (A Map with text keys takes five times as long.) */
 class Numbers {
   count = 0;
@@ -50,9 +45,24 @@ class Numbers {
   }
 }
 
+/** Whether a triangle goes around the other way than its corners face. (Corners that moved can turn a small one over.) */
+function isTurnedOver(at: Float32Array, out: Float32Array, p: number, q: number, r: number): boolean {
+  const ax = at[q] - at[p];
+  const ay = at[q + 1] - at[p + 1];
+  const az = at[q + 2] - at[p + 2];
+  const bx = at[r] - at[p];
+  const by = at[r + 1] - at[p + 1];
+  const bz = at[r + 2] - at[p + 2];
+  const x = (ay * bz - az * by) * (out[p] + out[q] + out[r]);
+  const y = (az * bx - ax * bz) * (out[p + 1] + out[q + 1] + out[r + 1]);
+  const z = (ax * by - ay * bx) * (out[p + 2] + out[q + 2] + out[r + 2]);
+  return x + y + z < 0;
+}
+
 /**
  * A lighter copy of a CAD model. Corners in the same `size` (m) cube become one, and triangles that lose their area to that
- * go: screws, threads and fillets too small to see are most of a robot's triangles. Edges stay sharp, colors stay put.
+ * go: screws, threads and fillets too small to see are most of a robot's triangles. Edges stay sharp, colors stay put. What is left goes
+ * around the way its corners face: only that side of it is drawn.
  */
 export default function thinOut(source: THREE.BufferGeometry, size: number): THREE.BufferGeometry {
   const position = source.getAttribute("position");
@@ -118,9 +128,10 @@ export default function thinOut(source: THREE.BufferGeometry, size: number): THR
     const high = Math.max(p, q, r);
     const before = seen.count;
     if (seen.of(low, p + q + r - low - high, high) !== before) continue;
+    const over = isTurnedOver(outPosition, outNormal, p * 3, q * 3, r * 3);
     triangles[used++] = p;
-    triangles[used++] = q;
-    triangles[used++] = r;
+    triangles[used++] = over ? r : q;
+    triangles[used++] = over ? q : r;
   }
 
   const result = new THREE.BufferGeometry();

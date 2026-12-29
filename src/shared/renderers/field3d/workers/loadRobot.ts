@@ -4,7 +4,6 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-import * as THREE from "three";
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Config3dRobot } from "../../../CheeseScopeAssets";
 import type { GraphicsMode } from "../../../Preferences";
@@ -47,9 +46,11 @@ self.onmessage = (event) => {
       }
 
       let optimized = optimizeGeometries(scene, mode, !robotConfig.disableSimplification);
-      const sceneMeshes: THREE.Mesh[] = [];
-      for (const mesh of [optimized.normal[0], optimized.metal[0], optimized.carbon[0], optimized.transparent[0]])
-        if (mesh !== undefined) sceneMeshes.push(...makeCopies(mesh, mode));
+      const parts = [optimized.normal[0], optimized.metal[0], optimized.carbon[0], optimized.transparent[0]];
+      const sceneMeshes = makeCopies(
+        parts.filter((mesh) => mesh !== undefined),
+        mode
+      );
       for (const mesh of optimized.pictures) {
         if (mode !== "low-power") mesh.layers.set(FINE);
         sceneMeshes.push(mesh);

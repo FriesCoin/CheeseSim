@@ -39,7 +39,7 @@ self.onmessage = (event) => {
 
   const transfer: Transferable[] = [];
   const pack = (meshes: THREE.Mesh[]) => meshes.map((mesh) => packMesh(mesh, transfer));
-  const copies = (meshes: THREE.Mesh[]) => pack(meshes.flatMap((mesh) => makeCopies(mesh, mode)));
+  const copies = (meshes: THREE.Mesh[]) => pack(makeCopies(meshes, mode));
   const result: PackedField = { field: [], stagedPieces: [], pieces: {}, hives: {} };
   const gltfLoader = new GLTFLoader();
   Promise.all([

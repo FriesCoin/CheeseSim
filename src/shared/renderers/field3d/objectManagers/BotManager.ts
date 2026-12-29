@@ -5,6 +5,7 @@
 // at the root directory of this project.
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { rotation3dToQuaternion } from "../../../geometry";
 import { TEAM } from "../../../team";
 import { uiFont } from "../../../themeColors";
@@ -63,6 +64,8 @@ export default class BotManager extends ObjectManager<Field3dBot> {
     const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x * IN, y * IN, z * IN);
     const metal = material(0x4a4d57, { metalness: 0.5 });
     const dark = material(0x23242b);
+    const bright = material(0x9a9daa);
+    const green = material(TEAM.green);
     const color = material(ALLIANCE[alliance]);
 
     add(box(15, 11.4, 0.4), metal, 0, 0, 2.6);
@@ -80,7 +83,7 @@ export default class BotManager extends ObjectManager<Field3dBot> {
         );
         // Mecanum rollers: a few bright ribs, slanted the way that wheel's are
         for (let i = 0; i < 8; i++) {
-          const rib = new THREE.Mesh(box(0.35, 1.7, 0.35), material(0x9a9daa));
+          const rib = new THREE.Mesh(box(0.35, 1.7, 0.35), bright);
           const angle = (i / 8) * 2 * Math.PI;
           rib.position.set(2 * IN * Math.cos(angle), 0, 2 * IN * Math.sin(angle));
           rib.rotation.set(0, -angle, side * end * 0.7);
@@ -91,8 +94,8 @@ export default class BotManager extends ObjectManager<Field3dBot> {
     add(box(0.5, 16, 1.6), color, -7.8, 0, 4.9);
     // Intake across the front
     const roller = new THREE.CylinderGeometry(0.75 * IN, 0.75 * IN, 11 * IN, 14);
-    add(roller, material(TEAM.green), 7.1, 0, 3.4);
-    add(roller, material(TEAM.green), 5.4, 0, 5.2);
+    add(roller, green, 7.1, 0, 3.4);
+    add(roller, green, 5.4, 0, 5.2);
 
     // Hopper: see-through, so you can count what it carries
     add(box(8.4, 8.4, 8), material(0xffffff, { transparent: true, opacity: 0.16, depthWrite: false }), -2, 0, 9);
@@ -124,11 +127,29 @@ export default class BotManager extends ObjectManager<Field3dBot> {
     }
     shooter.add(new THREE.Mesh(new THREE.CylinderGeometry(1.7 * IN, 1.7 * IN, 3.6 * IN, 22), dark));
     group.add(shooter);
+    this.joinUp(group);
 
     const label = this.label(name, alliance);
     label.position.z = 22 * IN;
     group.add(label);
     return group;
+  }
+
+  /** One mesh for all that looks the same: 6 things to draw instead of 70. Not the balls, they come and go. */
+  private joinUp(group: THREE.Group) {
+    group.updateMatrixWorld(true);
+    const looks = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    group.traverse((mesh) => {
+      if (!(mesh instanceof THREE.Mesh) || this.balls.includes(mesh)) return;
+      if (!looks.has(mesh.material)) looks.set(mesh.material, []);
+      looks.get(mesh.material)!.push(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
+    });
+    for (const child of [...group.children]) if (!this.balls.includes(child as THREE.Mesh)) group.remove(child);
+    for (const [look, parts] of looks) {
+      const mesh = new THREE.Mesh(mergeGeometries(parts)!, look);
+      mesh.castShadow = mesh.receiveShadow = !look.transparent;
+      group.add(mesh);
+    }
   }
 
   /** Its name on a plate that always faces the camera. */

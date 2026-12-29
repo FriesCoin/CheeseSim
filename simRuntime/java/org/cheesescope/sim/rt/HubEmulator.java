@@ -93,6 +93,7 @@ public final class HubEmulator {
     final Map<Integer, LynxModule> modules = new LinkedHashMap<>();
     final LynxUsbDevice device;
     private final ReentrantLock wire = new ReentrantLock(true);
+    private final WireClock clock = new WireClock();
     private final SerialNumber serial;
     private final Object changed = new Object();
     private boolean dirty = true;
@@ -146,17 +147,6 @@ public final class HubEmulator {
         }
     }
 
-    /** Waits a precise time: sleep is only good to a millisecond or two. */
-    static void waitUntil(long nanos) throws InterruptedException {
-        long left;
-        while ((left = nanos - System.nanoTime()) > 0) {
-            if (Thread.interrupted()) throw new InterruptedException();
-            if (left > 1_600_000L) Thread.sleep((left - 1_400_000L) / 1_000_000L, 0);
-            else if (left > 150_000L) java.util.concurrent.locks.LockSupport.parkNanos(left - 120_000L);
-            else Thread.onSpinWait();
-        }
-    }
-
     private void transmit(LynxMessage message) throws InterruptedException {
         message.noteHasBeenTransmitted();
         message.setNanotimeLastTransmit(System.nanoTime());
@@ -167,8 +157,8 @@ public final class HubEmulator {
         Hub hub = null;
         for (Hub h : hubs) if (h.address == message.getModuleAddress()) hub = h;
         if (hub == null || module == null) return; // Nobody answers: the SDK times out, as with an unplugged hub
-        long start = System.nanoTime();
-        waitUntil(start + (long) ((hub.index == 0 ? parentMs : parentMs + childExtraMs) * 0.5e6));
+        long start = clock.now();
+        clock.waitUntil(start + (long) ((hub.index == 0 ? parentMs : parentMs + childExtraMs) * 0.5e6));
         commands++;
         byte[] bytes = message.toPayloadByteArray();
         ByteBuffer in = ByteBuffer.wrap(bytes == null ? new byte[0] : bytes).order(LynxDatagram.LYNX_ENDIAN);
@@ -179,7 +169,7 @@ public final class HubEmulator {
         } catch (BufferUnderflowException | ArrayIndexOutOfBoundsException e) {
             nack = 0;
         }
-        waitUntil(start + (long) ((hub.index == 0 ? parentMs : parentMs + childExtraMs) * 1e6));
+        clock.waitUntil(start + (long) ((hub.index == 0 ? parentMs : parentMs + childExtraMs) * 1e6));
         if (nack >= 0) {
             command.onNackReceived(new LynxNack(module, nack));
         } else if (command.isResponseExpected()) {

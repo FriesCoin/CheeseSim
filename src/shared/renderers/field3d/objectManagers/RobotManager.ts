@@ -17,6 +17,7 @@ import type { Field3dRobot } from "../../Field3dRenderer";
 import { applyAprilTagPlate, isAprilTagPlate } from "../FtcFieldDetail";
 import ObjectManager from "../ObjectManager";
 import ResizableInstancedMesh from "../ResizableInstancedMesh";
+import type { Seen } from "../levels";
 import { dressSurfaces } from "../surfaces";
 import { PackedMesh, unpackMesh } from "../workers/pack";
 
@@ -49,6 +50,10 @@ export default class RobotManager extends ObjectManager<Field3dRobot> {
     this.isLoading = false;
     this.meshes.forEach((mesh) => mesh.dispose());
     this.meshes = [];
+  }
+
+  look(seen: Seen): void {
+    for (const mesh of this.meshes) mesh.look(seen);
   }
 
   newAssets() {

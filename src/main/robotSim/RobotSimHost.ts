@@ -462,7 +462,8 @@ export class RobotSimHost {
       ].join("\n") + "\n"
     );
     const asm = this.paths("EXTRA").find((file) => path.basename(file).startsWith("asm-")) ?? "";
-    const flags = ["-Djava.awt.headless=true", "-Xmx1g"];
+    // The simple garbage collector and compiler: robot code is small, and the others keep several cores busy while it starts
+    const flags = ["-Djava.awt.headless=true", "-Xmx1g", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1"];
     if (javaVersion(java) >= 23) flags.push("--sun-misc-unsafe-memory-access=allow");
     const child = spawn(
       tool(java, "java"),
@@ -477,6 +478,7 @@ export class RobotSimHost {
     child.on("error", (error) => this.status("error", "Couldn't start Java", String(error)));
     readline.createInterface({ input: child.stdout! }).on("line", (line) => {
       if (run !== this.run || this.java !== child) return;
+      if (line === "k") return this.tick(); // Only to wake us up (WireClock.java)
       let m: any;
       try {
         m = JSON.parse(line);

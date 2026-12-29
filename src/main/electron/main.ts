@@ -40,6 +40,11 @@ const CREDITS =
 const WINDOW_COLORS = { dark: "#1a1228", light: "#e7dcf5" };
 const MAC = process.platform === "darwin";
 
+// A computer with two graphics chips starts apps on the weak one unless they ask for the other
+if (getPreferences().graphics !== "low-power") app.commandLine.appendSwitch("force_high_performance_gpu");
+// Chromium draws without the graphics card if it isn't sure about its driver. That is slower than any driver
+app.commandLine.appendSwitch("ignore-gpu-blocklist");
+
 let main: BrowserWindow | null = null;
 let guide: BrowserWindow | null = null;
 
