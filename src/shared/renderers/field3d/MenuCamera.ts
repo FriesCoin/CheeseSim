@@ -11,13 +11,15 @@
 
 import * as THREE from "three";
 
-/** World frame: Y up, the audience toward -Z, the planet and the store toward +Z (meters). With a robot: from where that stands. */
+/** World frame: Y up, the audience toward -Z, the planet and the store toward +Z (meters). */
 type Place = [x: number, y: number, z: number];
-type Shot = { of: "field" | "robot"; eye: [from: Place, to: Place]; at: [from: Place, to: Place]; fov: number };
+type Shot = { eye: [from: Place, to: Place]; at: [from: Place, to: Place]; fov: number };
 
-const SHOTS: Shot[] = [
+/** One of the looks goes around the robot: this far from it, this high, this much of a circle (rad), and past the HIVEs' legs. */
+const ROBOT = { shot: 1, far: 1.3, high: [0.42, 0.62], arc: 0.85, fov: 38, legs: 0.9 };
+
+const FIELD_SHOTS: Shot[] = [
   {
-    of: "field",
     eye: [
       [2.9, 0.72, -4.6],
       [1.7, 1.15, -5.2]
@@ -29,19 +31,6 @@ const SHOTS: Shot[] = [
     fov: 44
   },
   {
-    of: "robot",
-    eye: [
-      [1.15, 0.42, 0.75],
-      [1.3, 0.62, -0.55]
-    ],
-    at: [
-      [0, 0.22, 0],
-      [0, 0.2, 0]
-    ],
-    fov: 38
-  },
-  {
-    of: "field",
     eye: [
       [-3.5, 0.42, -3.2],
       [-2.6, 0.95, -4.0]
@@ -53,14 +42,13 @@ const SHOTS: Shot[] = [
     fov: 44
   },
   {
-    of: "field",
     eye: [
-      [1.3, 1.4, 3.8],
-      [2.4, 1.5, 4.9]
+      [0.8, 1.6, 2.2],
+      [1.8, 1.35, 3.2]
     ],
     at: [
-      [5.3, 1.65, 9.6],
-      [5.4, 1.6, 9.6]
+      [5.3, 1.75, 9.6],
+      [5.4, 1.7, 9.6]
     ],
     fov: 40
   }
@@ -72,7 +60,6 @@ const FLIGHT_SECONDS = 1.5;
 const ASIDE = 0.34;
 /** A window narrower than this for its height has no room beside the menu. */
 const WIDE = 1.25;
-/** Around the middle of the field, not through it: nothing is flown into. */
 const UP = new THREE.Vector3(0, 1, 0);
 
 type Pose = { eye: THREE.Vector3; at: THREE.Vector3; up: THREE.Vector3 };
@@ -83,17 +70,25 @@ const lerp = ([a, b]: [Place, Place], t: number) => new THREE.Vector3(...a).lerp
 
 /** Where this look is from, `t` of the way through it. */
 export function shotPose(index: number, t: number, robot: THREE.Object3D | null): Pose {
-  const shot = SHOTS[index % SHOTS.length];
-  const eye = lerp(shot.eye, t);
-  const at = lerp(shot.at, t);
-  if (shot.of === "robot" && robot !== null) {
-    // Seen from the middle of the field: its back is to a wall
+  if (index === ROBOT.shot && robot !== null) {
     const place = robot.getWorldPosition(new THREE.Vector3()).setY(0);
-    const turn = Math.atan2(-place.z, -place.x);
-    for (const point of [eye, at]) point.applyAxisAngle(UP, -turn).add(place);
+    // From inside the field, as its back is to a wall. Not from where the HIVEs stand: then the look begins next to them
+    const { far, high, arc, legs } = ROBOT;
+    const middle = place.length();
+    const beside = (middle * middle + far * far - legs * legs) / (2 * middle * far);
+    const way = Math.atan2(-place.x, -place.z) + (beside < 1 ? Math.acos(beside) : -arc / 2) + arc * t;
+    return {
+      eye: new THREE.Vector3(Math.sin(way) * far, mix(high[0], high[1], t), Math.cos(way) * far).add(place),
+      at: place.setY(0.2),
+      up: UP.clone()
+    };
   }
-  return { eye, at, up: UP.clone() };
+  const { eye, at } = shotAt(index);
+  return { eye: lerp(eye, t), at: lerp(at, t), up: UP.clone() };
 }
+
+const LOOKS = FIELD_SHOTS.length + 1;
+const shotAt = (index: number) => FIELD_SHOTS[index > ROBOT.shot ? index - 1 : Math.min(index, FIELD_SHOTS.length - 1)];
 
 export default class MenuCamera {
   private on = false;
@@ -126,8 +121,8 @@ export default class MenuCamera {
 
   next(hasRobot: boolean) {
     this.seconds = 0;
-    do this.index = (this.index + 1) % SHOTS.length;
-    while (SHOTS[this.index].of === "robot" && !hasRobot);
+    do this.index = (this.index + 1) % LOOKS;
+    while (this.index === ROBOT.shot && !hasRobot);
   }
 
   /** Moves on, and puts the camera there. The game's camera has to have done the same just before. */
@@ -156,7 +151,7 @@ export default class MenuCamera {
 
   /** @param game The angle the game's camera sees now (deg). */
   fov(game: number): number {
-    return mix(game, SHOTS[this.index].fov, smooth(this.share));
+    return mix(game, this.index === ROBOT.shot ? ROBOT.fov : shotAt(this.index).fov, smooth(this.share));
   }
 }
 
@@ -179,7 +174,8 @@ function between(a: Pose, b: Pose, t: number): Pose {
   let turn = angle(b.eye) - from;
   turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
   const way = from + turn * t;
-  const r = mix(out(a.eye), out(b.eye), t);
+  // Rather further out than on a straight line: the HIVEs stand in the middle
+  const r = mix(out(a.eye), out(b.eye), out(a.eye) < out(b.eye) ? 1 - (1 - t) * (1 - t) : t * t);
   return {
     eye: new THREE.Vector3(Math.sin(way) * r, mix(a.eye.y, b.eye.y, t), Math.cos(way) * r),
     at: a.at.clone().lerp(b.at, t),

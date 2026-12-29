@@ -27,6 +27,7 @@ import SmoothView from "../../src/shared/physics/robotsim/SmoothView";
 import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/shared/physics/robotsim/TagVision";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import Pace from "../../src/shared/renderers/field3d/look/Pace";
+import MenuCamera, { SHOT_SECONDS } from "../../src/shared/renderers/field3d/MenuCamera";
 import thinOut from "../../src/shared/renderers/field3d/thinOut";
 import onlySeen from "../../src/shared/renderers/field3d/workers/onlySeen";
 import { packMesh, unpackMesh } from "../../src/shared/renderers/field3d/workers/pack";
@@ -791,6 +792,73 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   check("nor in the store", toPool(SHOP.x, SHOP.y) > SHOP.width);
   check("the store leaves room for the lamps", away(SHOP.x, SHOP.y) > 6);
   check("the river ends in a pool", toPool(RIVER[0][0], RIVER[0][1]) < -1);
+}
+
+// -------------------------------------------------------------------------------------------- Behind the main menu
+{
+  (globalThis as any).window = { matchMedia: () => ({ matches: false }) };
+  const camera = new THREE.PerspectiveCamera(50, 1.6);
+  const robot = new THREE.Object3D();
+  robot.position.set(-0.6, 0, -1.4);
+  robot.updateMatrixWorld();
+  // Your camera, as the game puts it there before every picture
+  const yours: Record<string, [THREE.Vector3, THREE.Vector3, THREE.Vector3]> = {
+    field: [new THREE.Vector3(0, 1.85, -4.55), new THREE.Vector3(0, 0.85, 0), new THREE.Vector3(0, 1, 0)],
+    driver: [new THREE.Vector3(-3.1, 1.75, 0.6), new THREE.Vector3(0, 0.4, 0), new THREE.Vector3(0, 1, 0)],
+    above: [new THREE.Vector3(0, 5.2, 0), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1)]
+  };
+  const picture = (menu: MenuCamera, view: string) => {
+    const [eye, at, up] = yours[view];
+    camera.position.copy(eye);
+    camera.up.copy(up);
+    camera.lookAt(at);
+    const own = camera.quaternion.clone();
+    camera.up.set(0, 1, 0);
+    if (menu.isActive()) menu.update(camera, robot, 1 / 60);
+    return {
+      eye: camera.position.clone(),
+      turn: camera.quaternion.angleTo(own),
+      away: camera.position.distanceTo(eye)
+    };
+  };
+  /** Into what stands in the middle of the field, or down into the ground. */
+  const hits = ({ x, y, z }: THREE.Vector3) => y < 0.3 || (Math.hypot(x, z) < 0.7 && y < 1.8);
+  let clear = true;
+  let even = true;
+  let home = true;
+  for (const view of Object.keys(yours)) {
+    const menu = new MenuCamera();
+    menu.open(false);
+    for (let look = 0; look < 4; look++) {
+      for (let i = 0; i < SHOT_SECONDS * 60 && !menu.isOver(); i++) clear &&= !hits(picture(menu, view).eye);
+      menu.next(true);
+      // Off to your camera, and back to the menu
+      const fly = (open: boolean) => {
+        if (open) menu.open(true);
+        else menu.close();
+        let last = picture(menu, view).eye;
+        for (let i = 0; i < 100; i++) {
+          const { eye } = picture(menu, view);
+          clear &&= !hits(eye);
+          even &&= eye.distanceTo(last) < 0.35 && eye.toArray().every(isFinite);
+          last = eye;
+        }
+      };
+      fly(false);
+      const { turn, away } = picture(menu, view);
+      home &&= turn < 1e-3 && away < 1e-6 && !menu.isActive();
+      fly(true);
+      for (let i = 0; i < look + 1; i++) menu.next(true);
+    }
+  }
+  check("the menu's camera flies into nothing", clear);
+  check("and without a jump", even);
+  check("closing the menu ends exactly at your own camera", home);
+  const alone = new MenuCamera();
+  alone.open(false);
+  alone.next(false);
+  picture(alone, "field");
+  check("without a robot there is no look at it", camera.position.length() > 3);
 }
 
 console.log(failed === 0 ? "\nAll passed" : "\n" + failed + " FAILED");
