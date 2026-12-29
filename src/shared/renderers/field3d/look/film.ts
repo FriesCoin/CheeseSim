@@ -56,24 +56,28 @@ const BRIGHTEST = 4.0;
  * Shadows that are sharp where something touches the floor and soften the higher it is. `radius` = how quickly.
  *
  * It looks around in a spiral. The four pixels of every 2 x 2 block look in between each other's places and share what they
- * found, so it looks as smooth as four times as many.
+ * found, so it looks as smooth as four times as many. But not where a shadow's edge is only a few pixels wide, like far away:
+ * there every pixel looks for itself, or the edge would be made of blocks.
  */
 const softShadow = (find: number, look: number) => `
-  vec2 block = mod(floor(gl_FragCoord.xy), 2.0);
-  float mine = (block.x + 2.0 * block.y + 0.5) / 4.0;
-  float reach = 0.022, found = 0.0, sum = 0.0;
+  vec2 side = 0.5 - mod(floor(gl_FragCoord.xy), 2.0);
+  float mine = (dot(0.5 - side, vec2(1.0, 2.0)) + 0.5) / 4.0, pixel = max(length(fwidth(shadowCoord.xy)), 1e-6);
+  float reach = 0.022;
+  vec2 found = vec2(0.0);
   for (int i = 0; i < ${find}; i++) {
     float k = float(i) + mine, a = k * 4.0 * 2.3999632;
     vec2 at = shadowCoord.xy + vec2(cos(a), sin(a)) * sqrt(k / ${find.toFixed(1)}) * reach;
     float d = unpackRGBAToDepth(textureLod(shadowMap, at, 0.0));
-    if (d < shadowCoord.z - 0.0004) { found += 1.0; sum += d; }
+    if (d < shadowCoord.z - 0.0004) found += vec2(1.0, d);
   }
-  if (found > ${(find - 0.5).toFixed(
-    1
-  )} && unpackRGBAToDepth(textureLod(shadowMap, shadowCoord.xy, 0.0)) < shadowCoord.z - 0.0004) {
+  found += dFdx(found) * side.x;
+  found += dFdy(found) * side.y;
+  if (found.x > ${(find - 0.1).toFixed(1)}) {
     shadow = 0.0; // In the middle of a shadow there is nothing to soften
-  } else if (found > 0.5) {
-    float soft = clamp((shadowCoord.z - sum / found) * shadowRadius, 1.2 / shadowMapSize.x, reach);
+  } else if (found.x > 0.1) {
+    float soft = clamp((shadowCoord.z - found.y / found.x) * shadowRadius, max(1.2 / shadowMapSize.x, 0.75 * pixel), reach);
+    shadowShare = smoothstep(2.5, 6.0, soft / pixel);
+    mine = mix(0.5, mine, shadowShare);
     shadow = 0.0;
     for (int i = 0; i < ${look}; i++) {
       float k = float(i) + mine, a = k * 4.0 * 2.3999632;
@@ -86,8 +90,9 @@ const softShadow = (find: number, look: number) => `
 const SHARE_IN_BLOCK = `
   #ifdef SHADOWMAP_TYPE_PCF_SOFT
     vec2 side = 0.5 - mod(floor(gl_FragCoord.xy), 2.0);
+    float alone = shadow;
     shadow += dFdx(shadow) * side.x;
-    shadow = clamp(shadow + dFdy(shadow) * side.y, 0.0, 1.0);
+    shadow = mix(alone, clamp(shadow + dFdy(shadow) * side.y, 0.0, 1.0), shadowShare);
   #endif
 `;
 
@@ -120,6 +125,7 @@ export function loadFilm(mode: GraphicsMode) {
   const start = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )");
   const end = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_VSM )", start);
   chunks.shadowmap_pars_fragment =
+    "float shadowShare = 1.0;\n" +
     original.shadowmap_pars_fragment.slice(0, start) +
     "#elif defined( SHADOWMAP_TYPE_PCF_SOFT )\n" +
     (mode === "cinematic" ? softShadow(10, 16) : softShadow(7, 9)) +
