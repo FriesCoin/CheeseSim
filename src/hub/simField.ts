@@ -10,9 +10,11 @@
 import { Config3dRobot, DRAWN_FIELD } from "../shared/CheeseScopeAssets";
 import type { Pose3d } from "../shared/geometry";
 import type { LiveScore } from "../shared/physics/FieldScore";
+import { simToLogHeading, simToLogTranslation } from "../shared/physics/GamePresets";
 import { TEAM_CAD, restingParts } from "../shared/physics/RobotModelParts";
 import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
+import type { Spot } from "../shared/physics/robotsim/spots";
 import type { Field3dCommand, Field3dObject } from "../shared/renderers/Field3dRenderer";
 
 const IN = 0.0254;
@@ -20,6 +22,10 @@ const IN = 0.0254;
 const TIPPING_FIELD = "FTC:BioBuzz Sim Field";
 const HIVE_MODELS = ["BioBuzz HIVE Red", "BioBuzz HIVE Blue"];
 const LAST_SHOT_COLOR = "#ffd75e";
+const SPOT_COLOR = "#b592f7";
+/** A marked spot: a ring this big on the tiles, with a line to where the robot faces (m). */
+const SPOT_RADIUS = 0.09;
+const SPOT_LINE = 0.24;
 
 /** The robots to choose from (the HIVE bars are models too). */
 export function robotChoices(): Config3dRobot[] {
@@ -76,13 +82,25 @@ function partPoses(view: RobotSimView, robot: Config3dRobot, setup: RobotSetup):
   });
 }
 
+/** The ring starts and ends in front, where the line goes out. */
+function spotMark({ x, y, headingDeg }: Spot): Pose3d[] {
+  const [cx, cy] = simToLogTranslation<[number, number]>([x, y]);
+  const heading = simToLogHeading((headingDeg * Math.PI) / 180);
+  const point = (radius: number, turn: number): Pose3d => ({
+    translation: [cx + radius * Math.cos(heading + turn), cy + radius * Math.sin(heading + turn), 0.012],
+    rotation: [1, 0, 0, 0]
+  });
+  return [point(SPOT_LINE, 0), ...Array.from({ length: 25 }, (_, i) => point(SPOT_RADIUS, (i / 24) * 2 * Math.PI))];
+}
+
 export function drawField(
   view: RobotSimView | null,
   robot: Config3dRobot | undefined,
   setup: RobotSetup,
   score: LiveScore | null,
   /** Where the ghost of your best match is. */
-  ghost: [number, number, number] | null = null
+  ghost: [number, number, number] | null = null,
+  spots: Spot[] = []
 ): Field3dCommand {
   const field = chooseField();
   const objects: Field3dObject[] = [];
@@ -141,5 +159,6 @@ export function drawField(
       });
     objects.push({ type: "trajectory", color: LAST_SHOT_COLOR, poses: still(view.lastShot) });
   }
+  for (const spot of spots) objects.push({ type: "trajectory", color: SPOT_COLOR, poses: spotMark(spot) });
   return { field, objects, score };
 }

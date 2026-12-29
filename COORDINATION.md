@@ -43,3 +43,5 @@ B, 11:55: the event is on main. Next: **start a match at TELEOP or at the last m
 
 B, 11:59: practice is on main. Next: **Spots** (`robotsim/spots.ts`, `src/hub/spotsPanel.ts`): drive somewhere, press M, copy the list as poses for your
 autonomous (Pedro or FTC / Road Runner coordinates, either alliance).
+
+B, 21:58: spots are on main. Nothing else of mine is half-finished.

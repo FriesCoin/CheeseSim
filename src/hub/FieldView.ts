@@ -11,6 +11,7 @@ import type { Config3dRobot } from "../shared/CheeseScopeAssets";
 import type { LiveScore } from "../shared/physics/FieldScore";
 import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
+import type { Spot } from "../shared/physics/robotsim/spots";
 import Field3dRenderer from "../shared/renderers/Field3dRenderer";
 import type CodeDrawing from "./CodeDrawing";
 import { padIconSvg, padMessage } from "./gamepadLight";
@@ -37,6 +38,7 @@ const clock = (seconds: number) =>
     .padStart(2, "0");
 
 export default class FieldView {
+  private spots: Spot[] = [];
   private field: Field3dRenderer;
   private hud: HTMLElement;
   private lastHud = "";
@@ -65,6 +67,11 @@ export default class FieldView {
     } catch {
       // Not a camera: start from the usual spot
     }
+  }
+
+  /** Marks these places on the tiles. */
+  showSpots(spots: Spot[]) {
+    this.spots = spots;
   }
 
   /** The window was minimized, or is back. */
@@ -97,9 +104,9 @@ export default class FieldView {
     hud: Hud,
     ghost: [number, number, number] | null = null
   ) {
-    const inputs = [view, robot, setup, window.assets, ghost?.join()];
+    const inputs = [view, robot, setup, window.assets, ghost?.join(), JSON.stringify(this.spots)];
     if (this.last === null || inputs.some((input, i) => input !== this.last!.inputs[i])) {
-      this.last = { inputs, command: drawField(view, robot, setup, score, ghost) };
+      this.last = { inputs, command: drawField(view, robot, setup, score, ghost, this.spots) };
     }
     this.last.command.score = score;
     // Behind a dashboard, or minimized: nobody sees it

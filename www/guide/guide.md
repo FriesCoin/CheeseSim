@@ -86,6 +86,7 @@ code isn't told, like when you pick up the real one. **Start spot** picks the al
 | **Z C**               | left and right trigger      |
 | **1 2 3 4**           | D-pad up, down, left, right |
 | **Enter / Backspace** | Start, Back                 |
+| **M**                 | marks a spot, not a button  |
 
 Two keys belong to the Driver Station: **F5** is Play match (or INIT, then START) and **Esc** is STOP. They also work with the panel folded
 away (**Ctrl+B**, **⌘B**), when your telemetry shows over the field.
@@ -125,6 +126,10 @@ Camera pictures stay empty, because there is no camera. To drive with the keyboa
 
 **Test an autonomous** (Drive page) runs it 5, 10 or 20 times. The robot is put down a little differently each time and the battery is a
 little emptier, so you see how often it really works.
+
+**Spots for your autonomous** (Drive page): drive to where your autonomous should stop and press **M**. Each spot gets a ring on the field and a line in
+the list, where you can name it. **Copy for red** and **Copy for blue** give you the poses as Java, in Pedro Pathing's coordinates or in FTC's and
+Road Runner's. A spot you marked on one side is turned around for the other. **Go** puts the robot back on a spot.
 
 **Find shots** (Drive page) tries thousands of shots with your robot's own flywheel and hood, and lists the best speed and hood position for each
 distance. **Copy as Java** gives you the table for your code. Check a few of them on the real robot before you trust it.

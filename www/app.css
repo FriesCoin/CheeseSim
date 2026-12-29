@@ -295,6 +295,27 @@ main {
   background-color: var(--cs-pick-soft);
 }
 
+/* Spots marked on the field */
+.spot-here {
+  margin: 4px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.spots td {
+  padding: 3px 3px;
+}
+
+.spots input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 60px;
+}
+
+.spots button {
+  padding: 3px 7px 4px;
+}
+
 /* An event: your next match, the ranking, who to invite */
 .event {
   margin: 10px 0 4px;

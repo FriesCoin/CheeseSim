@@ -29,6 +29,7 @@ import ShotFinder, { shooterProblem, shotTableJava } from "../../src/shared/phys
 import TeamEvent, { MatchResult, YOU, rankingPoints, savedEvent } from "../../src/shared/physics/robotsim/TeamEvent";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import { fieldNow } from "../../src/shared/physics/robotsim/fieldNow";
+import { spotIn, spotsJava, turned } from "../../src/shared/physics/robotsim/spots";
 
 let passes = 0;
 let failures = 0;
@@ -809,6 +810,35 @@ console.log("\nFind shots");
   check(
     "a robot without a shooter is told what is missing",
     shooterProblem(emptySetup()) !== null && shooterProblem(setup) === null
+  );
+}
+
+// ---------------------------------------------------------------- Spots
+console.log("\nSpots");
+{
+  const start = BIOBUZZ.starts.blue;
+  const spot = { name: "Start", ...start, alliance: "blue" as const };
+  const red = turned(spot);
+  check(
+    "the blue start turned around is the red one",
+    Math.hypot(red.x - BIOBUZZ.starts.red.x, red.y - BIOBUZZ.starts.red.y) < 1e-9 && Math.abs(red.headingDeg) < 1e-9,
+    [red.x.toFixed(2), red.y.toFixed(2), red.headingDeg].join(", ")
+  );
+  // Beside the audience's wall, on the blue side, facing the blue wall
+  const corner = { x: 60 * IN, y: -60 * IN, headingDeg: 0 };
+  check(
+    "Pedro's corner is on the audience's left, FTC's x points at the audience",
+    spotIn("pedro", corner).join() === "132,12,0" && spotIn("ftc", corner).join() === "60,60,90",
+    spotIn("pedro", corner).join() + " | " + spotIn("ftc", corner).join()
+  );
+  check("359.96 degrees is 0", spotIn("pedro", { x: 0, y: 0, headingDeg: 359.96 })[2] === 0);
+  const names = ["Pick up #2", "pick-up 2", "", "3 balls"].map((name) => ({ ...spot, name }));
+  const java = spotsJava(names, "pedro", "red");
+  check(
+    "names become Java constants, each only once",
+    ["PICK_UP_2 =", "PICK_UP_2_2 =", "SPOT_3 =", "SPOT_3_BALLS ="].every((n) => java.includes("Pose " + n)) &&
+      java.includes("Math.toRadians(0)"),
+    java.split("\n")[1]
   );
 }
 

@@ -47,6 +47,7 @@ import RepeatPanel from "./repeatPanel";
 import RobotHardwarePanel from "./robotHardware";
 import ShotPanel from "./shotPanel";
 import { fieldNotice, robotChoices, robotModel } from "./simField";
+import SpotsPanel from "./spotsPanel";
 
 /** Your robot, start spot and project are kept here. (The name is from the app's first version: people's robots are in it.) */
 const SAVED_KEY = "solversscope.robotSimSetup";
@@ -230,6 +231,7 @@ export default class DriveSim {
   });
   private repeatPanel: RepeatPanel;
   private eventPanel: EventPanel;
+  private spotsPanel: SpotsPanel;
   /** The match being played counts for the event. */
   private eventMatch = false;
 
@@ -275,6 +277,10 @@ export default class DriveSim {
       this.repeat.begin(count, this.startPose());
       this.sendOthers();
       this.refreshSide();
+    });
+    this.spotsPanel = new SpotsPanel(this.el.spots, ({ x, y, headingDeg }) => {
+      this.post({ t: "place", start: { x, y, headingDeg } });
+      this.field.focus();
     });
     this.eventPanel = new EventPanel(this.el.event, () => this.nextEventMatch());
     if (this.config.playing === "event") this.faceSide();
@@ -790,6 +796,8 @@ export default class DriveSim {
     };
     if (event.repeat) return;
     if (event.key === "Escape" && this.busy()) press("stop");
+    const typing = (event.target as HTMLElement | null)?.closest?.("input, select, textarea") != null;
+    if (event.code === "KeyM" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) this.spotsPanel.add();
     if (event.key === "F5") press("play", "start", "init");
   }
 
@@ -1212,6 +1220,13 @@ export default class DriveSim {
       this.lastSlowMs = now;
       if (this.view !== null && this.page === "hardware") this.hardware.update(this.view);
       if (this.logDirty && this.page === "log") this.showLog();
+      if (this.view !== null)
+        this.spotsPanel.update(
+          fieldNow(this.view, this.config.setup, this.alliance()).robot,
+          this.alliance(),
+          !this.busy()
+        );
+      this.field.showSpots(this.spotsPanel.spots());
       if (this.match.isOn()) this.showWhy("");
       if (COLORS_OF[this.status.s] === "busy") this.el.status.textContent = this.statusText();
       showNotes(this.el.referee, this.referee.getNotes());
