@@ -64,7 +64,8 @@ bells for TELEOP, a chime at one minute, a train whistle at 20 seconds and the l
 recording** (an .mp3 of a match timer, for example), drop it on the window. It has to be a whole match, quiet between the sounds, and
 CheeseSim finds each sound in it. To go back, or to use single sounds, choose gear → **Match Sounds Folder**: the README in it has the names. The slider in the top bar sets how loud it is.
 
-Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page.
+Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page: click a line to copy it, or press
+**Copy all**, for example to ask somebody for help.
 
 **The Angles page** shows where every moving part is right now: its angle, how fast it moves, and where it is between its hard stops. Under each
 part you see the position your code gives its servos (0 to 1) and the power of its motors. At the top it says at what angle the ball leaves and which way.
@@ -83,11 +84,12 @@ and the lowest one earns 5. Earlier than that it is a foul.
 **Other robots** (on the Drive page) puts a partner, two opponents or a full field next to you. They collect, shoot, get in your way, fight
 over FLOWERs in the last minute and go home to park. **They play** sets how good they are. They need nothing from your code.
 
-**New match** restocks the field, starts the score over and puts the robot back, loaded. **Put robot back** only moves the robot. Your
-code isn't told, like when you pick up the real one. **Start spot** picks the alliance side, or your own spot.
+**Reset field** puts every ball back, starts the score over and puts the robot on its start spot, loaded. **Put robot back** only moves the
+robot. Your code isn't told, like when you pick up the real one. **Start spot** picks the alliance side, or **My spot**: type in where your
+robot stands.
 
-**To tune your shooter,** press **Refill POLLEN**: the robot is full again, without driving around for balls. With **Refill by itself when it's
-empty** it reloads half a second after the last shot, so you can keep shooting while you change numbers. Neither works during a match. When a
+**To tune your shooter,** press **Refill POLLEN**: the robot is full again, without driving around for balls. With **by itself when empty**
+ticked it reloads half a second after the last shot, so you can keep shooting while you change numbers. Neither works during a match. When a
 lot of balls lie around, the oldest ones disappear.
 
 <a id="drive"></a>
@@ -150,7 +152,7 @@ Camera pictures stay empty, because there is no camera. To drive with the keyboa
 **Test an autonomous** (Drive page) runs it 5, 10 or 20 times. The robot is put down a little differently each time and the battery is a
 little emptier, so you see how often it really works.
 
-**Spots for your autonomous** (Drive page): drive to where your autonomous should stop and press **M**. Each spot gets a ring on the field and a line in
+**Mark spots** (Drive page): drive to where your autonomous should stop and press **M**. Each spot gets a ring on the field and a line in
 the list, where you can name it. **Copy for red** and **Copy for blue** give you the poses as Java, in Pedro Pathing's coordinates or in FTC's and
 Road Runner's. A spot you marked on one side is turned around for the other. **Go** puts the robot back on a spot.
 

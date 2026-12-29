@@ -6,7 +6,7 @@
 
 /** Checks that an error leads to the team's own line (part of `npm run test:sim`). */
 
-import { buildLine, crashLine, missingDevice, shortError } from "../../src/shared/codeErrors";
+import { buildLine, crashLine, missingDevice, shortBuild, shortError } from "../../src/shared/codeErrors";
 import { readRobotConfig, writeRobotConfig } from "../../src/shared/physics/robotsim/RobotSetup";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import { cornerOf, linkWheels } from "../../src/shared/physics/robotsim/wheelNames";
@@ -45,6 +45,17 @@ export function codeErrorsTests(check: (name: string, ok: boolean, info?: string
       windows?.file === "C:\\robot\\TeamCode\\src\\A.java" &&
       windows.line === 5,
     JSON.stringify([java, kotlin, windows])
+  );
+  const short = shortBuild(
+    "/Users/x/My Robot/TeamCode/src/A.java:23: error: ';' expected\n    int a = 1\n             ^\n1 error\n" +
+      "C:\\robot\\src\\A.java:5: error: cannot find symbol\ne: file:///Users/x/src/B.kt:7:12 Unresolved reference 'foo'."
+  );
+  check(
+    "a failed build is shown without the way to each file",
+    short ===
+      "A.java, line 23: ';' expected\n    int a = 1\n             ^\n1 error\n" +
+        "A.java, line 5: cannot find symbol\nB.kt, line 7: Unresolved reference 'foo'.",
+    short
   );
   check(
     "an error about missing hardware gives its name",

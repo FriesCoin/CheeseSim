@@ -22,9 +22,9 @@ import TeamEvent, {
 
 const SAVED_KEY = "cheesescope.event";
 const LEVELS: [EventLevel, string][] = [
-  ["easy", "A first event"],
-  ["medium", "A good one"],
-  ["hard", "The championship"]
+  ["easy", "First event"],
+  ["medium", "Strong event"],
+  ["hard", "Championship"]
 ];
 const ENDS: Record<EventEnd, [string, string]> = {
   winner: ["You won the event!", "Out of 12 teams. Try the next bigger one."],
@@ -168,6 +168,8 @@ export default class EventPanel {
 
   private invitation(busy: boolean): HTMLElement[] {
     const levels = make("div", "segmented");
+    levels.role = "group";
+    levels.ariaLabel = "How good the other teams are";
     for (const [level, text] of LEVELS)
       levels.append(
         this.button(text, level === this.level ? "active" : "", busy, () => {

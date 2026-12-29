@@ -267,6 +267,12 @@ progress {
   accent-color: var(--cs-pick);
 }
 
+input[type="range"]:focus-visible {
+  outline: 3px solid var(--cs-pick);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
 /* ---------------------------------------------------------------- Links, scrollbars, selected text */
 
 a {

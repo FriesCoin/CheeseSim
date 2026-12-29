@@ -89,7 +89,9 @@ export default class AnglesPanel {
 
   /** @param busy An OpMode is running: the robot can't change now. */
   update(setup: RobotSetup, now: Now | null, busy: boolean) {
-    const parts = setup.mechanisms;
+    // The wheels last: how far one has turned says the least
+    const wheel = (m: Mechanism) => Number(m.kind === "wheel");
+    const parts = [...setup.mechanisms].sort((a, b) => wheel(a) - wheel(b));
     const key = JSON.stringify(parts.map((m) => [m.id, m.name, m.kind, m.min, m.max]));
     if (key !== this.built) {
       this.built = key;

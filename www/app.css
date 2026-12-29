@@ -350,6 +350,10 @@ main {
   grid-template-columns: minmax(0, 1fr) 62px 62px 62px 18px;
 }
 
+[data-el="custom"].of-3 .form-row {
+  grid-template-columns: minmax(0, 1fr) 66px 66px 66px;
+}
+
 .number-grid .head {
   padding-block: 4px 0;
   font-size: 12px;
@@ -418,7 +422,8 @@ main {
 }
 
 /* Three choices in a narrow panel */
-[data-playing] {
+[data-playing],
+.event .segmented > button {
   padding-inline: 4px;
   white-space: nowrap;
 }
@@ -458,6 +463,15 @@ main {
   width: 100%;
 }
 
+/* A checkbox beside a button */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 4px;
+  cursor: pointer;
+}
+
 .form-row input + span {
   font-size: 12px;
   color: var(--cs-text-dim);
@@ -473,7 +487,9 @@ main {
 }
 
 .form-row .segmented button {
+  flex: auto;
   padding: 4px 6px 5px;
+  white-space: nowrap;
 }
 
 .note {
@@ -816,13 +832,58 @@ main {
   padding-bottom: 14px;
 }
 
-.log-box {
+.log-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.log-head .note {
   flex: 1;
-  max-height: none;
   margin: 0;
 }
 
-.log-box .bad {
+.log-head button {
+  min-width: 82px;
+}
+
+.log-box {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 6px;
+  tab-size: 2;
+}
+
+.log-box:not(:empty) + .status {
+  display: none;
+}
+
+/* A line that needs more than one is pushed in from the second on, so you see where the next one begins */
+.log-box .line {
+  padding: 2px 5px 2px 17px;
+  text-indent: -12px;
+  border-radius: var(--cs-r-small);
+  cursor: copy;
+}
+
+.log-box .line:hover {
+  background-color: var(--cs-pick-soft);
+}
+
+.log-box .line.copied {
+  background-color: var(--cs-go-soft);
+}
+
+.log-box b {
+  font-weight: 700;
+  color: var(--cs-pick-ink);
+}
+
+.log-box .bad,
+.log-box .bad b {
   color: var(--cs-bad);
 }
 
@@ -875,7 +936,7 @@ main {
 }
 
 .keys {
-  margin-top: 14px;
+  margin-top: 6px;
 }
 
 .keys dl {

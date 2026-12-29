@@ -14,7 +14,7 @@
 
 import type { Config3dRobot } from "../shared/CheeseSimAssets";
 import type { HostRequest, ToMain } from "../shared/WindowMessages";
-import { CodeLine, buildLine, fileName, missingDevice, shortError } from "../shared/codeErrors";
+import { CodeLine, buildLine, fileName, missingDevice, shortBuild, shortError } from "../shared/codeErrors";
 import { LiveScore, TELEOP_SECONDS, countBalls, inLoadingZone, touchingWall } from "../shared/physics/FieldScore";
 import { Alliance, BIOBUZZ } from "../shared/physics/GamePresets";
 import { TEAM_CAD, TEAM_PARTS } from "../shared/physics/RobotModelParts";
@@ -45,6 +45,7 @@ import AnglesPanel from "./anglesPanel";
 import { openCadPartPicker } from "./cadPartPicker";
 import EventPanel from "./eventPanel";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
+import LogPage from "./logPage";
 import { showNotes } from "./refereeNotes";
 import RepeatPanel from "./repeatPanel";
 import RobotHardwarePanel from "./robotHardware";
@@ -61,7 +62,6 @@ const PAD_PERIOD_MS = 10;
 const PAD_REPEAT_MS = 40;
 /** How often the numbers on the Hardware page and the log are redrawn (ms). */
 const SLOW_MS = 200;
-const LOG_LINES = 400;
 
 type StartChoice = "blue" | "red" | "custom";
 type Config = {
@@ -233,8 +233,7 @@ export default class DriveSim {
   private loadedHardware = "";
   private opState: { name: string; state: "init" | "running" | "stopped"; error?: string; at?: CodeLine } | null = null;
   private runStart: number | null = null;
-  private logLines: { text: string; bad: boolean }[] = [];
-  private logDirty = false;
+  private log: LogPage;
   private view: RobotSimView | null = null;
   /** What is drawn: the robot a moment ago, so it moves evenly. */
   private smooth = new SmoothView();
@@ -320,6 +319,7 @@ export default class DriveSim {
       () => (this.config.playing === "event" ? "Go on" : "Play again")
     );
     this.buildSide();
+    this.log = new LogPage(this.el.log, this.el.copyLog as HTMLButtonElement);
     window.addEventListener("keydown", (event) => this.onKey(event));
     this.hardware = new RobotHardwarePanel(this.el.hardwareForm, {
       setup: () => this.config.setup,
@@ -434,7 +434,7 @@ export default class DriveSim {
       case "config": {
         const read = readRobotConfig(m.xml, this.config.setup);
         if (read.devices.length === 0) {
-          this.addLog("No devices found in " + m.name + ".xml", true);
+          this.log.add("No devices found in " + m.name + ".xml", true);
           break;
         }
         const setup = { ...this.config.setup, ...read };
@@ -442,7 +442,7 @@ export default class DriveSim {
         // The sensors of the robot it was before
         setup.sensors = setup.sensors.filter((s) => read.devices.some((d) => d.name === s.device));
         this.useSetup(setup);
-        this.addLog(["Read " + read.devices.length + " devices from " + m.name + ".xml", ...wheels].join("\n"), false);
+        this.log.add(["Read " + read.devices.length + " devices from " + m.name + ".xml", ...wheels].join("\n"), false);
         this.opState = null;
         this.page = "hardware"; // What is still to do is at the top there
         break;
@@ -456,7 +456,7 @@ export default class DriveSim {
         }
         if (m.s === "error") {
           this.opState = null;
-          this.addLog(m.text + (m.detail ? "\n" + m.detail : ""), true);
+          this.log.add(m.text + (m.detail ? "\n" + m.detail : ""), true);
         }
         this.buildIfDue(); // Saved again while it was built
         break;
@@ -484,7 +484,7 @@ export default class DriveSim {
           this.opState = { name: m.name || this.opState?.name || "", state: m.s };
           if (m.err !== undefined) this.opState = { ...this.opState, error: shortError(m.err) + at, at: m.at };
         }
-        if (m.err) this.addLog(m.err + (m.stack ? "\n" + m.stack : ""), true);
+        if (m.err) this.log.add(m.err + (m.stack ? "\n" + m.stack : ""), true);
         if (m.s === "init" && this.goOn) this.post({ t: "start" });
         this.goOn = false;
         this.buildIfDue();
@@ -503,16 +503,10 @@ export default class DriveSim {
         this.el.telemetry.textContent = m.lines.join("\n");
         return;
       case "log":
-        this.addLog((m.tag === "" ? "" : m.tag + ": ") + m.s, m.lv >= 6);
+        this.log.add(m.s, m.lv >= 6, m.tag);
         return;
     }
     this.refreshSide();
-  }
-
-  private addLog(text: string, bad: boolean) {
-    this.logLines.push({ text, bad });
-    if (this.logLines.length > LOG_LINES) this.logLines.splice(0, this.logLines.length - LOG_LINES);
-    this.logDirty = true;
   }
 
   private isAuto(name: string): boolean {
@@ -790,7 +784,6 @@ export default class DriveSim {
     this.side.querySelectorAll<HTMLElement>("[data-page]").forEach((b) =>
       b.addEventListener("click", () => {
         this.page = b.dataset.page as typeof this.page;
-        this.logDirty = true;
         this.refreshSide();
       })
     );
@@ -1214,22 +1207,29 @@ export default class DriveSim {
   private refreshSide() {
     const side = this.el;
     const toggle = (key: string, value: string) =>
-      this.side
-        .querySelectorAll<HTMLElement>("[data-" + key + "]")
-        .forEach((b) => b.classList.toggle("active", b.dataset[key] === value));
+      this.side.querySelectorAll<HTMLElement>("[data-" + key + "]").forEach((b) => {
+        b.classList.toggle("active", b.dataset[key] === value);
+        b.setAttribute("aria-pressed", String(b.dataset[key] === value));
+      });
     toggle("page", this.page);
     toggle("start", this.config.startAt);
     toggle("playing", this.config.playing);
     this.side.querySelectorAll<HTMLElement>("[data-body]").forEach((b) => (b.hidden = b.dataset.body !== this.page));
     side.project.textContent = this.projectName === "" ? "No project chosen" : this.projectName;
     side.project.title = this.config.project;
+    const crash = this.crash();
     side.status.textContent = this.statusText();
-    side.status.className = "status " + COLORS_OF[this.status.s];
-    const detail = this.opState?.error ?? this.status.detail ?? "";
+    side.status.className = "status " + (crash === null ? COLORS_OF[this.status.s] : "warn");
+    const detail = crash ?? shortBuild(this.status.detail ?? "");
     side.detail.textContent = detail;
     side.detail.hidden = detail === "";
     this.showOffer();
-    const broken = this.opState?.at ?? (this.status.s === "error" ? buildLine(detail) : null);
+    const broken =
+      crash !== null
+        ? this.opState?.at ?? null
+        : this.status.s === "error"
+        ? buildLine(this.status.detail ?? "")
+        : null;
     side.openCode.hidden = broken === null;
     if (broken !== null) {
       side.openCode.dataset.file = broken.file;
@@ -1286,6 +1286,12 @@ export default class DriveSim {
     set("refill", this.canRefill());
     side.refill.hidden = side.autoRefillRow.hidden = event || !this.config.setup.balls.enabled;
     set("match", !match && !(event && this.eventPanel.hasNext()));
+    // Green is what to press next
+    const next = (name: string, on: boolean) => side[name].classList.toggle("primary", on);
+    next("pick", this.projectName === "");
+    next("build", this.projectName !== "" && this.notReady() !== null);
+    next("init", why === null && !active);
+    next("start", this.opState?.state === "init");
     for (const name of ["ops", "matchAuto", "matchTeleOp"]) (side[name] as HTMLSelectElement).disabled = active;
     for (const [name, value] of [
       ["othersCount", this.config.others.count],
@@ -1321,7 +1327,8 @@ export default class DriveSim {
     side.custom.querySelectorAll("input").forEach((input) => {
       if (document.activeElement !== input) input.value = String(this.config.start[input.name as keyof StartPose]);
     });
-    const robots = robotChoices().map(({ name }) => [name, name] as [string, string]);
+    const look = (name: string) => name.replace(/^Robot_/, "").replaceAll("_", " ");
+    const robots = robotChoices().map(({ name }) => [name, look(name)] as [string, string]);
     this.fillSelect("cad", [["", robots]], this.model()?.name ?? "");
   }
 
@@ -1335,10 +1342,12 @@ export default class DriveSim {
 
   /** The robot on the Hardware page isn't the one the code is for: take it over from the project. */
   private showOffer() {
-    const missing = missingDevice(this.opState?.error ?? "");
+    const missing = missingDevice(this.crash() ?? "");
     const files = this.configs.slice(0, 3);
     const box = this.el.offer;
-    const hidden = missing === null && (this.config.ownHardware || files.length === 0);
+    // (First things first: a mistake in the code, or the match)
+    const later = this.busy() || this.status.s === "error" || this.crash() !== null;
+    const hidden = missing === null && (this.config.ownHardware || files.length === 0 || later);
     const key = [missing, hidden, ...files.map((c) => c.path)].join();
     if (box.dataset.key === key) return;
     box.dataset.key = key;
@@ -1381,8 +1390,14 @@ export default class DriveSim {
     box.replaceChildren(text, row);
   }
 
+  /** What an OpMode ended with, until another one starts or the code is built again (null = it went well). */
+  private crash(): string | null {
+    return this.status.s === "ready" ? this.opState?.error ?? null : null;
+  }
+
   private statusText(): string {
     if (this.buildDue && this.busy()) return "Your code changed. It builds when this OpMode ends.";
+    if (this.crash() !== null) return this.opState!.name + " stopped with an error";
     if (COLORS_OF[this.status.s] !== "busy") return this.status.text;
     const seconds = Math.floor((Date.now() - this.busySince) / 1000);
     return this.status.text + (seconds < 3 ? "" : " " + seconds + " s");
@@ -1404,7 +1419,7 @@ export default class DriveSim {
     if (now - this.lastSlowMs > SLOW_MS) {
       this.lastSlowMs = now;
       if (this.view !== null && this.page === "hardware") this.hardware.update(this.view);
-      if (this.logDirty && this.page === "log") this.showLog();
+      if (this.page === "log") this.log.draw();
       if (this.view !== null)
         this.spotsPanel.update(
           fieldNow(this.view, this.config.setup, this.alliance()).robot,
@@ -1433,21 +1448,6 @@ export default class DriveSim {
       this.hud(),
       ghost
     );
-  }
-
-  private showLog() {
-    this.logDirty = false;
-    const log = this.el.log;
-    const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
-    log.replaceChildren(
-      ...this.logLines.map((line) => {
-        const row = document.createElement("div");
-        row.textContent = line.text;
-        if (line.bad) row.className = "bad";
-        return row;
-      })
-    );
-    if (atEnd) log.scrollTop = log.scrollHeight;
   }
 
   /** The readouts over the field. */

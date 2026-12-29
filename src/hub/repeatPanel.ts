@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-/** "Try an autonomous many times" on the Drive page: one line per run, and what they say together. */
+/** "Test an autonomous" on the Drive page: one line per run, and what they say together. */
 
 import RepeatTest, { summarize } from "../shared/physics/robotsim/RepeatTest";
 
@@ -25,6 +25,8 @@ export default class RepeatPanel {
   ) {
     const pick = document.createElement("div");
     pick.className = "segmented";
+    pick.role = "group";
+    pick.ariaLabel = "How often";
     this.counts = COUNTS.map((count) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -37,6 +39,7 @@ export default class RepeatPanel {
       return b;
     });
     this.go.type = "button";
+    this.go.title = "STOP (Esc) ends it early";
     this.go.addEventListener("click", () => begin(this.count));
     const row = document.createElement("div");
     row.className = "buttons";
@@ -61,7 +64,9 @@ export default class RepeatPanel {
       b.disabled = on;
     });
     this.go.disabled = on || blocked !== "";
-    this.go.textContent = on ? "Run " + (runs.length + 1) + " of " + this.test.getCount() + "…" : "Start";
+    this.go.textContent = on
+      ? "Run " + (runs.length + 1) + " of " + this.test.getCount() + "…"
+      : "Run it " + this.count + " times";
     const sum = summarize(runs);
     this.words.textContent =
       sum === null

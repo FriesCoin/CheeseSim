@@ -87,18 +87,22 @@
     <main>
       <aside id="side">
         <div class="awning"></div>
-        <div class="pages segmented">
-          <button type="button" data-page="drive">Drive</button>
-          <button type="button" data-page="hardware">Hardware</button>
-          <button type="button" data-page="angles">Angles</button>
-          <button type="button" data-page="log">Log</button>
+        <div class="pages segmented" role="group" aria-label="Pages of this panel">
+          <button type="button" data-page="drive" title="Your code, the Driver Station and the field">Drive</button>
+          <button type="button" data-page="hardware" title="How your robot is built: motors, gears, sensors, weight">
+            Hardware
+          </button>
+          <button type="button" data-page="angles" title="Where every part of the robot is right now">Angles</button>
+          <button type="button" data-page="log" title="Messages and errors from your code">Log</button>
         </div>
 
         <div class="page" data-body="drive">
           <h2>Robot code</h2>
           <div data-el="project" class="project-name"></div>
           <div class="buttons">
-            <button type="button" data-el="pick">Choose project…</button>
+            <button type="button" data-el="pick" title="The folder you open in Android Studio, with gradlew in it">
+              Choose project…
+            </button>
             <button
               type="button"
               data-el="build"
@@ -115,11 +119,18 @@
           >
           <div data-el="status" class="status"></div>
           <pre data-el="detail" class="code-box" hidden></pre>
+          <div class="buttons">
+            <button
+              type="button"
+              data-el="openCode"
+              title="In the program your computer opens .java files with"
+              hidden
+            ></button>
+          </div>
           <div data-el="offer" class="status offer" hidden></div>
-          <div class="buttons"><button type="button" data-el="openCode" hidden></button></div>
 
           <h2>Driver Station</h2>
-          <div class="segmented">
+          <div class="segmented" role="group" aria-label="What to play">
             <button type="button" data-playing="match" title="Your autonomous, then your TeleOp, on the match clock">
               Match
             </button>
@@ -166,121 +177,19 @@
             >
               ▶ Play match
             </button>
-            <button type="button" data-el="init">INIT</button>
-            <button type="button" data-el="start" class="primary">▶ START</button>
-            <button type="button" data-el="stop" class="stop">■ STOP</button>
+            <button type="button" data-el="init" title="Your code gets the robot ready, then waits for START (F5)">
+              INIT
+            </button>
+            <button type="button" data-el="start" title="Your code drives (F5)">▶ START</button>
+            <button type="button" data-el="stop" class="stop" title="Ends the OpMode, and the match with it (Esc)">
+              ■ STOP
+            </button>
           </div>
           <div data-el="why" class="note"></div>
           <pre data-el="telemetry" class="code-box" title="Your code's telemetry"></pre>
           <div data-el="referee" class="referee" hidden></div>
-
-          <h2>Field</h2>
-          <div class="buttons">
-            <button
-              type="button"
-              data-el="match"
-              title="Restock the field, reload the robot and put it on its start spot"
-            >
-              New match
-            </button>
-            <button
-              type="button"
-              data-el="place"
-              title="Put the robot back on its start spot (its code isn't told, like picking up the real one)"
-            >
-              Put robot back
-            </button>
-            <button type="button" data-el="refill" title="Put new POLLEN in the robot, to tune your shooter">
-              Refill POLLEN
-            </button>
-          </div>
-          <label
-            class="form-row checkbox"
-            data-el="autoRefillRow"
-            title="New POLLEN half a second after the last one leaves. Never during a match"
-            ><input type="checkbox" data-el="autoRefill" /><span>Refill by itself when it's empty</span></label
-          >
-          <div class="form-row select" data-el="startRow">
-            <span>Start spot</span>
-            <div class="segmented">
-              <button type="button" data-start="red">Red</button>
-              <button type="button" data-start="blue">Blue</button>
-              <button type="button" data-start="custom">Custom</button>
-            </div>
-          </div>
-          <div data-el="custom">
-            <label class="form-row"><span>X</span><input type="number" step="any" name="x" /><span>m</span></label>
-            <label class="form-row"><span>Y</span><input type="number" step="any" name="y" /><span>m</span></label>
-            <label class="form-row">
-              <span>Heading</span><input type="number" step="any" name="headingDeg" /><span>deg</span>
-            </label>
-          </div>
-
-          <label
-            class="form-row select"
-            data-el="othersRow"
-            title="They fetch POLLEN, shoot, tip HIVEs, get in the way and park"
-            ><span>Other robots</span
-            ><select data-el="othersCount">
-              <option value="none">None</option>
-              <option value="partner">A partner</option>
-              <option value="opponents">Two opponents</option>
-              <option value="all">A full field</option>
-            </select></label
-          >
-          <label class="form-row select" data-el="skillRow"
-            ><span>They play</span
-            ><select data-el="othersSkill">
-              <option value="easy">Like a first event</option>
-              <option value="medium">Like a good team</option>
-              <option value="hard">Like a final</option>
-            </select></label
-          >
-
-          <h2>CAD</h2>
-          <select data-el="cad" class="wide" title="How the robot looks"></select>
-          <div class="buttons">
-            <button type="button" data-el="importCad" title="You can also drop a .glb file on the window">
-              Import robot CAD…
-            </button>
-            <button
-              type="button"
-              data-el="importField"
-              title="FIRST's own model of the field, if you have it: choose config.json and all its .glb files"
-            >
-              Import field CAD…
-            </button>
-          </div>
-
           <details class="keys">
-            <summary>Test an autonomous</summary>
-            <div class="note">
-              Runs the autonomous picked above many times, with the robot put down a little differently and the battery
-              a little emptier each time, and says how often it works.
-            </div>
-            <div data-el="repeat"></div>
-          </details>
-
-          <details class="keys">
-            <summary>Spots for your autonomous</summary>
-            <div class="note">
-              Drive to where your autonomous should stop and press M. The list becomes poses for your code, for both
-              alliances.
-            </div>
-            <div data-el="spots"></div>
-          </details>
-
-          <details class="keys">
-            <summary>Find shots</summary>
-            <div class="note">
-              Works out the flywheel speed and hood position for every distance to your CELL, from the numbers on the
-              Hardware page: a shot table to start from, before the robot is built.
-            </div>
-            <div data-el="shots"></div>
-          </details>
-
-          <details class="keys">
-            <summary>Controls</summary>
+            <summary>Keys and controllers</summary>
             <div class="note">
               With no controller plugged in, the keyboard is gamepad1. With two controllers, press Start + A for
               gamepad1 and Start + B for gamepad2. What each button does is up to your code.
@@ -305,8 +214,126 @@
               <dt><kbd>F5</kbd></dt>
               <dd>Play match, or INIT and START</dd>
               <dt><kbd>Esc</kbd></dt>
-              <dd>STOP</dd>
+              <dd>STOP, or the main menu when nothing runs</dd>
             </dl>
+          </details>
+
+          <h2>Field</h2>
+          <div class="buttons">
+            <button
+              type="button"
+              data-el="match"
+              title="Every ball back where it starts, no points, and the robot loaded on its start spot"
+            >
+              Reset field
+            </button>
+            <button
+              type="button"
+              data-el="place"
+              title="Only the robot, on its start spot. Its code isn't told, like when you pick up the real one"
+            >
+              Put robot back
+            </button>
+          </div>
+          <div class="buttons">
+            <button
+              type="button"
+              data-el="refill"
+              title="New POLLEN in the robot, to tune your shooter without driving around for balls"
+            >
+              Refill POLLEN
+            </button>
+            <label class="check" data-el="autoRefillRow" title="Half a second after its last ball. Never during a match"
+              ><input type="checkbox" data-el="autoRefill" /><span>by itself when empty</span></label
+            >
+          </div>
+          <div class="form-row select" data-el="startRow">
+            <span>Start spot</span>
+            <div class="segmented" role="group" aria-label="Start spot">
+              <button type="button" data-start="red">Red</button>
+              <button type="button" data-start="blue">Blue</button>
+              <button type="button" data-start="custom" title="Anywhere you like: type it in">My spot</button>
+            </div>
+          </div>
+          <div
+            data-el="custom"
+            class="number-grid of-3"
+            title="From the middle of the field: X toward the blue wall, Y away from the audience. At 0° the robot faces the blue wall, at 90° away from the audience"
+          >
+            <div class="form-row head"><span></span><span>X (m)</span><span>Y (m)</span><span>Facing (°)</span></div>
+            <div class="form-row">
+              <span>Position</span>
+              <input type="number" step="any" name="x" aria-label="X, in meters" />
+              <input type="number" step="any" name="y" aria-label="Y, in meters" />
+              <input type="number" step="any" name="headingDeg" aria-label="Which way it faces, in degrees" />
+            </div>
+          </div>
+
+          <label
+            class="form-row select"
+            data-el="othersRow"
+            title="They fetch POLLEN, shoot, tip HIVEs, get in the way and park"
+            ><span>Other robots</span
+            ><select data-el="othersCount">
+              <option value="none">None</option>
+              <option value="partner">A partner</option>
+              <option value="opponents">Two opponents</option>
+              <option value="all">A full field</option>
+            </select></label
+          >
+          <label class="form-row select" data-el="skillRow"
+            ><span>They play</span
+            ><select data-el="othersSkill">
+              <option value="easy">Like a first event</option>
+              <option value="medium">Like a good team</option>
+              <option value="hard">Like a final</option>
+            </select></label
+          >
+
+          <h2>CAD</h2>
+          <label class="form-row select" title="Only how it looks. How it drives is on the Hardware page"
+            ><span>Your robot</span
+            ><select data-el="cad"></select
+          ></label>
+          <div class="buttons">
+            <button type="button" data-el="importCad" title="You can also drop a .glb file on the window">
+              Import robot CAD…
+            </button>
+            <button
+              type="button"
+              data-el="importField"
+              title="FIRST's own model of the field, if you have it: choose config.json and all its .glb files"
+            >
+              Import field CAD…
+            </button>
+          </div>
+
+          <h2>Tools</h2>
+          <details class="keys">
+            <summary>Test an autonomous</summary>
+            <div class="note">
+              Runs the autonomous picked above many times, with the robot put down a little differently and the battery
+              a little emptier each time, and says how often it works.
+            </div>
+            <div data-el="repeat"></div>
+          </details>
+
+          <details class="keys">
+            <summary>Mark spots</summary>
+            <div class="note">
+              Drive to where your autonomous should stop and press M. The list becomes poses for your code, for both
+              alliances.
+            </div>
+            <div data-el="spots"></div>
+          </details>
+
+          <details class="keys">
+            <summary>Find shots</summary>
+            <div class="note">
+              Works out the flywheel speed and hood position for every distance to your CELL, from the numbers on the
+              Hardware page: a shot table to start from, before the robot is built.
+            </div>
+            <div data-el="shots"></div>
           </details>
         </div>
 
@@ -345,15 +372,26 @@
 
         <div class="page" data-body="angles" hidden>
           <div class="note">
-            Where every part is right now. Next to a servo is the position your code gives it, next to a motor its
-            power.
+            Where every part is right now, and what your code tells its motors (power) and servos (position).
           </div>
           <div data-el="angles"></div>
         </div>
 
         <div class="page log-page" data-body="log" hidden>
-          <div class="note">Messages and errors from your code.</div>
+          <div class="log-head">
+            <div class="note">Messages and errors from your code. Click a line to copy it.</div>
+            <button
+              type="button"
+              data-el="copyLog"
+              title="All of it, for example to ask for help in your software channel"
+            >
+              Copy all
+            </button>
+          </div>
           <pre data-el="log" class="code-box log-box"></pre>
+          <div class="status">
+            Nothing yet. Errors in your code show here, and what it writes with RobotLog or System.out.
+          </div>
         </div>
       </aside>
 

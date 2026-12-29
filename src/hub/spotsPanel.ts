@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-/** "Spots for your autonomous" on the Drive page: where the robot is, and the places marked while driving. */
+/** "Mark spots" on the Drive page: where the robot is, and the places marked while driving. */
 
 import type { Alliance } from "../shared/physics/GamePresets";
 import { Spot, SpotFrame, spotIn, spotsJava } from "../shared/physics/robotsim/spots";
@@ -154,6 +154,7 @@ export default class SpotsPanel {
           b.type = "button";
           b.textContent = text;
           b.title = title;
+          b.ariaLabel = title;
           b.className = className;
           b.addEventListener("click", action);
           return b;

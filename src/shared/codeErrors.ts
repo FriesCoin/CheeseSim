@@ -31,6 +31,13 @@ export function shortError(error: string): string {
   return error.split("\n")[0].replace(/^(?:[a-z_][\w]*\.)+(?=[A-Z])/, "");
 }
 
+/** A build's complaints without the long way to every file: "Shooter.java, line 42: cannot find symbol". */
+export function shortBuild(output: string): string {
+  return output
+    .replace(/^(?:.*[\\/])?([^\\/\n]+\.java):(\d+): error: /gm, "$1, line $2: ")
+    .replace(/^e: .*[\\/]([^\\/\n]+\.kt)[: (]+(\d+)[:, \d)]*/gm, "$1, line $2: ");
+}
+
 /** The hardware the code asked for that isn't in the configuration (null = the error is about something else). */
 export function missingDevice(error: string): string | null {
   return /hardware device with (?:the )?name "([^"]+)"/.exec(error)?.[1] ?? null;
