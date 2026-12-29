@@ -16,6 +16,7 @@ import {
   ipcMain,
   nativeTheme,
   screen,
+  session,
   shell
 } from "electron";
 import fs from "fs";
@@ -65,6 +66,12 @@ function lastBounds(): Bounds {
   return { width: Math.min(1440, width), height: Math.min(900, height) };
 }
 
+/** Chromium's spell checker downloads dictionaries as soon as it starts, even if no window uses it (Windows and Linux). */
+function noDictionaries() {
+  session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.setSpellCheckerLanguages([]);
+}
+
 function createWindow() {
   const { maximized, ...bounds } = lastBounds();
   const window = new BrowserWindow({
@@ -83,7 +90,6 @@ function createWindow() {
       preload: path.join(__dirname, "preload.js"),
       // The robot keeps running (and drawing) while you look at another window
       backgroundThrottling: false,
-      // Would download dictionaries
       spellcheck: false
     }
   });
@@ -397,6 +403,7 @@ else {
     // Run from source, the Dock would show Electron's own icon
     if (MAC && !app.isPackaged) app.dock?.setIcon(path.join(APP_ROOT, "icons/dock-icon.png"));
     nativeTheme.themeSource = getPreferences().theme;
+    noDictionaries();
     buildMenu();
     createWindow();
   });
