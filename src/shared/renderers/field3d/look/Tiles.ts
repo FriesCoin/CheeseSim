@@ -50,6 +50,21 @@ const SLOPE = `
   }
 `;
 
+/** Foam doesn't shine, so nobody has to work out how much: the floor is a third of the picture. */
+const MATTE = `
+  void matteLight(const in IncidentLight lamp, const in vec3 facing, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+    reflectedLight.directDiffuse += max(dot(facing, lamp.direction), 0.0) * RECIPROCAL_PI * lamp.color * material.diffuseColor;
+  }
+  #undef RE_Direct
+  #define RE_Direct(lamp, at, facing, toEye, coat, material, light) matteLight(lamp, facing, material, light)
+  #define lampLight(lamp, facing, toEye, material, light) matteLight(lamp, facing, material, light)
+`;
+const MATTE_AROUND = `
+  #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+    iblIrradiance += getIBLIrradiance( geometryNormal );
+  #endif
+`;
+
 /** The foam tiles: their grain and seams, and wear. Matte, like the real ones. For any mesh in the field's frame, flat at zero. */
 export default class Tiles {
   private picture: THREE.CanvasTexture;
@@ -137,6 +152,8 @@ export default class Tiles {
       );
     if (lamps === null) return;
     shader.fragmentShader = shader.fragmentShader
+      .replace("#include <lights_physical_pars_fragment>", "#include <lights_physical_pars_fragment>" + MATTE)
+      .replace("#include <lights_fragment_maps>", MATTE_AROUND)
       .replace(
         "#include <common>",
         "#include <common>\nuniform mat3 normalMatrix;\nuniform vec2 show;\nuniform sampler2D slopePicture;"
@@ -150,8 +167,6 @@ export default class Tiles {
       .replace(
         "#include <lights_fragment_end>",
         `#include <lights_fragment_end>
-        // Foam doesn't shine
-        reflectedLight.directSpecular = vec3(0.0);
         reflectedLight.indirectSpecular = vec3(0.0);
         // Light from the strips along the walls: each end in its alliance's color
         vec2 stripFrom = 1.905 - abs(vFloor.xy);
