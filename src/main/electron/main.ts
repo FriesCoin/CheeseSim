@@ -123,6 +123,18 @@ function createWindow() {
   window.loadFile(path.join(APP_ROOT, "www", "hub.html"));
 }
 
+/** An Intel version on an Apple chip is translated while it runs: many times slower, and nothing else says so. */
+function tellIntelVersion() {
+  dialog.showMessageBox({
+    type: "warning",
+    message: "CheeseScope runs slowly: this is the version for Intel Macs",
+    detail: app.isPackaged
+      ? "Your Mac has an Apple chip (M1 or newer). Get the version for Apple chips, and it will be much faster."
+      : "Your Mac has an Apple chip (M1 or newer), but its Node.js is for Intel. Install Node.js for Apple chips from " +
+        "nodejs.org, delete the node_modules folder, and run npm install again."
+  });
+}
+
 function overlay(): Electron.TitleBarOverlay {
   const dark = getPreferences().theme === "dark";
   return { color: "#00000000", symbolColor: dark ? "#f4eefc" : "#2a1b45", height: 44 };
@@ -432,6 +444,7 @@ else {
     noDictionaries();
     buildMenu();
     createWindow();
+    if (MAC && app.runningUnderARM64Translation) tellIntelVersion();
   });
   app.on("window-all-closed", () => app.quit());
 }

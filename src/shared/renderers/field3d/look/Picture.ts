@@ -335,6 +335,8 @@ export default class Picture {
       this.raw.dispose(); // Made again with the next picture
     }
     this.setSize(share);
+    const looks = withCorners && this.quality.corners !== null;
+    this.raw.resolveDepthBuffer = looks; // Only corners need the distances
     renderer.setRenderTarget(this.raw);
     renderer.render(scene, camera);
 
@@ -346,7 +348,6 @@ export default class Picture {
     const texel = (target: THREE.WebGLRenderTarget) => new THREE.Vector2(1 / target.width, 1 / target.height);
     for (const material of [passes.corners, passes.develop]) material.uniforms.range.value.set(camera.near, camera.far);
 
-    const looks = withCorners && this.quality.corners !== null;
     passes.develop.uniforms.cornerAmount.value = looks ? 0.92 : 0;
     if (looks) {
       const high = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;

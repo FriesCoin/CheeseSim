@@ -27,6 +27,17 @@ const RETRY_MS = 25000;
 /** If that is too much within this time (ms), it doesn't try again for a while. */
 const TRIAL_MS = 15000;
 const NOT_AGAIN_MS = 300000;
+/**
+ * The least time between two frames (ms). A 120 Hz screen (a MacBook Pro's) gets all of its frames if there is time for that many.
+ * If not, every other one: an even rhythm looks smoother than a faster one with gaps.
+ */
+const QUICK_MS = 5;
+const EVEN_MS = 9.5;
+/** A quick frame that took longer than this (ms) came too late, and this many more late ones than good ones are too many. */
+const LATE_MS = 13;
+const MOST_LATE = 12;
+/** After this long (ms) it tries again to be quick, and each time it fails twice as long. */
+const QUICK_AGAIN_MS = 20000;
 
 /** A smooth picture is worth more than a sharp one when you are driving: decides how much of the look a computer can afford. */
 export default class Pace {
@@ -36,6 +47,10 @@ export default class Pace {
   private fastFor = 0;
   private triedAt = -Infinity;
   private notBefore = 0;
+  private quick = true;
+  private late = 0;
+  private quickAt = 0;
+  private wait = QUICK_AGAIN_MS;
 
   /**
    * @param start The step this computer ended on last time.
@@ -63,6 +78,11 @@ export default class Pace {
     return this.step > 2;
   }
 
+  /** Don't draw the next frame before this much time has passed (ms). */
+  get shortestMs(): number {
+    return this.quick ? QUICK_MS : EVEN_MS;
+  }
+
   /** Darker corners (Picture.ts). */
   get corners(): boolean {
     return STEPS[this.step].corners;
@@ -78,6 +98,18 @@ export default class Pace {
     if (gap > PAUSE_MS) {
       this.slowFor = 0;
       return;
+    }
+    if (!this.quick && nowMs > this.quickAt) {
+      this.quick = true;
+      this.late = 0;
+    } else if (this.quick && inARow) {
+      // Four good ones make up for a late one
+      this.late = Math.max(0, this.late + (gap > LATE_MS ? 1 : -0.25));
+      if (this.late > MOST_LATE) {
+        this.quick = false;
+        this.quickAt = nowMs + this.wait;
+        this.wait *= 2;
+      }
     }
     if (inARow && gap > SLOW_MS) {
       this.slowFor += Math.min(gap, MOST_MS);

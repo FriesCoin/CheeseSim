@@ -68,7 +68,11 @@ const softShadow = (find: number, look: number) => `
     float d = unpackRGBAToDepth(textureLod(shadowMap, at, 0.0));
     if (d < shadowCoord.z - 0.0004) { found += 1.0; sum += d; }
   }
-  if (found > 0.5) {
+  if (found > ${(find - 0.5).toFixed(
+    1
+  )} && unpackRGBAToDepth(textureLod(shadowMap, shadowCoord.xy, 0.0)) < shadowCoord.z - 0.0004) {
+    shadow = 0.0; // In the middle of a shadow there is nothing to soften
+  } else if (found > 0.5) {
     float soft = clamp((shadowCoord.z - sum / found) * shadowRadius, 1.2 / shadowMapSize.x, reach);
     shadow = 0.0;
     for (int i = 0; i < ${look}; i++) {

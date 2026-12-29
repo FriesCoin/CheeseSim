@@ -49,8 +49,6 @@ const IDLE_FPS = 30;
 const IDLE_FPS_STRUGGLING = 12;
 /** Where the browser keeps how much this computer can draw (Pace.ts), for each quality. */
 const PACE_KEY = "cheesescope.pace2.";
-/** No two frames closer together than this (ms). A 90 Hz screen gets all of them, a 120 Hz one half. */
-const SHORTEST_MS = 9.5;
 const IDLE_FOR_MS = 90000;
 
 type PictureLook = {
@@ -59,11 +57,13 @@ type PictureLook = {
   corners: [number, number];
   /** On a sharper screen than this the picture is drawn smaller, and enlarged (million dots). */
   most: number;
+  /** The same on a Retina screen: dots across for each point of the window. It has 2, four times the work, and nobody sees them all. */
+  fine: number;
 };
 /** Low power has none: it draws straight on the canvas. */
 const PICTURE: Record<Exclude<GraphicsMode, "low-power">, PictureLook> = {
-  standard: { samples: 4, corners: [2, 5], most: 2.8 },
-  cinematic: { samples: 4, corners: [3, 8], most: 8.4 }
+  standard: { samples: 4, corners: [2, 5], most: 2.8, fine: 1.35 },
+  cinematic: { samples: 4, corners: [3, 8], most: 5.5, fine: 1.65 }
 };
 
 export default class Field3dRendererImpl {
@@ -592,8 +592,7 @@ export default class Field3dRendererImpl {
     }
 
     let now = performance.now();
-    // On a fast screen every other frame is enough: the robot itself moves 60 times a second
-    if (now - this.lastFrameTime < SHORTEST_MS) return;
+    if (now - this.lastFrameTime < this.pace.shortestMs) return;
     this.asked++;
     if (this.shouldRender) this.lastChange = now;
     else if (this.isIdling(now)) this.shouldRender = true;
@@ -914,7 +913,9 @@ export default class Field3dRendererImpl {
     const { clientWidth, clientHeight } = this.canvas;
     // Sizing the canvas throws its memory away, even to the size it has: only when something changed
     const pixelRatio =
-      this.picture === null ? window.devicePixelRatio * this.pace.share : Math.min(window.devicePixelRatio, 2);
+      this.picture === null
+        ? Math.min(window.devicePixelRatio, 1.25) * this.pace.share
+        : Math.min(window.devicePixelRatio, 2);
     const size = [clientWidth, clientHeight, pixelRatio].join();
     if (size !== this.lastCanvasSize) {
       this.lastCanvasSize = size;
@@ -929,8 +930,10 @@ export default class Field3dRendererImpl {
     }
     const dots = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     let share = this.pace.share;
-    if (this.mode !== "low-power")
-      share *= Math.min(1, Math.sqrt((PICTURE[this.mode].most * 1e6) / Math.max(1, dots.x * dots.y)));
+    if (this.mode !== "low-power") {
+      const { most, fine } = PICTURE[this.mode];
+      share *= Math.min(1, Math.sqrt((most * 1e6) / Math.max(1, dots.x * dots.y)), fine / pixelRatio);
+    }
     turnSurroundings(this.scene, this.wpilibCoordinateGroup);
     // The lamps are placed around an FTC field
     if (this.world.lamps !== null) this.world.lamps.group.visible = fieldId.startsWith("FTC:");
