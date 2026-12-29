@@ -30,6 +30,7 @@ import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import Pace from "../../src/shared/renderers/field3d/look/Pace";
 import MenuCamera, { SHOT_SECONDS } from "../../src/shared/renderers/field3d/MenuCamera";
 import thinOut from "../../src/shared/renderers/field3d/thinOut";
+import { DESIGNS, signCorners } from "../../src/shared/renderers/field3d/workers/botDesigns";
 import Daylight, { findAxle } from "../../src/shared/renderers/field3d/workers/daylight";
 import onlySeen from "../../src/shared/renderers/field3d/workers/onlySeen";
 import { packMesh, unpackMesh } from "../../src/shared/renderers/field3d/workers/pack";
@@ -815,6 +816,23 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
     "a wheel is told from a box",
     findAxle([{ geometry: wheel, rest }])?.along === 1 && findAxle([{ geometry: crate, rest }]) === null
   );
+
+  // The other robots' looks, in the 16 in square they drive around with (Bots.ts)
+  for (const [i, make] of DESIGNS.entries()) {
+    const { solid, wheels, wheelAt, balls, signs } = make();
+    solid.computeBoundingBox();
+    const { min, max } = solid.boundingBox!;
+    const most = Math.max(-min.x, -min.y, max.x, max.y) / 0.0254;
+    const count = (solid.getAttribute("position").count + 4 * wheels[0].getAttribute("position").count) / 3;
+    check(
+      "robot design " + (i + 1) + " fits, holds 4 balls and shows its number",
+      most < 8.4 && max.z < 0.42 && wheelAt[1] + 0.95 < 8.3 && balls.length === 4 && signs.length >= 2,
+      most.toFixed(1) + " in"
+    );
+    check("...and it is light", count < 13000, count + " triangles");
+    const [a, b, , d] = signCorners(signs[0]);
+    check("...its digits the right way around", a.z > d.z && Math.abs(a.z - b.z) < 1e-6);
+  }
 
   const mesh = new THREE.Mesh(thin);
   mesh.name = "metal";

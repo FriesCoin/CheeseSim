@@ -557,7 +557,7 @@ export default class Field3dRendererImpl {
         });
         break;
       case "bot":
-        manager = new BotManager(...args);
+        manager = new BotManager(...args, () => this.fieldPieces);
         break;
     }
     manager.setResolution(this.resolutionVector);

@@ -5,175 +5,245 @@
 // at the root directory of this project.
 
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { rotation3dToQuaternion } from "../../../geometry";
-import { TEAM } from "../../../team";
+import WorkerManager from "../../../../hub/WorkerManager";
+import type { GraphicsMode } from "../../../Preferences";
+import { Pose3d, quaternionToRotation3d, rotation3dToQuaternion } from "../../../geometry";
 import { uiFont } from "../../../themeColors";
 import type { Field3dBot } from "../../Field3dRenderer";
 import ObjectManager from "../ObjectManager";
-import disposeObject from "../disposeObject";
+import ResizableInstancedMesh from "../ResizableInstancedMesh";
+import type { Seen } from "../levels";
+import { dressSurfaces } from "../surfaces";
+import { ALLIANCE_PAINT, DESIGNS } from "../workers/botDesigns";
+import type { PackedBot } from "../workers/loadBots";
+import { PackedMesh, unpackMesh } from "../workers/pack";
+import { makeUnderneath } from "./underneath";
 
-const IN = 0.0254;
 const ALLIANCE = { red: 0xd32020, blue: 0x1f70e0 };
+/** Its name floats this high over the floor (m). */
+const NAME_HEIGHT = 0.56;
+/** Farther than this between two pictures and it didn't drive there (m). */
+const JUMP = 0.4;
 
-/** Another robot on the field, drawn in code: a square mecanum robot in its alliance's color, with its name over it. */
+/** The robots of botDesigns.ts, made once for each quality. */
+const made = new Map<GraphicsMode, Promise<PackedBot[]>>();
+/** Which design each robot on a field has: no two the same, as long as there are enough. */
+const taken = new WeakMap<THREE.Object3D, Map<BotManager, number>>();
+
+/** Another robot on the field. Its name is over it, and a number in its alliance's color on its sides. */
 export default class BotManager extends ObjectManager<Field3dBot> {
-  private group: THREE.Group | null = null;
-  private balls: THREE.Mesh[] = [];
-  private pollen: THREE.Material | null = null;
-  private nectar: THREE.Material | null = null;
-  private made = "";
+  /** Null while it is being made. */
+  private design: PackedBot | null = null;
+  private body: ResizableInstancedMesh | null = null;
+  private wheels: ResizableInstancedMesh[] = [];
+  /** By what they are called on the field. */
+  private balls = new Map<string, ResizableInstancedMesh>();
+  private ballsFrom: { [name: string]: THREE.Mesh[] } | null = null;
+  private label: THREE.Sprite | null = null;
+  private identity = "";
+  /** Where it was, and how far each wheel has turned since (rad): front left, back right, front right, back left. */
+  private last: { x: number; y: number; heading: number } | null = null;
+  private turned = [0, 0, 0, 0];
+
+  constructor(
+    root: THREE.Object3D,
+    mode: GraphicsMode,
+    requestRender: () => void,
+    /** The balls the field has now, by name. */
+    private pieces: () => { [name: string]: THREE.Mesh[] }
+  ) {
+    super(root, mode, requestRender);
+  }
 
   dispose(): void {
-    if (this.group === null) return;
-    this.root.remove(this.group);
-    disposeObject(this.group);
-    this.pollen?.dispose();
-    this.nectar?.dispose();
-    this.group = null;
-    this.balls = [];
+    taken.get(this.root)?.delete(this);
+    this.identity = "";
+    this.design = null;
+    this.body?.dispose();
+    this.body = null;
+    this.wheels.forEach((wheel) => wheel.dispose());
+    this.wheels = [];
+    this.dropBalls();
+    if (this.label === null) return;
+    this.root.remove(this.label);
+    this.label.material.map?.dispose();
+    this.label.material.dispose();
+    this.label = null;
+  }
+
+  private dropBalls() {
+    // (They belong to the field)
+    this.balls.forEach((balls) => balls.dispose(false, false));
+    this.balls.clear();
+  }
+
+  look(seen: Seen): void {
+    this.body?.look(seen);
+    for (const wheel of this.wheels) wheel.look(seen);
+    this.balls.forEach((balls) => balls.look(seen));
   }
 
   setObjectData({ name, alliance, pose, holding, nectar }: Field3dBot): void {
-    const key = alliance + name;
-    if (this.group === null || key !== this.made) {
+    const identity = alliance + name;
+    if (identity !== this.identity) {
       this.dispose();
-      this.made = key;
-      this.group = this.build(name, alliance);
-      this.root.add(this.group);
+      this.identity = identity;
+      this.label = makeLabel(name, alliance);
+      this.root.add(this.label);
+      void this.build(name, alliance, identity);
     }
-    this.group.position.set(...pose.translation);
-    this.group.quaternion.copy(rotation3dToQuaternion(pose.rotation));
-    this.balls.forEach((ball, i) => {
-      ball.visible = i < holding;
-      ball.material = i < nectar ? this.nectar! : this.pollen!;
+    const turn = rotation3dToQuaternion(pose.rotation);
+    const middle = new THREE.Vector3(...pose.translation);
+    this.label!.position.set(middle.x, middle.y, NAME_HEIGHT);
+    if (this.design === null) return;
+
+    const { wheelAt, balls } = this.design;
+    const on = (place: [number, number, number], also?: THREE.Quaternion): Pose3d => ({
+      translation: new THREE.Vector3(...place).applyQuaternion(turn).add(middle).toArray(),
+      rotation: quaternionToRotation3d(also === undefined ? turn : turn.clone().multiply(also))
+    });
+    this.body!.setPoses([pose]);
+    this.roll(middle, 2 * Math.atan2(turn.z, turn.w));
+    const [x, y, z] = wheelAt;
+    const spun = this.turned.map((angle) => new THREE.Quaternion(0, Math.sin(angle / 2), 0, Math.cos(angle / 2)));
+    this.wheels[0].setPoses([on([x, y, z], spun[0]), on([-x, -y, z], spun[1])]);
+    this.wheels[1].setPoses([on([x, -y, z], spun[2]), on([-x, y, z], spun[3])]);
+
+    const pieces = this.pieces();
+    if (pieces !== this.ballsFrom) {
+      this.dropBalls();
+      this.ballsFrom = pieces;
+    }
+    const own = alliance === "red" ? "Nectar (Red)" : "Nectar (Blue)";
+    for (const [kind, first, end] of [
+      [own, 0, nectar],
+      ["Pollen", nectar, holding]
+    ] as const) {
+      if (!this.balls.has(kind) && end > first && kind in pieces)
+        this.balls.set(kind, new ResizableInstancedMesh(this.root, pieces[kind]));
+      this.balls.get(kind)?.setPoses(balls.slice(first, end).map((place) => on(place)));
+    }
+  }
+
+  /** Turns the wheels by as much as it drove: ahead, sideways and around. */
+  private roll({ x, y }: THREE.Vector3, heading: number) {
+    const { last, design } = this;
+    this.last = { x, y, heading };
+    if (last === null) return;
+    const [dx, dy] = [x - last.x, y - last.y];
+    if (Math.hypot(dx, dy) > JUMP) return;
+    const [c, s] = [Math.cos(heading), Math.sin(heading)];
+    const ahead = dx * c + dy * s;
+    const left = dy * c - dx * s;
+    const [wx, wy, radius] = design!.wheelAt;
+    const around = Math.atan2(Math.sin(heading - last.heading), Math.cos(heading - last.heading)) * (wx + wy);
+    [ahead - left - around, ahead - left + around, ahead + left + around, ahead + left - around].forEach((far, i) => {
+      this.turned[i] = (this.turned[i] + far / radius) % (2 * Math.PI);
     });
   }
 
-  private build(name: string, alliance: "red" | "blue"): THREE.Group {
-    const group = new THREE.Group();
-    const material = (color: THREE.ColorRepresentation, more: THREE.MeshStandardMaterialParameters = {}) =>
-      new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.1, ...more });
-    const add = (geometry: THREE.BufferGeometry, look: THREE.Material, x: number, y: number, z: number) => {
-      const mesh = new THREE.Mesh(geometry, look);
-      mesh.position.set(x * IN, y * IN, z * IN);
-      mesh.castShadow = mesh.receiveShadow = !look.transparent;
-      group.add(mesh);
-      return mesh;
+  private async build(name: string, alliance: "red" | "blue", identity: string) {
+    const { mode } = this;
+    let number = 0;
+    for (const letter of name) number = (number * 31 + letter.charCodeAt(0)) % 9973;
+    const here = taken.get(this.root) ?? new Map<BotManager, number>();
+    taken.set(this.root, here);
+    const used = new Set(here.values());
+    let which = number % DESIGNS.length;
+    for (let i = 0; i < DESIGNS.length && used.has(which); i++) which = (which + 1) % DESIGNS.length;
+    here.set(this, which);
+
+    if (!made.has(mode)) made.set(mode, WorkerManager.request("../bundles/loadBots.js", { mode }));
+    const design = (await made.get(mode)!)[which];
+    if (this.identity !== identity) return; // Another robot by now
+    const dress = (meshes: PackedMesh[], more: THREE.Mesh[] = []) => {
+      const model = new THREE.Group().add(...meshes.map((packed) => unpackMesh(inColor(packed, alliance))), ...more);
+      dressSurfaces(model, mode, "robot");
+      return new ResizableInstancedMesh(this.root, [...model.children] as THREE.Mesh[]);
     };
-    const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x * IN, y * IN, z * IN);
-    const metal = material(0x4a4d57, { metalness: 0.5 });
-    const dark = material(0x23242b);
-    const bright = material(0x9a9daa);
-    const green = material(TEAM.green);
-    const color = material(ALLIANCE[alliance]);
-
-    add(box(15, 11.4, 0.4), metal, 0, 0, 2.6);
-    for (const side of [-1, 1]) {
-      add(box(15.6, 0.3, 3), metal, 0, side * 5.8, 3.4);
-      // The alliance's color, all the way round where bumpers would be
-      add(box(16, 0.5, 1.6), color, 0, side * 7.8, 4.9);
-      for (const end of [-1, 1]) {
-        const wheel = add(
-          new THREE.CylinderGeometry(2.05 * IN, 2.05 * IN, 1.5 * IN, 20),
-          dark,
-          end * 5,
-          side * 6.9,
-          2.05
-        );
-        // Mecanum rollers: a few bright ribs, slanted the way that wheel's are
-        for (let i = 0; i < 8; i++) {
-          const rib = new THREE.Mesh(box(0.35, 1.7, 0.35), bright);
-          const angle = (i / 8) * 2 * Math.PI;
-          rib.position.set(2 * IN * Math.cos(angle), 0, 2 * IN * Math.sin(angle));
-          rib.rotation.set(0, -angle, side * end * 0.7);
-          wheel.add(rib);
-        }
-      }
-    }
-    add(box(0.5, 16, 1.6), color, -7.8, 0, 4.9);
-    // Intake across the front
-    const roller = new THREE.CylinderGeometry(0.75 * IN, 0.75 * IN, 11 * IN, 14);
-    add(roller, green, 7.1, 0, 3.4);
-    add(roller, green, 5.4, 0, 5.2);
-
-    // Hopper: see-through, so you can count what it carries
-    add(box(8.4, 8.4, 8), material(0xffffff, { transparent: true, opacity: 0.16, depthWrite: false }), -2, 0, 9);
-    for (const [x, y] of [
-      [-6.2, -4.2],
-      [-6.2, 4.2],
-      [2.2, -4.2],
-      [2.2, 4.2]
-    ])
-      add(box(0.6, 0.6, 9), metal, x, y, 8.6);
-    this.pollen = material(0xf2ce1e, { roughness: 0.4 });
-    this.nectar = material(ALLIANCE[alliance], { roughness: 0.4 });
-    const ball = new THREE.SphereGeometry(1.4 * IN, 18, 12);
-    this.balls = [
-      [-3.8, -1.8, 6.6],
-      [-0.2, 1.7, 6.6],
-      [-3.7, 1.9, 9],
-      [-0.4, -1.6, 9.2]
-    ].map(([x, y, z]) => add(ball, this.pollen!, x, y, z));
-
-    // Shooter: a flywheel between two plates, tipped up
-    const shooter = new THREE.Group();
-    shooter.position.set(3.4 * IN, 0, 12.6 * IN);
-    shooter.rotation.y = -0.45;
-    for (const side of [-1, 1]) {
-      const plate = new THREE.Mesh(box(5, 0.3, 4.4), color);
-      plate.position.y = side * 2.2 * IN;
-      shooter.add(plate);
-    }
-    shooter.add(new THREE.Mesh(new THREE.CylinderGeometry(1.7 * IN, 1.7 * IN, 3.6 * IN, 22), dark));
-    group.add(shooter);
-    this.joinUp(group);
-
-    const label = this.label(name, alliance);
-    label.position.z = 22 * IN;
-    group.add(label);
-    return group;
+    // (No team has a number that high)
+    this.body = dress(design.body, [
+      makeSigns(design.signs, 90000 + number, alliance),
+      makeUnderneath(design.underneath)
+    ]);
+    this.wheels = design.wheels.map((wheel) => dress(wheel));
+    this.last = null;
+    this.design = design;
+    this.requestRender();
   }
+}
 
-  /** One mesh for all that looks the same: 6 things to draw instead of 70. Not the balls, they come and go. */
-  private joinUp(group: THREE.Group) {
-    group.updateMatrixWorld(true);
-    const looks = new Map<THREE.Material, THREE.BufferGeometry[]>();
-    group.traverse((mesh) => {
-      if (!(mesh instanceof THREE.Mesh) || this.balls.includes(mesh)) return;
-      if (!looks.has(mesh.material)) looks.set(mesh.material, []);
-      looks.get(mesh.material)!.push(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
-    });
-    for (const child of [...group.children]) if (!this.balls.includes(child as THREE.Mesh)) group.remove(child);
-    for (const [look, parts] of looks) {
-      const mesh = new THREE.Mesh(mergeGeometries(parts)!, look);
-      mesh.castShadow = mesh.receiveShadow = !look.transparent;
-      group.add(mesh);
+/** The same mesh, with the alliance's color where that belongs. */
+function inColor(packed: PackedMesh, alliance: "red" | "blue"): PackedMesh {
+  const { color } = packed.corners;
+  if (color === undefined) return packed;
+  const paint = new THREE.Color(ALLIANCE[alliance]).toArray().map((v) => Math.round(v * 255));
+  const list = color.list.slice();
+  const [r, g, b] = ALLIANCE_PAINT;
+  for (let i = 0; i < list.length; i += color.size)
+    if (list[i] === r && list[i + 1] === g && list[i + 2] === b) list.set(paint, i);
+  return { ...packed, corners: { ...packed.corners, color: { ...color, list } } };
+}
+
+const css = (color: number) => "#" + color.toString(16).padStart(6, "0");
+
+/** Its number, on all of its signs. */
+function makeSigns(signs: [number, number, number][][], number: number, alliance: "red" | "blue"): THREE.Mesh {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [256, 104];
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = css(ALLIANCE[alliance]);
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#ffffff";
+  context.font = uiFont(84, 700);
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(number.toString(), canvas.width / 2, canvas.height / 2 + 6, canvas.width - 14);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const at: number[] = [];
+  const out: number[] = [];
+  const uv: number[] = [];
+  for (const corners of signs) {
+    const [a, b, , d] = corners.map((corner) => new THREE.Vector3(...corner));
+    const normal = b.sub(a).cross(d.sub(a)).normalize().negate();
+    for (const i of [0, 2, 1, 0, 3, 2]) {
+      at.push(...corners[i].map((v, k) => v + normal.getComponent(k) * 0.0008));
+      out.push(...normal.toArray());
+      uv.push(i === 1 || i === 2 ? 1 : 0, i < 2 ? 1 : 0);
     }
   }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(out, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map }));
+  mesh.name = "picture";
+  return mesh;
+}
 
-  /** Its name on a plate that always faces the camera. */
-  private label(name: string, alliance: "red" | "blue"): THREE.Sprite {
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d")!;
-    const font = uiFont(44, 600);
-    context.font = font;
-    canvas.width = Math.ceil(context.measureText(name).width) + 56;
-    canvas.height = 72;
-    context.fillStyle = "#" + ALLIANCE[alliance].toString(16).padStart(6, "0");
-    context.beginPath();
-    context.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 34);
-    context.fill();
-    context.font = font;
-    context.fillStyle = "#ffffff";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(name, canvas.width / 2, canvas.height / 2 + 2);
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
-    const height = 0.1;
-    sprite.scale.set((height * canvas.width) / canvas.height, height, 1);
-    return sprite;
-  }
+/** Its name on a plate that always faces the camera. */
+function makeLabel(name: string, alliance: "red" | "blue"): THREE.Sprite {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d")!;
+  const font = uiFont(44, 600);
+  context.font = font;
+  canvas.width = Math.ceil(context.measureText(name).width) + 56;
+  canvas.height = 72;
+  context.fillStyle = css(ALLIANCE[alliance]);
+  context.beginPath();
+  context.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 34);
+  context.fill();
+  context.font = font;
+  context.fillStyle = "#ffffff";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(name, canvas.width / 2, canvas.height / 2 + 2);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
+  const height = 0.1;
+  sprite.scale.set((height * canvas.width) / canvas.height, height, 1);
+  return sprite;
 }

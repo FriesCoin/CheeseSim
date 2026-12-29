@@ -28,9 +28,10 @@ const MOST = 1.4;
 const WAYS = 72;
 /** The floor beside a robot sends back this share of the light. Under it there is none to send. */
 const FLOOR = 0.6;
-/** An edge gets another corner where the light is off by more than this, unless it is shorter than that (m). */
+/** An edge gets another corner where the light is off by more than this, unless it is shorter than that (m), or than so many details. */
 const OFF = 0.09;
 const SHORT = 0.016;
+const DETAILS = 8;
 /** How far around a robot the floor gets darker, and how fine the picture of it is (m). */
 const AROUND = 0.16;
 const DOT = 0.012;
@@ -279,8 +280,15 @@ export default class Daylight {
    * @param rest Where the part is at rest.
    * @param moves For one that moves: what it spins around, if it is a wheel (then every side of it gets the light there is on average, or
    * the dark side would turn along), or the light it has on its own.
+   * @param detail The smallest there is in this copy of it (m, levels.ts).
    */
-  put(source: THREE.BufferGeometry, rest: THREE.Matrix4, moves: Axle | Daylight | null): THREE.BufferGeometry {
+  put(
+    source: THREE.BufferGeometry,
+    rest: THREE.Matrix4,
+    moves: Axle | Daylight | null,
+    detail = 0
+  ): THREE.BufferGeometry {
+    const short = Math.max(SHORT, detail * DETAILS);
     const index = source.getIndex()!;
     const count = source.getAttribute("position").count;
     const color = source.getAttribute("color") as THREE.BufferAttribute;
@@ -354,7 +362,7 @@ export default class Daylight {
     };
     const isLong = (a: number, b: number) =>
       (at[a * 3] - at[b * 3]) ** 2 + (at[a * 3 + 1] - at[b * 3 + 1]) ** 2 + (at[a * 3 + 2] - at[b * 3 + 2]) ** 2 >
-      SHORT * SHORT;
+      short * short;
 
     // Most triangles are small: they stay as they are
     const triangles: number[] = [];

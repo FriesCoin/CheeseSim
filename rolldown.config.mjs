@@ -29,7 +29,12 @@ export default [
   bundle(["preload.ts"], true),
   bundle(["main/robotSim/robotSimProcess.ts"], true),
   bundle(
-    ["hub/hub.ts", "shared/renderers/field3d/workers/loadField.ts", "shared/renderers/field3d/workers/loadRobot.ts"],
+    [
+      "hub/hub.ts",
+      "shared/renderers/field3d/workers/loadBots.ts",
+      "shared/renderers/field3d/workers/loadField.ts",
+      "shared/renderers/field3d/workers/loadRobot.ts"
+    ],
     false
   )
 ];

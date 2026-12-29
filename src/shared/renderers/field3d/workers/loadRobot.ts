@@ -93,7 +93,7 @@ self.onmessage = (event) => {
         const moves = i === 0 ? null : axles[i] ?? Daylight.in(rough[i], false);
         for (const mesh of meshes)
           if (mesh.userData.detail !== undefined)
-            mesh.geometry = daylight.put(mesh.geometry, i === 0 ? whole : rest, moves);
+            mesh.geometry = daylight.put(mesh.geometry, i === 0 ? whole : rest, moves, mesh.userData.detail);
       });
     const underneath = daylight?.underneath() ?? null;
     if (underneath !== null) transfer.push(underneath.data.buffer);
