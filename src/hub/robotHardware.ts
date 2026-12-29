@@ -9,6 +9,7 @@
  * way through the robot, weight and battery (RobotSetup.ts). It says how the robot is built, never what it does.
  */
 
+import { FEED } from "../shared/physics/RobotConstants";
 import { ENCODERS, MOTORS, MotorSpec, ODOMETRY_PODS, SERVOS, ServoSpec } from "../shared/physics/robotsim/MotorCatalog";
 import {
   DEVICE_TAGS,
@@ -492,7 +493,7 @@ export default class RobotHardwarePanel {
   }
 
   /** A field for one number. */
-  private numberInput(on: any, key: string | number, least: number): HTMLInputElement {
+  private numberInput(on: any, key: string | number, least: number, most = Infinity): HTMLInputElement {
     const input = document.createElement("input");
     input.type = "number";
     input.step = "any";
@@ -501,7 +502,7 @@ export default class RobotHardwarePanel {
     input.addEventListener("change", () => {
       const value = Number(input.value);
       const typed = input.value.trim() !== "" && isFinite(value);
-      if (typed && value >= least) {
+      if (typed && value >= least && value <= most) {
         on[key] = value;
         this.changed();
         return;
@@ -511,6 +512,8 @@ export default class RobotHardwarePanel {
         ? "Type a number."
         : least > 0 && least < 0.001
         ? "Has to be more than 0."
+        : value > most
+        ? `At most ${most}.`
         : `At least ${least}.`;
       this.refuse(input, why + " It stays " + input.value + ".");
     });
@@ -536,9 +539,10 @@ export default class RobotHardwarePanel {
     key: string | number,
     unit = "",
     help = "",
-    least = -Infinity
+    least = -Infinity,
+    most = Infinity
   ): HTMLInputElement {
-    const input = this.numberInput(on, key, least);
+    const input = this.numberInput(on, key, least, most);
     this.row(parent, label, input, unit, help);
     return input;
   }
@@ -1707,7 +1711,19 @@ export default class RobotHardwarePanel {
       this.select(box, "Turned by", r, "mechanism", rollers);
       this.num(box, "From", r, "from", "in along");
       this.num(box, "To", r, "to", "in along");
-      this.num(box, "Ball speed", r, "grip", "× roller", "Ball speed as a share of the roller's surface speed", 0);
+      this.num(
+        box,
+        "Ball speed",
+        r,
+        "grip",
+        "× roller",
+        "1 = as fast as the roller's surface (a ball between two rollers), 0.5 = rolling along a plate. The faster a roller spins, " +
+          "the more it slips: balls never go faster than about " +
+          FEED.topSpeedInPerSec +
+          " in/s",
+        0,
+        1
+      );
       this.remove(box, "roller", b.rollers, r, "Roller " + (i + 1));
     };
     this.each(b.rollers, () => path, feed);

@@ -170,7 +170,7 @@ export interface BallPath {
   intakeRoller: string;
   /** The way balls take through the robot, from the intake to the shooter: x forward, z up. */
   points: [number, number][];
-  /** Rollers along it: from / to are inches along the path. Balls move at `grip` x the roller's surface speed. */
+  /** Rollers along it: from / to are inches along the path. They push balls at up to `grip` (0 to 1) x their surface speed. */
   rollers: { mechanism: string; from: number; to: number; grip: number }[];
   /** Things that block it: open while the mechanism is between the two positions. */
   gates: { mechanism: string; at: number; openFrom: number; openTo: number }[];
@@ -506,7 +506,8 @@ export function mergeSetup(saved: any): RobotSetup {
       ...base.balls,
       ...balls,
       points: Array.isArray(balls.points) && balls.points.length >= 2 ? balls.points : base.balls.points,
-      rollers: list(balls.rollers),
+      // Nothing pushes a ball faster than its own surface moves
+      rollers: list(balls.rollers).map((r: { grip: number }) => ({ ...r, grip: Math.max(0, Math.min(1, r.grip)) })),
       gates: list(balls.gates),
       flower: { ...base.balls.flower, ...balls.flower },
       shooter: { ...base.balls.shooter, ...balls.shooter }

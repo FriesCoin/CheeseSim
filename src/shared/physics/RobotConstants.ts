@@ -86,10 +86,10 @@ export const LOOSE_BALLS = {
  * side: count the pictures between two shots, and how far a ball gets from one picture to the next.
  */
 export const FEED = {
-  source: "estimate, so that a fast robot empties itself at 6 to 8 balls a second. Nobody has filmed a burst yet",
+  source: "estimate, so that a fast robot empties itself at 5 to 6 balls a second. Nobody has filmed a burst yet",
   /** The fastest balls go through a robot, however fast its rollers spin: from there on they only slip on the ball (in/s). */
-  topSpeedInPerSec: 30,
-  /** How quickly slipping rollers bring a ball up to speed (in/s^2): 400 takes about an inch to reach 28 in/s. */
+  topSpeedInPerSec: 22,
+  /** How quickly slipping rollers bring a ball up to speed (in/s^2): 400 takes a little over half an inch to reach 22 in/s. */
   gripInPerSec2: 400,
   /** How quickly a ball stops where no roller touches it and no other ball pushes it (in/s^2). */
   coastInPerSec2: 150,
