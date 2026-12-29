@@ -55,6 +55,8 @@ export interface Config3dRobot_Camera {
 export interface Config3dRobot_Component {
   zeroedRotations: Config3d_Rotation[];
   zeroedPosition: [number, number, number];
+  /** The part that carries it (one before it), for while nothing in the robot's setup moves it. */
+  on?: number;
 }
 
 export interface Config3d_Rotation {

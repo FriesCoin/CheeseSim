@@ -15,6 +15,7 @@ import { TEAM_CAD } from "../shared/physics/RobotModelParts";
 import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import type { Spot } from "../shared/physics/robotsim/spots";
+import type { Vector3 } from "../shared/physics/vector";
 import type { Field3dCommand, Field3dObject } from "../shared/renderers/Field3dRenderer";
 
 const IN = 0.0254;
@@ -47,31 +48,40 @@ function chooseField(): string {
 
 /** Where each of the CAD's moving parts is, in the robot's frame. */
 function partPoses(view: RobotSimView, robot: Config3dRobot, setup: RobotSetup): Pose3d[] {
-  return robot.components.map((component, i) => {
+  const poses: Pose3d[] = [];
+  /** Where the CAD has a part's origin. */
+  const atRest = (i: number) => robot.components[i].zeroedPosition.map((z, k) => robot.position[k] - z) as Vector3;
+  robot.components.forEach((component, i) => {
     const part = view.parts.find((p) => p.part === i);
     const mechanism = setup.mechanisms.find((m) => m.cad.part === i);
     if (part === undefined || mechanism === undefined) {
-      // Nothing turns it: where the CAD has it
-      const at = component.zeroedPosition.map((z, k) => robot.position[k] - z) as Pose3d["translation"];
-      return { translation: robot.split !== undefined ? [0, 0, 0] : at, rotation: [1, 0, 0, 0] };
+      // Nothing turns it: where the CAD has it, on what carries it
+      const carrier = component.on === undefined ? undefined : poses[component.on];
+      if (robot.split !== undefined) poses.push({ translation: [0, 0, 0], rotation: [1, 0, 0, 0] });
+      else if (carrier === undefined) poses.push({ translation: atRest(i), rotation: [1, 0, 0, 0] });
+      else {
+        const base = atRest(component.on!);
+        const [x, y, z] = turn(carrier.rotation, atRest(i).map((v, k) => v - base[k]) as Vector3);
+        const [cx, cy, cz] = carrier.translation;
+        poses.push({ translation: [cx + x, cy + y, cz + z], rotation: carrier.rotation });
+      }
+      return;
     }
     const [x, y, z] = part.translation;
-    if (robot.split === undefined) return { translation: [x, y, z], rotation: part.quaternion };
     // Split parts keep the CAD's own origin, so turn them about their pivot
-    const [qw, qx, qy, qz] = part.quaternion;
-    const [a, b, c] = mechanism.cad.pivot.map((p) => p * IN);
-    const tx = 2 * (qy * c - qz * b);
-    const ty = 2 * (qz * a - qx * c);
-    const tz = 2 * (qx * b - qy * a);
-    return {
-      translation: [
-        x - (a + qw * tx + qy * tz - qz * ty),
-        y - (b + qw * ty + qz * tx - qx * tz),
-        z - (c + qw * tz + qx * ty - qy * tx)
-      ],
-      rotation: part.quaternion
-    };
+    const [a, b, c] =
+      robot.split === undefined ? [0, 0, 0] : turn(part.quaternion, mechanism.cad.pivot.map((p) => p * IN) as Vector3);
+    poses.push({ translation: [x - a, y - b, z - c], rotation: part.quaternion });
   });
+  return poses;
+}
+
+/** A point turned about the origin. */
+function turn([w, x, y, z]: Pose3d["rotation"], [a, b, c]: Vector3): Vector3 {
+  const tx = 2 * (y * c - z * b);
+  const ty = 2 * (z * a - x * c);
+  const tz = 2 * (x * b - y * a);
+  return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx];
 }
 
 /** The ring starts and ends in front, where the line goes out. */

@@ -211,6 +211,9 @@ A CAD you import is drawn in one piece until you say what moves:
 4. Open each mechanism's **In the CAD** section and check its **Moving part**, its pivot and what it turns about. A hood
    should **ride on** the turret.
 
+Flywheels and rollers are drawn turning slower than they really do. At thousands of RPM you'd only see them flicker. The
+Angles page has the real speed.
+
 If it says the CAD is one solid piece, export it from your CAD program again as an assembly.
 
 <a id="field-cad"></a>

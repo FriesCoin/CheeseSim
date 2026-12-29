@@ -99,7 +99,9 @@ export function teamRobot(): RobotSetup {
     // 26T on the motor, 20T on the wheel. launchMotor launches turning clockwise; launchMotor2 faces it
     drives: [drive("launchMotor", 0.769, true), drive("launchMotor2", 0.769, false)],
     inertiaKgCm2: 4,
-    diameterIn: 2.6
+    diameterIn: 2.6,
+    // The big disc next to it, on gears. That turns it the other way: forward over the top
+    cad: { part: 7, pivot: [-0.056, 0, 10.834], axis: "y", reverse: false, restDeg: 0, on: turret.id }
   });
   const intake = makeMechanism("roller", "Intake and transfer", {
     drives: [drive("leftIntakeMotor", 1, false), drive("rightIntakeMotor", 1, true)],

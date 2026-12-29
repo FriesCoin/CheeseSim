@@ -78,7 +78,8 @@ export function parseRobot(value: unknown): Config3dRobot | null {
       .map(asObject)
       .map((component) => ({
         zeroedRotations: asRotations(component.zeroedRotations),
-        zeroedPosition: asNumbers(component.zeroedPosition, [0, 0, 0])
+        zeroedPosition: asNumbers(component.zeroedPosition, [0, 0, 0]),
+        ...(typeof component.on === "number" ? { on: component.on } : {})
       }))
   };
   if (typeof raw.splitFrom === "string" && Array.isArray(raw.partNames) && Array.isArray(raw.partNodes)) {

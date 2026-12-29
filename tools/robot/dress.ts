@@ -10,8 +10,8 @@
  *   npm run dress:robot -- <folder with the export> [<folder to write>]
  *
  * The export: model.glb (the frame), model_0.glb (the turret), model_1.glb (the pollinator arm), model_2.glb to model_5.glb (the wheels).
- * What comes out has the same parts in the robot's own frame (x ahead, y left, z up), the turret facing ahead, and the hood on its own
- * so that it can tilt. Details too small to see are gone: a tenth of the size.
+ * What comes out has the same parts in the robot's own frame (x ahead, y left, z up), the turret facing ahead, and two more: the hood
+ * (model_6.glb), so that it can tilt, and the disc (model_7.glb), so that it can turn. Details too small to see are gone.
  *
  * What something is made of is in the name of its material, for the app to read (OptimizeGeometries.ts): "Carbon fiber", "Metal",
  * anything else is plastic, and clear plastic is see-through. A material with a picture keeps it. The pictures are next to this file:
@@ -408,20 +408,32 @@ async function turretTurn(): Promise<number> {
 const turn = await turretTurn();
 const turret = new Model();
 const hood = new Model();
-for (const piece of await readPieces("model_0.glb", 90 - turn)) {
-  if (piece.name === "Part 1" && piece.color === "118,255,52") {
+const disc = new Model();
+const onTurret = await readPieces("model_0.glb", 90 - turn);
+const isDisc = (piece: Piece) => piece.name === "Part 1" && piece.color === "118,255,52";
+const middleOf = (piece: Piece) => boxOf(piece.geometry).getCenter(new THREE.Vector3());
+const axle = middleOf(onTurret.find(isDisc)!);
+/** The disc's hub, shaft and gear turn with it. */
+const onAxle = (piece: Piece) => {
+  const from = middleOf(piece).sub(axle);
+  return !piece.name.includes("Bearing") && Math.hypot(from.x, from.z) < 0.0015 && Math.abs(from.y) < 0.03;
+};
+for (const piece of onTurret) {
+  if (isDisc(piece)) {
     // The disc: its art was drawn around its middle, 1232 units across at 12 to a millimeter
     const wide = 1.232 / 12;
     const [front, rest] = putPicture(piece.geometry, 1, (x, z, { min, max }) => [
       0.5 - (x - (min.x + max.x) / 2) / wide,
       0.5 - (z - (min.z + max.z) / 2) / wide
     ]);
-    turret.add(DISC, front);
-    turret.addPiece({ ...piece, color: "54,255,51", geometry: rest });
+    disc.add(DISC, front);
+    disc.addPiece({ ...piece, color: "54,255,51", geometry: rest });
   } else if (["Part 8", "Part 11", "Spur gear (80 teeth)"].includes(piece.name)) hood.addPiece(piece);
-  else turret.addPiece(piece);
+  else (onAxle(piece) ? disc : turret).addPiece(piece);
 }
-console.log("The turret was turned " + turn.toFixed(2) + " deg");
+console.log(
+  "The turret was turned " + turn.toFixed(2) + " deg. The disc's axle (m): " + axle.toArray().map((v) => v.toFixed(5))
+);
 turret.write("model_0.glb");
 
 // -------------------------------------------------------------------------------------------- The arm and the wheels
@@ -444,3 +456,4 @@ for (const file of ["model_2.glb", "model_3.glb", "model_4.glb", "model_5.glb"])
   wheel.write(file);
 }
 hood.write("model_6.glb");
+disc.write("model_7.glb");

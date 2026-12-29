@@ -137,6 +137,35 @@ export function robotSimTests(check: Check) {
     const rpm = sim.view().mech[setup.mechanisms[0].id][1];
     check("geared 3:1 it turns a third as fast", near(rpm, 104, 1.5), rpm + " RPM");
   }
+  // The CAD's big disc turns with the flywheel. From one picture to the next it goes less than half way to the next of its six openings
+  // (30 deg), or it would seem to turn back
+  {
+    const setup = teamRobot();
+    const { id, cad, drives } = setup.mechanisms.find((m) => m.kind === "flywheel")!;
+    const sim = new RobotSim(setup, START);
+    const angle = () => {
+      const [w, , y] = sim.view().parts.find((p) => p.part === cad.part)!.quaternion;
+      return (2 * Math.atan2(y, w) * 180) / Math.PI;
+    };
+    const turns = (pictures: number) =>
+      Array.from({ length: pictures }, () => {
+        const before = angle();
+        sim.advance(1 / 60);
+        return ((((angle() - before) % 360) + 540) % 360) - 180;
+      });
+    const still = turns(5);
+    sim.setOutputs(
+      outputs(2, [2, 3].map((port, i) => [1, port, drives[i].flip ? -1 : 1]) as [number, number, number][])
+    );
+    const up = turns(180);
+    const rpm = sim.view().mech[id][1];
+    const steps = up.map((step, i) => step - (up[i - 1] ?? 0));
+    check(
+      "the CAD's disc turns with the flywheel: faster and faster, forward, and slow enough to follow",
+      still.every((step) => step === 0) && rpm > 2000 && steps.every((d) => d > -0.05) && up[179] > 12 && up[179] < 25,
+      rpm + " RPM, " + up[179].toFixed(1) + " deg a picture"
+    );
+  }
   // BRAKE stops a spinning mass quicker than FLOAT
   {
     const spin = (brake: boolean) => {

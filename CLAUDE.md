@@ -78,7 +78,7 @@ page, 3D field, sound                        files, dialogs, menus              
     shadow. The page gives them materials by name (`surfaces.ts`: metal, clear plastic, paint; `look/Tiles.ts`: the floor).
   - **The team robot's CAD** (`bundledAssets/Robot_HT-BIOBUZZ`) is an export dressed by `npm run dress:robot -- <folder with the export>` (`tools/robot/dress.ts`): real
     colors, the logo and the disc art (`logo.svg`, `disc.svg`, and the `.png`s made from them), the sponsors' stickers on the clear sheet at the back (`stickers.png`, where it is
-    empty it is cut out), carbon fiber, dark rollers in gold wheels, the turret facing ahead and the hood as a part of its own. A robot's materials called `Carbon fiber` or `Metal` look like that, and pictures in a model show. Its parts and what moves them: `RobotModelParts`, `TeamRobot`.
+    empty it is cut out), carbon fiber, dark rollers in gold wheels, the turret facing ahead, and the hood and the flywheel's big disc as parts of their own. A robot's materials called `Carbon fiber` or `Metal` look like that, and pictures in a model show. Its parts and what moves them: `RobotModelParts`, `TeamRobot`.
   - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer: sharpness first, then how often shadows are drawn. They never go
     away (that looked like a glitch), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
   - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky and the molten cheese share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the
@@ -92,7 +92,8 @@ page, 3D field, sound                        files, dialogs, menus              
   (x, y) → (-y, x), heading + 90° (`simToLogTranslation`). `RobotSimView` is in the drawing frame.
 - **Directions:** `flip` false = the shaft turning counter-clockwise, looking at it, moves the mechanism its positive way (`MECHANISM_KINDS`). Servos: the part is at
   `atPos` when the pulse is `atUs`. A hood is flat at 0; the ball leaves at 90 - tilt, to the front
-  for a positive tilt and to the back for a negative one, unless `shooter.back` swaps them (`hoodAngles.ts`, which also reads older saved robots). A CAD part turns about `cad.pivot` and is carried by `cad.on`.
+  for a positive tilt and to the back for a negative one, unless `shooter.back` swaps them (`hoodAngles.ts`, which also reads older saved robots). A CAD part turns about `cad.pivot` and is carried by `cad.on`
+  (by `on` in the CAD's config while nothing is connected to it). A flywheel's or roller's part is drawn slower than it turns (`seenSpeed`).
 - **Measured, so don't "fix" them:** drive motors are 312 RPM 1:1 (65.3 in/s on the real robot; the CAD notes' 12.2:1 is wrong). the ready-made robot's hood
   (tilted 12 to 29 deg) and `efficiency` 0.62 fit the code's own SHOT_MAP. HIVE: 8 POLLEN tip it, 7 don't, 3 NECTAR + 3 POLLEN do. `test:sim` checks all of these.
 - **CELLs count only through their mouth,** and balls bounce off the trays (`hiveSolids`). Test shots from in front of a mouth.

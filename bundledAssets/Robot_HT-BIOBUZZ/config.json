@@ -32,7 +32,13 @@
     },
     {
       "zeroedRotations": [],
-      "zeroedPosition": [0.0332486, 0.0, -0.2544826]
+      "zeroedPosition": [0.0332486, 0.0, -0.2544826],
+      "on": 0
+    },
+    {
+      "zeroedRotations": [],
+      "zeroedPosition": [0.0014224, 0.0, -0.2751836],
+      "on": 0
     }
   ]
 }

@@ -92,7 +92,12 @@ type Config = {
   /** Which CAD the mechanisms' part links are for, and the links made for other CADs (by CAD name, then mechanism). */
   riggedFor: string;
   rigs: Record<string, Record<string, Mechanism["cad"]>>;
+  /** How many moving parts the app's own CAD had then. */
+  partsThen: number;
 };
+
+/** ...for a robot saved before that was kept. */
+const PARTS_BEFORE = 7;
 
 function newConfig(): Config {
   return {
@@ -113,7 +118,8 @@ function newConfig(): Config {
     autos: { red: "", blue: "" },
     from: "auto",
     riggedFor: TEAM_CAD,
-    rigs: {}
+    rigs: {},
+    partsThen: TEAM_PARTS.length
   };
 }
 
@@ -171,7 +177,8 @@ function mergeConfig(saved: any): Config {
     },
     from: saved.from === "teleop" || saved.from === "minute" ? saved.from : "auto",
     riggedFor: typeof saved.riggedFor === "string" ? saved.riggedFor : TEAM_CAD,
-    rigs: mergeRigs(saved)
+    rigs: mergeRigs(saved),
+    partsThen: typeof saved.partsThen === "number" ? saved.partsThen : PARTS_BEFORE
   };
 }
 
@@ -358,6 +365,9 @@ export default class DriveSim {
   /** A setup file was opened. */
   openSetup(saved: unknown) {
     this.useSetup(mergeSetup(saved));
+    // It may be older than the CAD
+    this.config.partsThen = PARTS_BEFORE;
+    this.newAssets();
   }
 
   /** The team's own recordings of the match sounds. */
@@ -974,7 +984,10 @@ export default class DriveSim {
     const { mechanisms } = this.config.setup;
     const ready = name === TEAM_CAD ? linksForTeamCad(mechanisms) : {};
     const linked = mechanisms.some((m) => m.cad.part >= 0);
-    if (name === this.config.riggedFor && (linked || Object.keys(ready).length === 0)) return;
+    if (name === this.config.riggedFor && (linked || Object.keys(ready).length === 0)) {
+      if (name === TEAM_CAD) this.linkNewParts(ready);
+      return;
+    }
     this.stashRig();
     const rig = this.config.rigs[name] ?? {};
     const own = Object.values(rig).some((link) => link.part >= 0);
@@ -984,7 +997,22 @@ export default class DriveSim {
       else m.cad.part = -1;
     }
     this.config.riggedFor = name;
+    if (name === TEAM_CAD) this.linkNewParts(ready);
     this.edited();
+  }
+
+  /** The app's own CAD got more moving parts since this robot was saved: what moves them is connected to them, once. */
+  private linkNewParts(ready: Config["rigs"][string]) {
+    const { setup, partsThen, ownHardware } = this.config;
+    this.config.partsThen = TEAM_PARTS.length;
+    const added = setup.mechanisms.filter((m) => {
+      const part = ready[m.id]?.part ?? -1;
+      return m.cad.part < 0 && part >= partsThen && setup.mechanisms.every((other) => other.cad.part !== part);
+    });
+    if (added.length === 0) return;
+    for (const m of added) m.cad = ready[m.id];
+    this.edited();
+    this.config.ownHardware = ownHardware; // Nobody filled in anything
   }
 
   private alert(data: ToMain["alert"]) {

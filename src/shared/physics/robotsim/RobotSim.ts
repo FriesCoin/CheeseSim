@@ -145,11 +145,22 @@ export interface RobotSimView {
   brownout: boolean;
 }
 
+/** What can turn more than once between two pictures. */
+const spinsFast = (m: Mechanism) => m.kind === "flywheel" || m.kind === "roller";
+/**
+ * How fast such a thing turns on the screen (rad/s). At its own speed it would only flash at random angles, so the faster it goes, the
+ * more it is slowed down: 3000 RPM look like 180. Slow turns are drawn as they are.
+ */
+const SEEN = 4.4;
+const seenSpeed = (w: number) => Math.sign(w) * SEEN * Math.log1p(Math.abs(w) / SEEN);
+
 interface Joint {
   m: Mechanism | null;
   /** Position (rad or m) and speed. */
   q: number;
   w: number;
+  /** Flywheels and rollers: how far they turned on the screen (rad, see `seenSpeed`). */
+  seen: number;
   /** Where encoders on it read 0. A hood is rarely flat then, so there it is where it sits at power on. */
   zero: number;
   inertia: number;
@@ -341,6 +352,7 @@ export class RobotSim {
       q: (m?.start ?? 0) * unit,
       zero: m?.kind === "hood" ? m.start * unit : 0,
       w: 0,
+      seen: 0,
       inertia: m === null ? 0 : slide ? m.loadLb * 0.45359237 : m.inertiaKgCm2 * 1e-4,
       friction: m === null ? 0 : slide ? m.frictionNm / Math.max(0.005, (m.diameterIn * IN) / 2) : m.frictionNm,
       min: m?.min === null || m === null ? -Infinity : m.min * unit,
@@ -804,6 +816,7 @@ export class RobotSim {
       w = Math.abs(w) <= stop ? 0 : w - Math.sign(w) * stop;
       j.w = w;
       j.q += ((before + w) / 2) * STEP;
+      if (j.m !== null && spinsFast(j.m)) j.seen += seenSpeed(w) * STEP;
       if (j.q < j.min) {
         j.q = j.min;
         j.w = Math.max(0, -0.1 * j.w);
@@ -1631,7 +1644,8 @@ export class RobotSim {
       const slide = m.kind === "slide";
       const unit: Vector3 = [cad.axis === "x" ? 1 : 0, cad.axis === "y" ? 1 : 0, cad.axis === "z" ? 1 : 0];
       const rest = cad.restDeg * DEG;
-      const angle = slide ? 0 : m.kind === "hood" ? sign * (j.q - rest) : sign * j.q + rest;
+      const turned = spinsFast(m) ? j.seen : j.q;
+      const angle = slide ? 0 : m.kind === "hood" ? sign * (turned - rest) : sign * turned + rest;
       const move = slide ? sign * j.q : 0;
       const turn: Quaternion = [
         Math.cos(angle / 2),

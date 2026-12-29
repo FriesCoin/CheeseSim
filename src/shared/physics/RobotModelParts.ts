@@ -7,7 +7,8 @@
 
 /**
  * The CAD of the ready-made robot, and its moving parts: model_0.glb and on (tools/robot/dress.ts). What each one turns about is in
- * TeamRobot.ts, and the other way around as `zeroedPosition` in the CAD's config.json.
+ * TeamRobot.ts, and the other way around as `zeroedPosition` in the CAD's config.json. New ones go at the end: people's saved robots
+ * have the numbers.
  */
 export const TEAM_CAD = "Robot_HT-BIOBUZZ";
 export const TEAM_PARTS = [
@@ -17,5 +18,6 @@ export const TEAM_PARTS = [
   "Back left wheel",
   "Front right wheel",
   "Back right wheel",
-  "Hood"
+  "Hood",
+  "Flywheel disc"
 ];
