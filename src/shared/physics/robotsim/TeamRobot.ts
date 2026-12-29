@@ -61,20 +61,28 @@ export function teamRobot(): RobotSetup {
     atUs,
     atPos
   });
-  const wheel = (name: string, device: string, x: number, y: number): Mechanism =>
+  const wheel = (name: string, device: string, x: number, y: number, part: number): Mechanism =>
     makeMechanism("wheel", name, {
       // Matches the top speed measured on the robot (PedroConstants, 2026-11-29): 65.3 in/s forward. The robot repo's CAD
       // notes say 6000 RPM motors at 12.2:1 instead, but that would be 103 in/s
       drives: [drive(device, 1, y < 0)],
       diameterIn: 4.094,
-      wheels: [{ x, y }]
+      wheels: [{ x, y }],
+      cad: {
+        part,
+        pivot: [4.953 * Math.sign(x), 4.98 * Math.sign(y), 2.047],
+        axis: "y",
+        reverse: false,
+        restDeg: 0,
+        on: ""
+      }
     });
   const turret = makeMechanism("turret", "Turret", {
     drives: [drive("leftTurretServo", 1, true, 1520), drive("rightTurretServo", 1, true, 1520)],
     inertiaKgCm2: 120,
     min: -177.5,
     max: 177.5,
-    cad: { part: 0, pivot: [-2.119, 0, 10.2], axis: "z", reverse: false, restDeg: 0, on: "" }
+    cad: { part: 0, pivot: [0, 0, 0], axis: "z", reverse: false, restDeg: 0, on: "" }
   });
   // Tilted 12 deg with the right servo at 0.61 and 29 deg with it at 0.41 (600 to 2400 us range): the hood turns 17 deg while its
   // servos turn 54, and the ball leaves at 78 to 61 deg
@@ -84,7 +92,8 @@ export function teamRobot(): RobotSetup {
     max: 30,
     start: 12,
     loadAngleDeg: 78,
-    cad: { part: 1, pivot: [-0.063, 0, 12.599], axis: "y", reverse: false, restDeg: 12, on: turret.id }
+    // The CAD shows it with its lip 10 deg below the flywheel's axle: that is where the ball leaves
+    cad: { part: 6, pivot: [-1.309, 0, 10.019], axis: "y", reverse: false, restDeg: 10, on: turret.id }
   });
   const flywheel = makeMechanism("flywheel", "Flywheel", {
     // 26T on the motor, 20T on the wheel. launchMotor launches turning clockwise; launchMotor2 faces it
@@ -112,13 +121,13 @@ export function teamRobot(): RobotSetup {
     min: -3,
     max: 140,
     start: 130,
-    cad: { part: 3, pivot: [4.437, 0, 5.103], axis: "y", reverse: true, restDeg: 0, on: "" }
+    cad: { part: 1, pivot: [4.374, 0, 4.708], axis: "y", reverse: true, restDeg: 0, on: "" }
   });
   setup.mechanisms = [
-    wheel("Front left wheel", "FL", 4.505, 6.25),
-    wheel("Front right wheel", "FR", 4.505, -6.25),
-    wheel("Back left wheel", "BL", -4.505, 6.25),
-    wheel("Back right wheel", "BR", -4.505, -6.25),
+    wheel("Front left wheel", "FL", 4.505, 6.25, 2),
+    wheel("Front right wheel", "FR", 4.505, -6.25, 4),
+    wheel("Back left wheel", "BL", -4.505, 6.25, 3),
+    wheel("Back right wheel", "BR", -4.505, -6.25, 5),
     turret,
     hood,
     flywheel,

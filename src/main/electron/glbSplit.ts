@@ -25,7 +25,7 @@ export function readGlb(data: Buffer): Glb {
   return { json, bin };
 }
 
-function writeGlb(json: Gltf, bin: Buffer): Buffer {
+export function writeGlb(json: Gltf, bin: Buffer): Buffer {
   const pad = (b: Buffer, fill: number) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4, fill)]);
   const text = pad(Buffer.from(JSON.stringify(json)), 0x20);
   const data = pad(bin, 0);

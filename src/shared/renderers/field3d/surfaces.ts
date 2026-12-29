@@ -184,12 +184,77 @@ function makePaint(grayIsMetal: boolean) {
       float paintLow = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
       float bare = (1.0 - smoothstep(0.05, 0.16, (paintHigh - paintLow) / max(paintHigh, 0.02))) * smoothstep(0.14, 0.26, paintHigh)
         * (1.0 - smoothstep(0.70, 0.77, paintHigh));
+      // Dark gray is rubber or the case of something: dull
+      float dull = (1.0 - smoothstep(0.10, 0.25, (paintHigh - paintLow) / max(paintHigh, 0.02))) * smoothstep(0.02, 0.04, paintHigh)
+        * (1.0 - smoothstep(0.10, 0.14, paintHigh));
+      roughnessFactor = mix(roughnessFactor, 0.74, dull);
       metalnessFactor = mix(metalnessFactor, 0.92, bare);
       roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.74, bare);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(max(paintHigh * 1.15, 0.55)), bare);`
     );
   };
   material.customProgramCacheKey = () => "paint" + grayIsMetal.toString();
+  return material;
+}
+
+/** A bundle of fibers is this wide (m). */
+const TOW = 0.0021;
+
+/**
+ * Carbon fiber plates and tubes: flat bundles woven over two and under two, each row one farther along, which makes the diagonal
+ * ribs. Bundles that run one way shine where the others are dark. Under a clear, smooth skin.
+ */
+function makeCarbon() {
+  const material = new THREE.MeshPhysicalMaterial({
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    roughness: 0.42,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.28
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;\nvarying vec3 vOut;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = position;\nvOut = normal;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec3 vPlace;
+        varying vec3 vOut;
+        uniform mat3 normalMatrix;
+        /** x, y: which way the bundle on top leans here. z: how much light it catches. p: in bundles. */
+        vec3 twill(vec2 p) {
+          vec2 cell = floor(p), f = p - cell;
+          float row = mod(cell.x + cell.y, 4.0);
+          bool upright = row < 2.0;
+          float across = (upright ? f.x : f.y) - 0.5, along = mod(row, 2.0) + (upright ? f.y : f.x) - 1.0;
+          float light = (upright ? 1.0 : 0.16) * (1.0 - 0.62 * along * along) * (1.0 - 4.0 * pow(abs(across), 3.0));
+          vec2 lean = vec2(across * 0.62, along * 0.34);
+          return vec3(upright ? lean : lean.yx, light);
+        }`
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        vec3 facing = abs(vOut);
+        // Laid on from the side it faces most
+        vec2 flat_ = facing.x > facing.y && facing.x > facing.z ? vPlace.yz : facing.y > facing.z ? vPlace.xz : vPlace.xy;
+        vec2 tows = flat_ / ${TOW};
+        // Too small to see from far away: only its average is left
+        float weaveNear = 1.0 - smoothstep(0.65, 1.5, max(length(dFdx(tows)), length(dFdy(tows))));
+        vec3 weave = twill(tows);
+        diffuseColor.rgb *= mix(1.75, 0.35 + 5.2 * weave.z, weaveNear);`
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+        vec2 lean = weave.xy * weaveNear;
+        vec3 tilt = facing.x > facing.y && facing.x > facing.z ? vec3(0.0, lean) : facing.y > facing.z ? vec3(lean.x, 0.0, lean.y) : vec3(lean, 0.0);
+        normal = normalize(normal + normalMatrix * tilt);`
+      );
+  };
+  material.customProgramCacheKey = () => "carbon";
   return material;
 }
 
@@ -202,9 +267,30 @@ export function dressSurfaces(root: THREE.Object3D, mode: GraphicsMode, what: "f
     if (clear) mesh.renderOrder = 1; // Last, over what is behind it
     mesh.receiveShadow = !clear;
     if (mesh.name === "sign" || mesh.name.startsWith("aprilTag")) mesh.castShadow = true;
-    if (["normal", "metal", "transparent"].includes(mesh.name))
+    if (["normal", "metal", "carbon", "transparent"].includes(mesh.name))
       mesh.material = looks[mesh.name] ??= makeModelLook(mesh.name, mode, what);
+    if (mesh.name === "picture") mesh.material = withPicture((mesh.material as THREE.MeshBasicMaterial).map!, mode);
   });
+}
+
+/** Printed on, or a sticker. */
+function withPicture(map: THREE.Texture, mode: GraphicsMode): THREE.Material {
+  const color = new THREE.Color().setScalar(0.84);
+  const material =
+    mode === "low-power"
+      ? new THREE.MeshPhongMaterial({ color, map, specular: 0x111111, side: THREE.DoubleSide })
+      : new THREE.MeshStandardMaterial({
+          color,
+          map,
+          roughness: 0.55,
+          side: THREE.DoubleSide,
+          // Colors stay colors on the side the sun doesn't reach
+          emissive: 0xffffff,
+          emissiveMap: map,
+          emissiveIntensity: 0.14
+        });
+  material.addEventListener("dispose", () => map.dispose());
+  return material;
 }
 
 function makeModelLook(name: string, mode: GraphicsMode, what: "field" | "robot" | "ball") {
@@ -218,7 +304,9 @@ function makeModelLook(name: string, mode: GraphicsMode, what: "field" | "robot"
     });
   const material =
     name === "metal"
-      ? makeMetal()
+      ? makeMetal(what === "robot" ? { roughness: 0.44 } : {})
+      : name === "carbon"
+      ? makeCarbon()
       : name === "transparent"
       ? makeClear({ opacity: 0.05 })
       : makePaint(what === "robot");

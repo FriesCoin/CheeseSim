@@ -16,6 +16,8 @@ export type PackedMesh = {
   castShadow: boolean;
   corners: { [attribute: string]: { list: List; size: number; normalized: boolean } };
   triangles: Uint32Array | null;
+  /** What is on it, for those named "picture". */
+  picture?: ImageBitmap;
 };
 
 /** @param transfer Gets what has to move along with the message. */
@@ -39,13 +41,20 @@ export function packMesh(mesh: THREE.Mesh, transfer: Transferable[]): PackedMesh
     for (let i = 0; i < list.length; i++) list[i] = attribute.getComponent(Math.floor(i / size), i % size);
     corners[name] = { list: move(list), size, normalized: false };
   }
-  return {
+  const packed: PackedMesh = {
     name: mesh.name,
     layers: mesh.layers.mask,
     castShadow: mesh.castShadow,
     corners,
     triangles: index === null ? null : move(new Uint32Array(index.array))
   };
+  if (mesh.name === "picture") {
+    const { image } = (mesh.material as THREE.MeshBasicMaterial).map!;
+    // Two parts can show the same one
+    if (!transfer.includes(image)) transfer.push(image);
+    packed.picture = image;
+  }
+  return packed;
 }
 
 export function unpackMesh(packed: PackedMesh): THREE.Mesh {
@@ -57,5 +66,14 @@ export function unpackMesh(packed: PackedMesh): THREE.Mesh {
   mesh.name = packed.name;
   mesh.layers.mask = packed.layers;
   mesh.castShadow = packed.castShadow;
+  if (packed.picture !== undefined) {
+    // As a model has it: from the top left corner
+    const map = new THREE.Texture(packed.picture);
+    map.flipY = false;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    map.needsUpdate = true;
+    mesh.material = new THREE.MeshBasicMaterial({ map });
+  }
   return mesh;
 }

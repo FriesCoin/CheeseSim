@@ -10,6 +10,7 @@ import { Config3dRobot } from "../../../CheeseScopeAssets";
 import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import optimizeGeometries from "../OptimizeGeometries";
+import { FINE } from "../layers";
 import { makeCopies } from "./makeCopies";
 import { PackedMesh, packMesh } from "./pack";
 
@@ -47,8 +48,12 @@ self.onmessage = (event) => {
 
       let optimized = optimizeGeometries(scene, mode, !robotConfig.disableSimplification);
       const sceneMeshes: THREE.Mesh[] = [];
-      for (const mesh of [optimized.normal[0], optimized.transparent[0]])
+      for (const mesh of [optimized.normal[0], optimized.metal[0], optimized.carbon[0], optimized.transparent[0]])
         if (mesh !== undefined) sceneMeshes.push(...makeCopies(mesh, mode));
+      for (const mesh of optimized.pictures) {
+        if (mode !== "low-power") mesh.layers.set(FINE);
+        sceneMeshes.push(mesh);
+      }
       // Tag plates (e.g. the sim's HIVE models) stay separate so RobotManager can give them real AprilTags
       sceneMeshes.push(...optimized.aprilTags);
       meshes.push(sceneMeshes.map((mesh) => packMesh(mesh, transfer)));

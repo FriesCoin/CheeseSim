@@ -45,6 +45,10 @@ export function getAprilTagPlateFirstId(label: string): number | null {
 /** Colors that are bare metal in FIRST's field model: every part there says it is metal, plastic too. */
 const METAL_COLORS = new Set([0xe6e6e6, 0xb3b3b3, 0x9aa5af, 0x999999]);
 
+/** What a material in a robot's CAD can be called to look like that (tools/robot/dress.ts). */
+const METAL = "Metal";
+const CARBON = "Carbon fiber";
+
 /** The page gives everything its real material (surfaces.ts), going by the mesh's name. */
 const NO_MATERIAL = new THREE.MeshBasicMaterial();
 
@@ -58,6 +62,9 @@ export default function optimizeGeometries(
 ): {
   normal: THREE.Mesh[];
   metal: THREE.Mesh[];
+  carbon: THREE.Mesh[];
+  /** With a picture on them, which is still in their material. */
+  pictures: THREE.Mesh[];
   transparent: THREE.Mesh[];
   carpet: THREE.Mesh[];
   /** The HIVE frame's two sticker plates, kept apart so they can carry the BIOBUZZ sign (every render mode). */
@@ -81,13 +88,18 @@ export default function optimizeGeometries(
       }
     }
   });
-  geometries.metal.forEach((group) => {
-    const geometry = group.length > 0 ? BufferGeometryUtils.mergeGeometries(group, false) : null;
-    if (geometry === null) return;
-    const mesh = new THREE.Mesh(geometry, NO_MATERIAL);
-    mesh.name = "metal";
-    metalMeshes.push(mesh);
-  });
+  const carbonMeshes: THREE.Mesh[] = [];
+  for (const [name, groups, meshes] of [
+    ["metal", geometries.metal, metalMeshes],
+    ["carbon", geometries.carbon, carbonMeshes]
+  ] as const)
+    for (const group of groups) {
+      const geometry = group.length > 0 ? BufferGeometryUtils.mergeGeometries(group, false) : null;
+      if (geometry === null) continue;
+      const mesh = new THREE.Mesh(geometry, NO_MATERIAL);
+      mesh.name = name;
+      meshes.push(mesh);
+    }
   geometries.transparent.forEach((group) => {
     if (group.length > 0) {
       let geometry = BufferGeometryUtils.mergeGeometries(group, false);
@@ -124,6 +136,8 @@ export default function optimizeGeometries(
   return {
     normal: normalMeshes,
     metal: metalMeshes,
+    carbon: carbonMeshes,
+    pictures: geometries.pictures,
     transparent: transparentMeshes,
     carpet: carpetMeshes,
     sign: signMeshes,
@@ -140,6 +154,8 @@ function getGeometries(
 ): {
   normal: THREE.BufferGeometry[][];
   metal: THREE.BufferGeometry[][];
+  carbon: THREE.BufferGeometry[][];
+  pictures: THREE.Mesh[];
   transparent: THREE.BufferGeometry[][];
   carpet: THREE.BufferGeometry[][];
   sign: THREE.BufferGeometry[];
@@ -149,6 +165,8 @@ function getGeometries(
   let aprilTags: { geometry: THREE.BufferGeometry; firstId: number }[] = [];
   let normal: THREE.BufferGeometry[][] = [];
   let metal: THREE.BufferGeometry[][] = [];
+  const carbon: THREE.BufferGeometry[][] = [];
+  const pictures: THREE.Mesh[] = [];
   let transparent: THREE.BufferGeometry[][] = [];
   let carpet: THREE.BufferGeometry[][] = [];
 
@@ -161,6 +179,14 @@ function getGeometries(
       let geometry = mesh.geometry.clone();
       mesh.updateWorldMatrix(true, false);
       geometry.applyMatrix4(mesh.matrixWorld);
+
+      const picture = ([mesh.material].flat()[0] as THREE.MeshStandardMaterial).map;
+      if (picture && geometry.hasAttribute("uv") && geometry.hasAttribute("normal")) {
+        const pictured = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: picture }));
+        pictured.name = "picture";
+        pictures.push(pictured);
+        return;
+      }
 
       // Remove unused attributes (interferes with merge)
       let attributeNames = Object.keys(geometry.attributes);
@@ -180,7 +206,9 @@ function getGeometries(
       if (!Array.isArray(mesh.material)) {
         isTransparent = mesh.material.transparent && mesh.material.opacity < 0.75;
         if ("color" in mesh.material) {
-          isMetal = splitMetal && METAL_COLORS.has((mesh.material.color as THREE.Color).getHex());
+          isMetal = splitMetal
+            ? METAL_COLORS.has((mesh.material.color as THREE.Color).getHex())
+            : mesh.material.name === METAL;
           let rgb = (mesh.material.color as THREE.Color).toArray().map((v) => v * 255);
 
           const numVerts = geometry.getAttribute("position").count;
@@ -258,6 +286,11 @@ function getGeometries(
             transparent.push([]);
           }
           transparent[outputIndex].push(geometry);
+        } else if (!Array.isArray(mesh.material) && mesh.material.name === CARBON) {
+          while (carbon.length < outputIndex + 1) {
+            carbon.push([]);
+          }
+          carbon[outputIndex].push(geometry);
         } else if (isMetal) {
           while (metal.length < outputIndex + 1) {
             metal.push([]);
@@ -276,6 +309,8 @@ function getGeometries(
   return {
     normal: normal,
     metal: metal,
+    carbon,
+    pictures,
     transparent: transparent,
     carpet: carpet,
     sign: sign,

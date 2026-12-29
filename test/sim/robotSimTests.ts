@@ -203,12 +203,12 @@ export function robotSimTests(check: Check) {
       delete s.balls.shooter.fixedDeg;
       s.balls.shooter.launchDeg = 78;
       Object.assign(hoodOf(s), { min: -1, max: 18, start: 0, loadAngleDeg: 0 });
-      Object.assign(hoodOf(s).cad, { reverse: false, restDeg: 0 });
+      Object.assign(hoodOf(s).cad, { reverse: false, restDeg: 2 }); // The CAD shows it at a tilt of 10
       for (const d of hoodOf(s).drives) d.atPos = 0;
     });
     const second = saved((s) => {
       Object.assign(hoodOf(s), { min: 60, max: 79, start: 78, loadAngleDeg: 12 });
-      hoodOf(s).cad.restDeg = 78;
+      hoodOf(s).cad.restDeg = 80;
       hoodOf(s).cad.reverse = true;
       for (const d of hoodOf(s).drives) Object.assign(d, { flip: !d.flip, atPos: 78 });
     });

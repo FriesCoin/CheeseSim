@@ -175,6 +175,18 @@ function mergeConfig(saved: any): Config {
   };
 }
 
+/** What moves which part of the CAD that comes with the app, for a robot whose mechanisms are called what the ready-made one's are. */
+function linksForTeamCad(mechanisms: Mechanism[]): Config["rigs"][string] {
+  const ready = teamRobot().mechanisms;
+  const idOf = (id: string) => mechanisms.find((m) => m.name === ready.find((r) => r.id === id)?.name)?.id ?? "";
+  return Object.fromEntries(
+    mechanisms.flatMap((m) => {
+      const like = ready.find((r) => r.name === m.name && r.kind === m.kind && r.cad.part >= 0);
+      return like === undefined ? [] : [[m.id, { ...like.cad, on: idOf(like.cad.on) }]];
+    })
+  );
+}
+
 function loadSaved(): Config {
   try {
     const text = window.localStorage.getItem(SAVED_KEY);
@@ -958,11 +970,17 @@ export default class DriveSim {
   /** Another CAD was chosen: its own part links, or none. Part numbers mean nothing in a different CAD. */
   private relink() {
     const name = this.model()?.name;
-    if (name === undefined || name === this.config.riggedFor) return;
+    if (name === undefined) return;
+    const { mechanisms } = this.config.setup;
+    const ready = name === TEAM_CAD ? linksForTeamCad(mechanisms) : {};
+    const linked = mechanisms.some((m) => m.cad.part >= 0);
+    if (name === this.config.riggedFor && (linked || Object.keys(ready).length === 0)) return;
     this.stashRig();
-    const rig = this.config.rigs[name];
-    for (const m of this.config.setup.mechanisms) {
-      if (rig?.[m.id] !== undefined) m.cad = { ...rig[m.id], pivot: [...rig[m.id].pivot] };
+    const rig = this.config.rigs[name] ?? {};
+    const own = Object.values(rig).some((link) => link.part >= 0);
+    for (const m of mechanisms) {
+      const link = (own ? rig : ready)[m.id];
+      if (link !== undefined) m.cad = { ...link, pivot: [...link.pivot] };
       else m.cad.part = -1;
     }
     this.config.riggedFor = name;

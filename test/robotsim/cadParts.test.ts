@@ -217,7 +217,7 @@ for (const robot of ["Robot_FTCDriveBaseV2", "Robot_FTCSimpleDriveBase", "Robot_
   await splits(robot, source, parts, whole);
 }
 {
-  const file = "bundledAssets/Robot_BioBuzzCad/model.glb";
+  const file = "bundledAssets/Robot_HT-BIOBUZZ/model.glb";
   const whole = fs.readFileSync(file);
   const same = subsetGlb(readGlb(whole), () => true);
   check("the team CAD survives a rewrite", (await meshes(whole)).join() === (await meshes(same)).join() && sound(same));

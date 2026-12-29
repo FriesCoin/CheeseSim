@@ -11,7 +11,7 @@ import { Config3dRobot, DRAWN_FIELD } from "../shared/CheeseScopeAssets";
 import type { Pose3d } from "../shared/geometry";
 import type { LiveScore } from "../shared/physics/FieldScore";
 import { simToLogHeading, simToLogTranslation } from "../shared/physics/GamePresets";
-import { TEAM_CAD, restingParts } from "../shared/physics/RobotModelParts";
+import { TEAM_CAD } from "../shared/physics/RobotModelParts";
 import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import type { Spot } from "../shared/physics/robotsim/spots";
@@ -53,7 +53,6 @@ function partPoses(view: RobotSimView, robot: Config3dRobot, setup: RobotSetup):
     const mechanism = setup.mechanisms.find((m) => m.cad.part === i);
     if (part === undefined || mechanism === undefined) {
       // Nothing turns it: where the CAD has it
-      if (robot.name === TEAM_CAD && restingParts[i] !== undefined) return restingParts[i];
       const at = component.zeroedPosition.map((z, k) => robot.position[k] - z) as Pose3d["translation"];
       return { translation: robot.split !== undefined ? [0, 0, 0] : at, rotation: [1, 0, 0, 0] };
     }

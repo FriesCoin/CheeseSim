@@ -1,0 +1,367 @@
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/**
+ * Gives the team robot's CAD its looks. An export has nothing but plain colors in it: no carbon fiber, no pictures, one color for a whole wheel.
+ *
+ *   npm run dress:robot -- <folder with the export> [<folder to write>]
+ *
+ * The export: model.glb (the frame), model_0.glb (the turret), model_1.glb (the pollinator arm), model_2.glb to model_5.glb (the wheels).
+ * What comes out has the same parts in the robot's own frame (x ahead, y left, z up), the turret facing ahead, and the hood on its own
+ * so that it can tilt. Details too small to see are gone: a tenth of the size.
+ *
+ * What something is made of is in the name of its material, for the app to read (OptimizeGeometries.ts): "Carbon fiber", "Metal",
+ * anything else is plastic. A material with a picture keeps it. The pictures are drawn in logo.svg and disc.svg next to this file.
+ */
+
+import fs from "fs";
+import path from "path";
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { writeGlb } from "../../src/main/electron/glbSplit";
+import thinOut from "../../src/shared/renderers/field3d/thinOut";
+
+const [from, to = "bundledAssets/Robot_HT-BIOBUZZ"] = process.argv.slice(2);
+const HERE = "tools/robot";
+/**
+ * Nothing smaller than this is kept (m). The app's best quality draws less than that. What sits deep in the intake loses more: it had
+ * eight times as many triangles as all the rest.
+ */
+const detailOf = ({ name, color }: Piece) =>
+  /Gecko|Omni|Roller|Core|Hub$|Beam|Bearing|Pulley|Spacer|Shim|Standoff|Shaft|Pinion|Rod/.test(name) ||
+  color === "77,77,77"
+    ? 0.0014
+    : 0.0007;
+
+type Look = { material: string; color: number; picture?: string };
+const plastic = (color: number): Look => ({ material: "Plastic", color });
+const metal = (color: number): Look => ({ material: "Metal", color });
+const CARBON: Look = { material: "Carbon fiber", color: 0x1b1b1e };
+const GOLD = metal(0xf2c230);
+const RUBBER = plastic(0x55555b);
+const LOGO: Look = { material: "Logo", color: 0xffffff, picture: "logo.png" };
+const DISC: Look = { material: "Disc", color: 0xffffff, picture: "disc.png" };
+
+/** What the parts are made of, by their color in the export and sometimes their name. The first that fits counts; the rest is plastic. */
+const LOOKS: [color: string, name: RegExp, look: Look][] = [
+  ["", /^Sign Top/, plastic(0xc4120d)],
+  ["", /^Sign Base/, plastic(0xe6e6e6)],
+  ["", /^CF Rod/, CARBON],
+  ["204,204,204", /^Part 33/, CARBON],
+  ["0,0,0", /./, CARBON],
+  ["54,255,51|118,255,52", /./, plastic(0x30de2d)],
+  ["245,213,120", /./, metal(0xe6bd62)],
+  ["184,192,212", /./, metal(0xb9c1d4)],
+  ["127,127,127", /./, metal(0x8a8b8f)],
+  // Standoffs and shims show through the plates' holes, where the bolts are missing: darker
+  ["229,229,229", /./, metal(0x86888d)],
+  ["197,197,197|204,204,204", /./, metal(0xd4d6da)],
+  ["15[0-9],.*|16[0-9],.*|17[0-9],.*", /./, metal(0xb4b7bd)]
+];
+
+/** A piece of the robot in its own frame. */
+type Piece = { name: string; color: string; geometry: THREE.BufferGeometry };
+
+async function readPieces(file: string, turnDeg: number): Promise<Piece[]> {
+  const data = fs.readFileSync(path.join(from, file));
+  const bytes = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+  const { scene } = await new GLTFLoader().parseAsync(bytes, "");
+  scene.rotation.z = (turnDeg * Math.PI) / 180;
+  scene.updateMatrixWorld(true);
+  const pieces: Piece[] = [];
+  scene.traverse((mesh) => {
+    if (!(mesh instanceof THREE.Mesh)) return;
+    const geometry = new THREE.BufferGeometry();
+    for (const name of ["position", "normal"]) geometry.setAttribute(name, mesh.geometry.getAttribute(name).clone());
+    geometry.setIndex(mesh.geometry.getIndex());
+    const rgb = (mesh.material as THREE.MeshStandardMaterial).color.clone().convertLinearToSRGB().toArray();
+    pieces.push({
+      name: String(mesh.userData.name ?? mesh.name).trim(),
+      color: rgb.map((v) => Math.round(v * 255)).join(),
+      geometry: geometry.applyMatrix4(mesh.matrixWorld).toNonIndexed()
+    });
+  });
+  return pieces;
+}
+
+const boxOf = (geometry: THREE.BufferGeometry) =>
+  new THREE.Box3().setFromBufferAttribute(geometry.getAttribute("position") as THREE.BufferAttribute);
+
+/** Two geometries: the triangles that pass, and the rest. */
+function split(geometry: THREE.BufferGeometry, pass: (triangle: number, corners: THREE.Vector3[]) => boolean) {
+  const [position, normal] = [geometry.getAttribute("position"), geometry.getAttribute("normal")];
+  const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const lists: [number[], number[]][] = [
+    [[], []],
+    [[], []]
+  ];
+  for (let i = 0; i < position.count; i += 3) {
+    corners.forEach((corner, k) => corner.fromBufferAttribute(position, i + k));
+    const [places, normals] = lists[pass(i / 3, corners) ? 0 : 1];
+    corners.forEach((corner, k) => {
+      places.push(...corner.toArray());
+      normals.push(normal.getX(i + k), normal.getY(i + k), normal.getZ(i + k));
+    });
+  }
+  return lists.map(([places, normals]) => {
+    const part = new THREE.BufferGeometry();
+    part.setAttribute("position", new THREE.Float32BufferAttribute(places, 3));
+    part.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    return part;
+  }) as [THREE.BufferGeometry, THREE.BufferGeometry];
+}
+
+/** The side of a part that faces out along y gets a picture, `place` = where on it (0 to 1, from its top left corner). */
+function putPicture(
+  geometry: THREE.BufferGeometry,
+  side: 1 | -1,
+  place: (x: number, z: number, box: THREE.Box3) => [number, number]
+) {
+  const box = boxOf(geometry);
+  const face = side > 0 ? box.max.y : box.min.y;
+  const [front, rest] = split(geometry, (_, corners) => corners.every((corner) => Math.abs(corner.y - face) < 0.0003));
+  const position = front.getAttribute("position");
+  const uv = Array.from({ length: position.count }, (_, i) => place(position.getX(i), position.getZ(i), box)).flat();
+  front.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  return [front, rest] as const;
+}
+
+/**
+ * A mecanum wheel's rollers, and the rest of it. It is one piece in the export. A roller is a barrel of twelve long strips; whatever
+ * else is inside a barrel is its ends.
+ */
+function splitWheel(geometry: THREE.BufferGeometry) {
+  const position = geometry.getAttribute("position");
+  const count = position.count / 3;
+  // Corners in the same place are one, and long flat triangles that share corners are one roller
+  const ids = new Map<string, number>();
+  const corner = Array.from({ length: position.count }, (_, i) => {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.round(v * 5e4)).join();
+    if (!ids.has(key)) ids.set(key, ids.size);
+    return ids.get(key)!;
+  });
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const long: number[] = [];
+  for (let t = 0; t < count; t++) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, t * 3 + k));
+    const sides = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)].sort((p, q) => p - q);
+    const area = b.sub(a).cross(c.sub(a)).length() / 2;
+    if (sides[0] > 0.0015 && sides[0] < 0.0055 && sides[2] > 0.015 && sides[2] < 0.022 && area > 2.2e-5) long.push(t);
+  }
+  const group = [...ids.values()];
+  const root = (i: number): number => (group[i] === i ? i : (group[i] = root(group[i])));
+  for (const t of long) for (const k of [1, 2]) group[root(corner[t * 3 + k])] = root(corner[t * 3]);
+  const barrels = new Map<number, THREE.Vector3[]>();
+  for (const t of long)
+    for (let k = 0; k < 3; k++) {
+      const at = root(corner[t * 3]);
+      if (!barrels.has(at)) barrels.set(at, []);
+      barrels.get(at)!.push(new THREE.Vector3().fromBufferAttribute(position, t * 3 + k));
+    }
+  const rollers = [...barrels.values()]
+    .filter((points) => points.length > 60)
+    .map((points) => {
+      const middle = points.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(points.length);
+      // Its axis: where it is longest
+      const axis = new THREE.Vector3();
+      for (const p of points) {
+        const out = p.clone().sub(middle);
+        axis.addScaledVector(out, out.lengthSq() * (out.dot(axis) < 0 ? -1 : 1));
+      }
+      for (let i = 0; i < 20; i++) {
+        const next = new THREE.Vector3();
+        for (const p of points) next.addScaledVector(p.clone().sub(middle), p.clone().sub(middle).dot(axis));
+        axis.copy(next.normalize());
+      }
+      const along = (p: THREE.Vector3) => Math.abs(p.clone().sub(middle).dot(axis));
+      const out = (p: THREE.Vector3) => p.clone().sub(middle).cross(axis).length();
+      const [half, radius] = [Math.max(...points.map(along)) + 2e-4, Math.max(...points.map(out)) + 2e-4];
+      return (p: THREE.Vector3) => along(p) < half && out(p) < radius;
+    });
+  if (rollers.length !== 11) throw new Error("Found " + rollers.length + " rollers on a wheel instead of 11.");
+  return split(geometry, (_, corners) => rollers.some((inside) => corners.every(inside)));
+}
+
+/** Collects what one file holds, by what it is made of. */
+class Model {
+  private parts = new Map<string, { look: Look; list: THREE.BufferGeometry[] }>();
+
+  add(look: Look, geometry: THREE.BufferGeometry) {
+    const key = JSON.stringify(look);
+    if (!this.parts.has(key)) this.parts.set(key, { look, list: [] });
+    this.parts.get(key)!.list.push(geometry);
+  }
+
+  addPiece(piece: Piece) {
+    const { name, color, geometry } = piece;
+    const found = LOOKS.find(
+      ([colors, names]) => names.test(name) && (colors === "" || new RegExp("^(" + colors + ")$").test(color))
+    );
+    const [r, g, b] = color.split(",").map(Number);
+    const thin = thinOut(geometry, detailOf(piece));
+    if (thin.getIndex()!.count > 0) this.add(found?.[2] ?? plastic((r << 16) | (g << 8) | b), thin);
+  }
+
+  write(file: string) {
+    const json: Record<string, any> = {
+      asset: { version: "2.0", generator: "CheeseScope tools/robot/dress.ts" },
+      scene: 0,
+      scenes: [{ nodes: [] as number[] }],
+      nodes: [],
+      meshes: [],
+      materials: [],
+      accessors: [],
+      bufferViews: [],
+      buffers: [{ byteLength: 0 }]
+    };
+    const chunks: Buffer[] = [];
+    let length = 0;
+    const view = (list: Float32Array | Uint16Array | Uint32Array | Buffer, target?: number) => {
+      const bytes = Buffer.from(list.buffer, list.byteOffset, list.byteLength);
+      const padded = Buffer.concat([bytes, Buffer.alloc((4 - (bytes.length % 4)) % 4)]);
+      chunks.push(padded);
+      json.bufferViews.push({ buffer: 0, byteOffset: length, byteLength: bytes.length, ...(target ? { target } : {}) });
+      length += padded.length;
+      return json.bufferViews.length - 1;
+    };
+    const accessor = (list: Float32Array | Uint16Array | Uint32Array, size: number, more = {}) => {
+      const componentType = list instanceof Float32Array ? 5126 : list instanceof Uint16Array ? 5123 : 5125;
+      const type = ["", "SCALAR", "VEC2", "VEC3"][size];
+      const bufferView = view(list, size === 1 ? 34963 : 34962);
+      json.accessors.push({ bufferView, componentType, count: list.length / size, type, ...more });
+      return json.accessors.length - 1;
+    };
+    let triangles = 0;
+    for (const { look, list } of this.parts.values()) {
+      const geometry = mergeGeometries(list);
+      const position = geometry.getAttribute("position").array as Float32Array;
+      const box = boxOf(geometry);
+      const attributes: Record<string, number> = {
+        POSITION: accessor(position, 3, { min: box.min.toArray(), max: box.max.toArray() }),
+        NORMAL: accessor(geometry.getAttribute("normal").array as Float32Array, 3)
+      };
+      if (look.picture !== undefined)
+        attributes.TEXCOORD_0 = accessor(geometry.getAttribute("uv").array as Float32Array, 2);
+      const index = geometry.getIndex();
+      const count = position.length / 3;
+      triangles += (index?.count ?? count) / 3;
+      const color = new THREE.Color(look.color);
+      const material: Record<string, any> = {
+        name: look.material,
+        doubleSided: true,
+        pbrMetallicRoughness: {
+          baseColorFactor: [...color.toArray(), 1],
+          metallicFactor: look.material === "Metal" ? 1 : 0,
+          roughnessFactor: look.material === "Metal" ? 0.35 : 0.5
+        }
+      };
+      if (look.picture !== undefined) {
+        const bufferView = view(fs.readFileSync(path.join(HERE, look.picture)));
+        json.images = [...(json.images ?? []), { bufferView, mimeType: "image/png", name: look.picture }];
+        json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
+        json.textures = [...(json.textures ?? []), { source: json.images.length - 1, sampler: 0 }];
+        material.pbrMetallicRoughness.baseColorTexture = { index: json.textures.length - 1 };
+      }
+      json.materials.push(material);
+      const primitive: Record<string, any> = { attributes, material: json.materials.length - 1 };
+      if (index !== null) {
+        const numbers = index.array;
+        primitive.indices = accessor(count < 65536 ? new Uint16Array(numbers) : new Uint32Array(numbers), 1);
+      }
+      const name = look.material + (look.picture === undefined ? " " + color.getHexString() : "");
+      json.meshes.push({ name, primitives: [primitive] });
+      json.nodes.push({ name, mesh: json.meshes.length - 1 });
+      json.scenes[0].nodes.push(json.nodes.length - 1);
+    }
+    json.buffers[0].byteLength = length;
+    const data = writeGlb(json, Buffer.concat(chunks));
+    fs.writeFileSync(path.join(to, file), data);
+    console.log(
+      file.padEnd(12),
+      (data.length / 1e6).toFixed(2) + " MB",
+      Math.round(triangles / 1000) + "k triangles",
+      json.meshes.length + " materials"
+    );
+  }
+}
+
+// -------------------------------------------------------------------------------------------- The frame
+
+const frame = new Model();
+for (const piece of await readPieces("model.glb", 90)) {
+  // The plates over the hubs carry the logo, the right way around on both sides
+  if (piece.name === "Part 12" && piece.color === "67,65,65") {
+    const side = boxOf(piece.geometry).max.y > 0 ? 1 : -1;
+    const [front, rest] = putPicture(piece.geometry, side, (x, z, { min, max }) => [
+      side > 0 ? (max.x - x) / (max.x - min.x) : (x - min.x) / (max.x - min.x),
+      (max.z - z) / (max.z - min.z)
+    ]);
+    frame.add(LOGO, front);
+    frame.addPiece({ ...piece, geometry: rest });
+  } else frame.addPiece(piece);
+}
+frame.write("model.glb");
+
+// -------------------------------------------------------------------------------------------- Turret and hood
+
+/** How far the turret is turned in the export (deg): the hood's side plates face left when it looks ahead. */
+async function turretTurn(): Promise<number> {
+  const plate = (await readPieces("model_0.glb", 90)).find((piece) => piece.name === "Part 11")!;
+  const [position, normal] = [plate.geometry.getAttribute("position"), plate.geometry.getAttribute("normal")];
+  const [a, b, c, out] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  // How much of it faces each way, to a tenth of a degree
+  const areas = new Map<number, number>();
+  for (let i = 0; i < position.count; i += 3) {
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, i + k));
+    out.fromBufferAttribute(normal, i);
+    if (Math.abs(out.z) > 0.01) continue;
+    const way = Math.round((Math.atan2(-out.x, out.y) * 1800) / Math.PI);
+    areas.set(way, (areas.get(way) ?? 0) + b.sub(a).cross(c.sub(a)).length());
+  }
+  const [most] = [...areas].filter(([way]) => Math.abs(way) < 900).sort((p, q) => q[1] - p[1])[0];
+  return most / 10;
+}
+
+const turn = await turretTurn();
+const turret = new Model();
+const hood = new Model();
+for (const piece of await readPieces("model_0.glb", 90 - turn)) {
+  if (piece.name === "Part 1" && piece.color === "118,255,52") {
+    // The disc: its art was drawn around its middle, 1232 units across at 12 to a millimeter
+    const wide = 1.232 / 12;
+    const [front, rest] = putPicture(piece.geometry, 1, (x, z, { min, max }) => [
+      0.5 - (x - (min.x + max.x) / 2) / wide,
+      0.5 - (z - (min.z + max.z) / 2) / wide
+    ]);
+    turret.add(DISC, front);
+    turret.addPiece({ ...piece, color: "54,255,51", geometry: rest });
+  } else if (["Part 8", "Part 11", "Spur gear (80 teeth)"].includes(piece.name)) hood.addPiece(piece);
+  else turret.addPiece(piece);
+}
+console.log("The turret was turned " + turn.toFixed(2) + " deg");
+turret.write("model_0.glb");
+
+// -------------------------------------------------------------------------------------------- The arm and the wheels
+
+const arm = new Model();
+for (const piece of await readPieces("model_1.glb", 90)) arm.addPiece(piece);
+arm.write("model_1.glb");
+
+for (const file of ["model_2.glb", "model_3.glb", "model_4.glb", "model_5.glb"]) {
+  const wheel = new Model();
+  for (const piece of await readPieces(file, 90)) {
+    if (!piece.name.includes("Mecanum")) {
+      wheel.addPiece(piece);
+      continue;
+    }
+    const [rollers, plates] = splitWheel(piece.geometry);
+    wheel.add(RUBBER, thinOut(rollers, detailOf(piece)));
+    wheel.add(GOLD, thinOut(plates, detailOf(piece)));
+  }
+  wheel.write(file);
+}
+hood.write("model_6.glb");
