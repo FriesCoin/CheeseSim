@@ -207,8 +207,8 @@ export type PictureQuality = {
   exposure: number;
 };
 
-/** Steps the glow is spread over, each half as large as the one before. */
-const GLOW_STEPS = 6;
+/** Steps the glow is spread over, each half as large as the one before. The first is a quarter of the picture's size. */
+const GLOW_STEPS = 4;
 
 /**
  * Takes the picture in Standard and Cinematic. The scene is drawn with its full range of light, a lamp a hundred times as bright
@@ -282,7 +282,7 @@ export default class Picture {
         small: two(),
         exposure,
         cornerAmount: 0,
-        glowAmount: 0.3,
+        glowAmount: 0.38,
         enlarged: false,
         seed: 0
       })
@@ -306,13 +306,18 @@ export default class Picture {
     this.raw.setSize(width, height);
     this.open.forEach((target) => target.setSize(Math.ceil(width / 2), Math.ceil(height / 2)));
     this.glow.forEach((target, i) =>
-      target.setSize(Math.max(2, Math.ceil(width / 2 ** (i + 1))), Math.max(2, Math.ceil(height / 2 ** (i + 1))))
+      target.setSize(Math.max(2, Math.ceil(width / 2 ** (i + 2))), Math.max(2, Math.ceil(height / 2 ** (i + 2))))
     );
   }
 
   private draw(material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {
     this.quad.material = material;
     this.renderer.setRenderTarget(target);
+    // What was there doesn't matter: a chip that draws in tiles (Apple's) needn't fetch it
+    if (material.blending === THREE.NoBlending) {
+      const gl = this.renderer.getContext() as WebGL2RenderingContext;
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [target === null ? gl.COLOR : gl.COLOR_ATTACHMENT0]);
+    }
     this.renderer.render(this.stage, this.camera);
   }
 

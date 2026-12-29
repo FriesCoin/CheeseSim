@@ -20,8 +20,8 @@ export const LEVELS: Record<GraphicsMode, number[]> = {
 };
 /** The smallest detail in what only casts a shadow (m). */
 export const ROUGH_DETAIL = 0.008;
-/** A detail may be missing if it is no larger than this many of the window's dots. With more, models look pixelated from far away. */
-const DOTS = 0.45;
+/** A detail may be missing if it is no larger than this many of the picture's dots. With more, models look pixelated from far away. */
+const DOTS = 0.9;
 
 /** Where the picture is taken from, and how wide a dot of it is 1 m away (m). */
 export type Seen = { eye: THREE.Vector3; dot: number };

@@ -972,8 +972,7 @@ export default class Field3dRendererImpl {
     this.scene.updateMatrixWorld();
     const seen = {
       eye: this.camera.getWorldPosition(new THREE.Vector3()),
-      // (The window's dots, even when the picture has fewer: models don't get coarser because of that)
-      dot: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, clientHeight * window.devicePixelRatio)
+      dot: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, height)
     };
     if (this.field !== null) chooseLevels(this.field.children, LEVELS[this.mode], seen);
     for (const { manager } of this.objectManagers) manager.look(seen);
