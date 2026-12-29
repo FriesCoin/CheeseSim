@@ -37,6 +37,8 @@ export type ToSim =
   /** The human player puts a NECTAR in the LOADING ZONE. `spot` 0 to 4: where in it. */
   | { t: "nectar"; alliance: Alliance; spot: number }
   | { t: "place"; start: StartPose }
+  /** New POLLEN in the robot. */
+  | { t: "refill" }
   | { t: "run"; on: boolean };
 
 export type FromSim =

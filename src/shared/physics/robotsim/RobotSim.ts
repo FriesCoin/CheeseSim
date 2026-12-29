@@ -217,6 +217,11 @@ interface Flight {
 /** How many shots a view carries: more than can be in the air, so nobody misses how one ended. */
 const SHOTS_KEPT = 16;
 
+/** A refill of a robot that starts without balls: the most the rules let it hold (G407). */
+const REFILL = 4;
+/** Refills bring in new balls all the time. More than this on the floor, and the oldest go. */
+const MOST_LOOSE = 60;
+
 const MOTOR_OFF = [0, 0, 0, 0, 0, 0, 9200, 0, 655360, 196608, 0, 0, 655360, 3277, 0, 0];
 
 export class RobotSim {
@@ -321,7 +326,7 @@ export class RobotSim {
     for (let i = 1; i < points.length; i++) {
       this.pathLength += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
     }
-    this.loadBalls();
+    this.loadBalls(setup.balls.preload);
   }
 
   // -------------------------------------------------------------------------------------------- Building
@@ -480,10 +485,17 @@ export class RobotSim {
     this.fired = this.scored = this.lost = 0;
     this.usedAmpHours = 0;
     this.bots?.newMatch();
-    this.loadBalls();
+    this.loadBalls(this.setup.balls.preload);
   }
 
-  private loadBalls() {
+  /** Puts new POLLEN in the robot, as much as it starts a match with: to tune a shooter without fetching any. */
+  refill() {
+    this.onArm = [];
+    this.loadBalls(this.setup.balls.preload || REFILL);
+    this.world.tidy(MOST_LOOSE);
+  }
+
+  private loadBalls(count: number) {
     const balls = this.setup.balls;
     this.path = [];
     if (!balls.enabled) return;
@@ -492,7 +504,7 @@ export class RobotSim {
     for (const gate of balls.gates) {
       if (!this.gateOpen(gate)) s = Math.min(s, gate.at - POLLEN_DIAMETER_IN / 2);
     }
-    for (let i = 0; i < balls.preload && s >= 0; i++, s -= POLLEN_DIAMETER_IN) this.path.push({ s });
+    for (let i = 0; i < count && s >= 0; i++, s -= POLLEN_DIAMETER_IN) this.path.push({ s });
   }
 
   private gateOpen(gate: RobotSetup["balls"]["gates"][number]): boolean {

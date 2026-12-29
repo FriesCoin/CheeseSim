@@ -192,6 +192,9 @@ export class RobotSimHost {
       case "newMatch":
         this.sim?.newMatch(m.played);
         break;
+      case "refill":
+        this.sim?.refill();
+        break;
       case "place":
         this.start = m.start;
         this.sim?.placeRobot(m.start);

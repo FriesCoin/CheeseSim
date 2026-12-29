@@ -316,6 +316,12 @@ export class TeleopWorld {
     });
   }
 
+  /** Takes the oldest POLLEN off the floor until at most this many balls are left on it. */
+  tidy(most: number) {
+    let extra = this.free.length - most;
+    if (extra > 0) this.free = this.free.filter((ball) => ball.nectar !== undefined || extra-- <= 0);
+  }
+
   /** The human player puts a NECTAR down in the LOADING ZONE and rolls it out a little (`spot` 0 to 4: where along it). */
   enterNectar(alliance: Alliance, spot: number) {
     const side = alliance === "red" ? -1 : 1;

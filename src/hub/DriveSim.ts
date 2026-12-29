@@ -51,6 +51,8 @@ import SpotsPanel from "./spotsPanel";
 
 /** Your robot, start spot and project are kept here. (The name is from the app's first version: people's robots are in it.) */
 const SAVED_KEY = "solversscope.robotSimSetup";
+/** Refilling by itself waits this long, so that the last shot is over (s). */
+const REFILL_AFTER = 0.5;
 /** How often the controllers are read (ms), and the longest their state goes without being sent again. */
 const PAD_PERIOD_MS = 10;
 const PAD_REPEAT_MS = 40;
@@ -71,6 +73,8 @@ type Config = {
   loaded: string;
   /** Build by itself when the project's code is saved, and when the app opens. */
   autoBuild: boolean;
+  /** New POLLEN whenever the robot is empty. */
+  autoRefill: boolean;
   /** Other robots on the field. */
   others: BotPlan;
   /** The Driver Station plays full matches, one OpMode at a time, or an event's matches. */
@@ -98,6 +102,7 @@ function newConfig(): Config {
     ownHardware: false,
     loaded: "",
     autoBuild: true,
+    autoRefill: false,
     others: { ...NO_BOTS },
     playing: "match",
     opMode: "",
@@ -132,6 +137,7 @@ function mergeConfig(saved: any): Config {
     ownHardware: saved.ownHardware === true || !isReadyMade(mergeSetup(saved.setup)),
     loaded: typeof saved.loaded === "string" ? saved.loaded : "",
     autoBuild: saved.autoBuild !== false,
+    autoRefill: saved.autoRefill === true,
     others: {
       count: ["partner", "opponents", "all"].includes(saved.others?.count) ? saved.others.count : "none",
       skill: ["easy", "hard"].includes(saved.others?.skill) ? saved.others.skill : "medium"
@@ -241,6 +247,8 @@ export default class DriveSim {
   /** The sim's clock starts over with each new robot; this one doesn't. */
   private clock = 0;
   private lastViewT = 0;
+  /** Since when the robot holds no ball (null = it holds one, or it was just refilled). */
+  private emptySince: number | null = null;
   private lastSlowMs = 0;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -545,6 +553,7 @@ export default class DriveSim {
     this.updateScore(v);
     this.match.update(this.clock);
     this.recordEvent();
+    this.keepLoaded(v);
     if (this.repeat.isOn()) {
       const still = Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2;
       const resting = still && !swung && v.shots.every((shot) => shot.result !== "air");
@@ -562,6 +571,20 @@ export default class DriveSim {
       running: this.opState?.state === "running",
       score: this.runScore.toLiveScore(null)
     });
+  }
+
+  /** Loading the robot by hand is for tuning: a match and a test of an autonomous are played with what is on the field. */
+  private canRefill(): boolean {
+    return this.config.setup.balls.enabled && !this.match.isOn() && !this.repeat.isOn();
+  }
+
+  private keepLoaded(v: RobotSimView) {
+    if (v.holding > 0 || !this.config.autoRefill || !this.canRefill()) this.emptySince = null;
+    else if (this.emptySince === null || v.t < this.emptySince) this.emptySince = v.t;
+    else if (v.t - this.emptySince > REFILL_AFTER) {
+      this.post({ t: "refill" });
+      this.emptySince = null;
+    }
   }
 
   private updateScore(v: RobotSimView) {
@@ -660,6 +683,12 @@ export default class DriveSim {
     click("pick", () => this.chooseProject());
     click("build", () => this.build());
     click("openCode", () => window.host.send("open-code", this.el.openCode.dataset.file!));
+    const autoRefill = this.el.autoRefill as HTMLInputElement;
+    autoRefill.checked = this.config.autoRefill;
+    autoRefill.addEventListener("change", () => {
+      this.config.autoRefill = autoRefill.checked;
+      this.save();
+    });
     const autoBuild = this.el.autoBuild as HTMLInputElement;
     autoBuild.checked = this.config.autoBuild;
     autoBuild.addEventListener("change", () => {
@@ -701,6 +730,10 @@ export default class DriveSim {
     });
     click("place", () => {
       this.placeRobot();
+      this.field.focus();
+    });
+    click("refill", () => {
+      this.post({ t: "refill" });
       this.field.focus();
     });
     click("importCad", () => window.host.send("import-cad", null));
@@ -1102,6 +1135,8 @@ export default class DriveSim {
     set("start", this.opState?.state === "init");
     set("stop", active);
     set("build", this.projectName !== "" && this.status.s !== "building");
+    set("refill", this.canRefill());
+    side.refill.hidden = side.autoRefillRow.hidden = event || !this.config.setup.balls.enabled;
     set("match", !match && !(event && this.eventPanel.hasNext()));
     for (const name of ["ops", "matchAuto", "matchTeleOp"]) (side[name] as HTMLSelectElement).disabled = active;
     for (const [name, value] of [

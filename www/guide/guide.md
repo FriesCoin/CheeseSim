@@ -68,6 +68,10 @@ over FLOWERs in the last minute and go home to park. **They play** sets how good
 **New match** restocks the field, starts the score over and puts the robot back, loaded. **Put robot back** only moves the robot. Your
 code isn't told, like when you pick up the real one. **Start spot** picks the alliance side, or your own spot.
 
+**To tune your shooter,** press **Refill POLLEN**: the robot is full again, without driving around for balls. With **Refill by itself when it's
+empty** it reloads half a second after the last shot, so you can keep shooting while you change numbers. Neither works during a match. When a
+lot of balls lie around, the oldest ones disappear.
+
 <a id="drive"></a>
 
 ## Drive

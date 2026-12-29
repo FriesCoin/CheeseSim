@@ -187,7 +187,16 @@
             >
               Put robot back
             </button>
+            <button type="button" data-el="refill" title="Put new POLLEN in the robot, to tune your shooter">
+              Refill POLLEN
+            </button>
           </div>
+          <label
+            class="form-row checkbox"
+            data-el="autoRefillRow"
+            title="New POLLEN half a second after the last one leaves. Never during a match"
+            ><input type="checkbox" data-el="autoRefill" /><span>Refill by itself when it's empty</span></label
+          >
           <div class="form-row select" data-el="startRow">
             <span>Start spot</span>
             <div class="segmented">

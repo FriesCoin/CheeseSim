@@ -250,6 +250,37 @@ check(
   check("junk isn't a ghost", readGhost({ score: 1, xyh: [1, 2] }) === null && readGhost("x") === null);
 }
 
+// Refilling the robot to tune its shooter
+{
+  const tuned = new RobotSim(setup, BIOBUZZ.starts.blue, 7);
+  const loaded = tuned.view().holding;
+  tuned.path = [];
+  tuned.refill();
+  check(
+    "a refill gives the robot as much as it starts with",
+    loaded > 0 && tuned.view().holding === loaded,
+    "" + loaded
+  );
+  tuned.refill();
+  check("a full robot doesn't get more", tuned.view().holding === loaded);
+  const { enterNectar, free } = tuned.world;
+  enterNectar.call(tuned.world, "blue", 2);
+  const old = free.filter((ball) => ball.nectar === undefined);
+  for (let i = 0; i < 100; i++) free.push({ x: 0, y: 0, z: 1, vx: 0, vy: 0, vz: 0 });
+  tuned.refill();
+  const left = tuned.world.free;
+  check(
+    "the oldest POLLEN goes when the floor is full, NECTAR stays",
+    left.length === 60 && !left.some((ball) => old.includes(ball)) && left.some((ball) => ball.nectar === "blue"),
+    left.length + " left"
+  );
+  const empty = teamRobot();
+  empty.balls.preload = 0;
+  const own = new RobotSim(empty, BIOBUZZ.starts.blue, 7);
+  own.refill();
+  check("a robot that starts without balls gets four", own.view().holding === 4);
+}
+
 // Shots and pickups
 {
   const balls = new BallCues();
