@@ -13,6 +13,7 @@
  */
 
 import { EMULATOR, FRAME } from "../RobotConstants";
+import { newHoods } from "./hoodAngles";
 import { MOTORS, MotorSpec, ODOMETRY_PODS, SERVOS, ServoSpec } from "./MotorCatalog";
 
 export type MechanismKind = "wheel" | "flywheel" | "roller" | "turret" | "hood" | "arm" | "gate" | "slide" | "other";
@@ -22,7 +23,7 @@ export const MECHANISM_KINDS: Record<MechanismKind, { label: string; positive: s
   flywheel: { label: "Flywheel", positive: "shoots the ball out", unit: "deg" },
   roller: { label: "Intake / feed roller", positive: "moves balls in, toward the shooter", unit: "deg" },
   turret: { label: "Turret", positive: "turns left (counter-clockwise from above)", unit: "deg" },
-  hood: { label: "Hood", positive: "tips the shot forward (lower)", unit: "deg" },
+  hood: { label: "Hood", positive: "aims the shot higher", unit: "deg" },
   arm: { label: "Arm", positive: "raises it", unit: "deg" },
   gate: { label: "Gate / stopper", positive: "either way (you say which angles are open)", unit: "deg" },
   slide: { label: "Linear slide", positive: "extends", unit: "in" },
@@ -51,7 +52,10 @@ export interface Mechanism {
   inertiaKgCm2: number;
   /** Friction in its bearings and gears (N m at the mechanism). */
   frictionNm: number;
-  /** Hard stops (null = keeps turning) and where it sits when the robot is switched on. */
+  /**
+   * Hard stops (null = keeps turning) and where it sits when the robot is switched on. A hood's positions are launch angles: the
+   * ball leaves this many degrees above level.
+   */
   min: number | null;
   max: number | null;
   start: number;
@@ -68,7 +72,10 @@ export interface Mechanism {
   grip: number;
   /** Swerve: the mechanism whose angle steers this wheel. */
   steeredBy: string;
-  /** Which moving part of the CAD this is (component number, -1 = none), its pivot, axis, and what carries it. */
+  /**
+   * Which moving part of the CAD this is (component number, -1 = none), its pivot, axis, and what carries it. `restDeg` turns the
+   * part at position 0; for a hood it is the launch angle at which the CAD shows it.
+   */
   cad: {
     part: number;
     pivot: [number, number, number];
@@ -176,8 +183,8 @@ export interface BallPath {
     /** Flywheel axle, ahead of the turret's axis (or of the pose point without a turret), and height. */
     axleAhead: number;
     axleHeight: number;
-    /** Launch angle above level with the hood at 0. The hood's positive direction lowers it. */
-    launchDeg: number;
+    /** Launch angle above level of a shooter without a hood. With one, it is the hood's position. */
+    fixedDeg: number;
     /** The ball passes in front of (below) the wheel or over it: decides its spin. */
     passes: "front" | "over";
     /** Exit speed as a share of a perfect grip (half of the wheel's surface speed). */
@@ -324,7 +331,7 @@ const KIND_DEFAULTS: Record<MechanismKind, Partial<Mechanism>> = {
   flywheel: { inertiaKgCm2: 2, frictionNm: 0.01, diameterIn: 2.83 },
   roller: { inertiaKgCm2: 0.5, frictionNm: 0.05, diameterIn: 2 },
   turret: { inertiaKgCm2: 150, frictionNm: 0.05, min: -170, max: 170 },
-  hood: { inertiaKgCm2: 5, frictionNm: 0.02, min: 0, max: 30 },
+  hood: { inertiaKgCm2: 5, frictionNm: 0.02, min: 30, max: 60, start: 60, loadAngleDeg: 30 },
   arm: { inertiaKgCm2: 200, frictionNm: 0.05, min: 0, max: 120, loadLb: 1, loadArmIn: 6 },
   gate: { inertiaKgCm2: 0.3, frictionNm: 0.01, min: -90, max: 90 },
   slide: { frictionNm: 0.05, min: 0, max: 24, diameterIn: 1.5, loadLb: 2, loadAngleDeg: 90 },
@@ -353,7 +360,15 @@ export function makeMechanism(kind: MechanismKind, name: string, more: Partial<M
     steeredBy: "",
     ...KIND_DEFAULTS[kind],
     ...more,
-    cad: { part: -1, pivot: [0, 0, 0], axis, reverse: kind === "arm", restDeg: 0, on: "", ...more.cad }
+    cad: {
+      part: -1,
+      pivot: [0, 0, 0],
+      axis,
+      reverse: kind === "arm" || kind === "hood",
+      restDeg: kind === "hood" ? 60 : 0,
+      on: "",
+      ...more.cad
+    }
   };
 }
 
@@ -448,7 +463,7 @@ export function emptySetup(): RobotSetup {
         hood: "",
         axleAhead: 0,
         axleHeight: 10,
-        launchDeg: 60,
+        fixedDeg: 60,
         passes: "over",
         efficiency: 0.8,
         turretX: 0
@@ -461,6 +476,7 @@ export function emptySetup(): RobotSetup {
 export function mergeSetup(saved: any): RobotSetup {
   const base = emptySetup();
   if (typeof saved !== "object" || saved === null) return base;
+  saved = newHoods(saved);
   const list = (v: any) => (Array.isArray(v) ? v.filter((x) => typeof x === "object" && x !== null) : []);
   const balls = saved.balls ?? {};
   return {

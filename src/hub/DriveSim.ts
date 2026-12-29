@@ -35,10 +35,12 @@ import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import RunScore from "../shared/physics/robotsim/RunScore";
 import { teamRobot } from "../shared/physics/robotsim/TeamRobot";
 import { fieldNow } from "../shared/physics/robotsim/fieldNow";
+import { newHoodCad, oldLaunchAngle } from "../shared/physics/robotsim/hoodAngles";
 import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/robotsim/messages";
 import { linkWheels } from "../shared/physics/robotsim/wheelNames";
 import FieldView, { Hud } from "./FieldView";
 import RunExtras from "./RunExtras";
+import AnglesPanel from "./anglesPanel";
 import { openCadPartPicker } from "./cadPartPicker";
 import EventPanel from "./eventPanel";
 import Gamepads, { NEUTRAL, Pad } from "./gamepads";
@@ -125,6 +127,22 @@ function isReadyMade(setup: RobotSetup): boolean {
   return names(setup) === names(teamRobot());
 }
 
+/** The part links for other CADs. Where a hood's are from before its position was the launch angle, they are turned into new ones. */
+function mergeRigs(saved: any): Config["rigs"] {
+  if (typeof saved.rigs !== "object" || saved.rigs === null) return {};
+  const launch = saved.setup === undefined ? null : oldLaunchAngle(saved.setup);
+  if (launch === null) return saved.rigs;
+  const isHood = (id: string) => mergeSetup(saved.setup).mechanisms.some((m) => m.id === id && m.kind === "hood");
+  return Object.fromEntries(
+    Object.entries<Config["rigs"][string]>(saved.rigs).map(([cad, rig]) => [
+      cad,
+      Object.fromEntries(
+        Object.entries(rig).map(([id, link]) => [id, isHood(id) ? { ...link, ...newHoodCad(link, launch) } : link])
+      )
+    ])
+  );
+}
+
 function mergeConfig(saved: any): Config {
   const base = newConfig();
   if (typeof saved !== "object" || saved === null) return base;
@@ -152,7 +170,7 @@ function mergeConfig(saved: any): Config {
     },
     from: saved.from === "teleop" || saved.from === "minute" ? saved.from : "auto",
     riggedFor: typeof saved.riggedFor === "string" ? saved.riggedFor : TEAM_CAD,
-    rigs: typeof saved.rigs === "object" && saved.rigs !== null ? saved.rigs : {}
+    rigs: mergeRigs(saved)
   };
 }
 
@@ -180,7 +198,7 @@ export default class DriveSim {
   private el: Record<string, HTMLElement> = {};
   private hardware: RobotHardwarePanel;
   private gamepads = new Gamepads();
-  private page: "drive" | "hardware" | "log" = "drive";
+  private page: "drive" | "hardware" | "angles" | "log" = "drive";
 
   private status: Extract<FromSim, { t: "status" }> = { t: "status", s: "off", text: "Robot code not loaded" };
   /** The app was just opened. */
@@ -238,6 +256,7 @@ export default class DriveSim {
   private repeatPanel: RepeatPanel;
   private eventPanel: EventPanel;
   private spotsPanel: SpotsPanel;
+  private angles: AnglesPanel;
   /** The match being played counts for the event. */
   private eventMatch = false;
 
@@ -286,6 +305,7 @@ export default class DriveSim {
       this.sendOthers();
       this.refreshSide();
     });
+    this.angles = new AnglesPanel(this.el.angles);
     this.spotsPanel = new SpotsPanel(this.el.spots, ({ x, y, headingDeg }) => {
       this.post({ t: "place", start: { x, y, headingDeg } });
       this.field.focus();
@@ -1251,6 +1271,7 @@ export default class DriveSim {
 
   render() {
     const now = Date.now();
+    if (this.page === "angles") this.angles.update(this.config.setup, this.view);
     if (now - this.lastSlowMs > SLOW_MS) {
       this.lastSlowMs = now;
       if (this.view !== null && this.page === "hardware") this.hardware.update(this.view);

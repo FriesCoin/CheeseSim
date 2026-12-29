@@ -541,7 +541,7 @@ console.log("\nNECTAR");
   const inside = sim as any;
   const g = setup.balls.shooter;
   inside.byId.get(g.turret).q = 0;
-  inside.byId.get(g.hood).q = ((0.61 - 0.452) * 85 * Math.PI) / 180;
+  inside.byId.get(g.hood).q = ((78 - (0.61 - 0.452) * 85) * Math.PI) / 180;
   let scored = 0;
   let drawn = true;
   for (let shot = 0; shot < 5; shot++) {
@@ -773,7 +773,7 @@ console.log("\nFind shots");
         { x: mouth[0], y: mouth[1] - (shot.distance + g.turretX) * IN, headingDeg: 90 },
         seed
       ) as any;
-      sim.byId.get(g.hood).q = ((shot.hood ?? 0) * Math.PI) / 180;
+      sim.byId.get(g.hood).q = (shot.hood! * Math.PI) / 180;
       sim.byId.get(g.flywheel).w = ((shot.ticksPerSecond * faster) / 28 / 0.769) * 2 * Math.PI;
       sim.launch();
       for (let i = 0; i < 2500 && sim.flights.length > 0; i++) sim.fly(0.001);

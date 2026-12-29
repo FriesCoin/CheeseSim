@@ -63,7 +63,7 @@ page, 3D field, sound                        files, dialogs, menus              
 - **`src/shared/physics/`**: `PhysicsEngine` (a ball in flight), `TeleopWorld` + `PiecePhysics` (HIVEs, FLOWERs, loose balls), `GamePresets` (the season's
   field), `FieldScore` (points), `FieldSolids`.
 - **`src/hub/`**: `hub.ts` starts the page, `DriveSim.ts` is its logic (panel, Driver Station, project), `FieldView.ts` the 3D field with the readouts,
-  `src/main/electron/fieldCad.ts` adds a person's own copy of FIRST's field; `takeOutHives` lifts the HIVEs out of it so they tip, and `DrawnHive.ts` draws them when it isn't there. `simField.ts` turns a `RobotSimView` into what is drawn, `robotHardware.ts` the Hardware page, `gamepads.ts` controllers and keyboard, `RunExtras.ts`
+  `src/main/electron/fieldCad.ts` adds a person's own copy of FIRST's field; `takeOutHives` lifts the HIVEs out of it so they tip, and `DrawnHive.ts` draws them when it isn't there. `simField.ts` turns a `RobotSimView` into what is drawn, `robotHardware.ts` the Hardware page, `anglesPanel.ts` every part's angle live, `gamepads.ts` controllers and keyboard, `RunExtras.ts`
   replay, ghost, report and sound. `CodeDrawing.ts` listens to the dashboards' web sockets and draws the code's field overlay on the 3D floor. `sounds.ts` plays all there is to hear: the match clock (manual Table 9-1), a shot and
   a pickup (`BallCues`, `ballSounds.ts`). The team had every other sound taken out, so don't add any unasked. The clock's (`MatchCues`) are cut by `matchRecording.ts` out of
   `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`). Don't commit FIRST's own recordings. A team's own go in
@@ -76,9 +76,9 @@ page, 3D field, sound                        files, dialogs, menus              
 - **Frames:** field frame = origin in the center, +X toward the blue wall, +Y away from the audience. Drawing frame = FTC's traditional one,
   (x, y) → (-y, x), heading + 90° (`simToLogTranslation`). `RobotSimView` is in the drawing frame.
 - **Directions:** `flip` false = the shaft turning counter-clockwise, looking at it, moves the mechanism its positive way (`MECHANISM_KINDS`). Servos: the part is at
-  `atPos` when the pulse is `atUs`. A CAD part turns about `cad.pivot` and is carried by `cad.on`.
-- **Measured, so don't "fix" them:** drive motors are 312 RPM 1:1 (65.3 in/s on the real robot; the CAD notes' 12.2:1 is wrong). `launchDeg` 78 and
-  `efficiency` 0.62 fit the code's own SHOT_MAP. HIVE: 8 POLLEN tip it, 7 don't, 3 NECTAR + 3 POLLEN do. `test:sim` checks all of these.
+  `atPos` when the pulse is `atUs`. A hood's position is the launch angle (`hoodAngles.ts` turns older saved robots into that). A CAD part turns about `cad.pivot` and is carried by `cad.on`.
+- **Measured, so don't "fix" them:** drive motors are 312 RPM 1:1 (65.3 in/s on the real robot; the CAD notes' 12.2:1 is wrong). the ready-made robot's hood
+  (61 to 78 deg) and `efficiency` 0.62 fit the code's own SHOT_MAP. HIVE: 8 POLLEN tip it, 7 don't, 3 NECTAR + 3 POLLEN do. `test:sim` checks all of these.
 - **CELLs count only through their mouth,** and balls bounce off the trays (`hiveSolids`). Test shots from in front of a mouth.
 - **Kept names:** the browser storage key `solversscope.robotSimSetup` holds people's robots, and `carryOver.ts` reads the old `SolversScope` folder once.
 - TypeScript strict, Prettier with 120 columns. New files start with `Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space` and the same license lines;

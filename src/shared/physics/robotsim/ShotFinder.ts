@@ -20,7 +20,7 @@ import { Mechanism, RobotSetup, motorSpec, servoSpec } from "./RobotSetup";
 export type FoundShot = {
   /** From the turret's axis (or the robot's pose point) to the middle of the CELL's mouth, level (in). */
   distance: number;
-  /** Hood position on the Hardware page's scale (deg), and its servo's position from 0 to 1 (null = no hood). */
+  /** The hood's position, which is the launch angle (deg), and its servo's position from 0 to 1 (null = no hood). */
   hood: number | null;
   servo: number | null;
   /** The flywheel motor's encoder speed (ticks/s) and its RPM. */
@@ -44,7 +44,7 @@ const FLIGHT_STEP = 0.004;
 /** How many exit speeds are tried for one hood angle and distance. */
 const TRIES = 32;
 /** Servo positions run from 600 to 2400 us unless the code changes that. */
-const servoPosition = (us: number) => (us - 600) / 1800;
+export const servoPosition = (us: number) => (us - 600) / 1800;
 
 const MOUTH = cellMouth("red", "audience");
 const MOUTH_HEIGHT = MOUTH.center[2];
@@ -85,9 +85,9 @@ export default class ShotFinder {
   }
 
   /** Height at which a ball passes the mouth, along the mouth (m from its middle; null = it doesn't get there). */
-  private fly(speed: number, hoodDeg: number, distance: number): number | null {
+  private fly(speed: number, launchDeg: number, distance: number): number | null {
     const g = this.setup.balls.shooter;
-    const up = (g.launchDeg - hoodDeg) * DEG;
+    const up = launchDeg * DEG;
     const side = g.passes === "front" ? 1 : -1;
     const reach = this.radius + POLLEN_RADIUS;
     let state = {
@@ -164,8 +164,9 @@ export default class ShotFinder {
 
   private hoods(): number[] {
     const h = this.hood;
-    if (h === null || h.min === null || h.max === null) return [0];
-    const [low, high] = [Math.max(h.min, 0), h.max];
+    if (h === null) return [this.setup.balls.shooter.fixedDeg];
+    if (h.min === null || h.max === null) return [h.start];
+    const [low, high] = [Math.max(h.min, 0), Math.min(h.max, 90)];
     return Array.from({ length: 13 }, (_, i) => low + ((high - low) * i) / 12);
   }
 

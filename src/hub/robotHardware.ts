@@ -809,6 +809,8 @@ export default class RobotHardwarePanel {
       "",
       true
     );
+    const hood = m.kind === "hood";
+    if (hood) this.note(box, "A hood's position is the angle the ball leaves at: 0° is level, 90° is straight up.");
     const devices: Option[] = [["", "choose…"], ...this.names("motor"), ...this.names("servo")];
     m.drives.forEach((drive, i) => {
       const part = this.group(box, "drive" + m.id + i, "Driven by " + (drive.device || "…"));
@@ -843,7 +845,14 @@ export default class RobotHardwarePanel {
           "µs",
           "setPosition(0.5) is 1500 µs on a normal servo (600 to 2400 µs)"
         );
-        this.num(part, "the part is at", drive, "atPos", unit, "Where the servo's horn was put on");
+        this.num(
+          part,
+          hood ? "the ball leaves at" : "the part is at",
+          drive,
+          "atPos",
+          unit,
+          hood ? "Measure it once: film a shot, or hold a protractor to the hood" : "Where the servo's horn was put on"
+        );
       }
       this.remove(part, "motor", m.drives, drive);
     });
@@ -941,11 +950,13 @@ export default class RobotHardwarePanel {
     this.check(cad, "Turns the other way on screen", m.cad, "reverse");
     this.num(
       cad,
-      "Turn at position 0",
+      hood ? "The CAD shows it at" : "Turn at position 0",
       m.cad,
       "restDeg",
       "deg",
-      "If the CAD shows the part somewhere else than at position 0"
+      hood
+        ? "The launch angle the hood has in the CAD file"
+        : "If the CAD shows the part somewhere else than at position 0"
     );
     this.select(
       cad,
@@ -1243,7 +1254,7 @@ export default class RobotHardwarePanel {
     const shooter = this.group(section, "ballsOut", "Shooter");
     this.select(shooter, "Flywheel", s, "flywheel", this.mechanismOptions("none", ["flywheel"]));
     this.select(shooter, "Turret", s, "turret", this.mechanismOptions("none (fixed)", ["turret"]), "", true);
-    this.select(shooter, "Hood", s, "hood", this.mechanismOptions("none (fixed)", ["hood"]));
+    this.select(shooter, "Hood", s, "hood", this.mechanismOptions("none (fixed)", ["hood"]), "", true);
     if (s.turret !== "") this.num(shooter, "Turret axis, ahead", s, "turretX", "in");
     this.num(
       shooter,
@@ -1254,7 +1265,8 @@ export default class RobotHardwarePanel {
       "From the turret's axis (or the robot's middle without one)"
     );
     this.num(shooter, "Flywheel, up", s, "axleHeight", "in");
-    this.num(shooter, "Launch angle", s, "launchDeg", "deg", "Above level, with the hood at 0");
+    if (s.hood === "") this.num(shooter, "Launch angle", s, "fixedDeg", "deg", "Above level (90 = straight up)");
+    else this.note(shooter, "The launch angle is the hood's position.");
     this.select(shooter, "Ball passes", s, "passes", [
       ["front", "in front of the wheel (topspin)"],
       ["over", "over the wheel (backspin)"]

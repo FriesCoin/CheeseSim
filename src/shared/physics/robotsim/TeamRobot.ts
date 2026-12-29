@@ -76,12 +76,15 @@ export function teamRobot(): RobotSetup {
     max: 177.5,
     cad: { part: 0, pivot: [-2.119, 0, 10.2], axis: "z", reverse: false, restDeg: 0, on: "" }
   });
-  // The hood goes 0 to 17 deg while its servos turn 54: right servo 0.61 to 0.41 (600 to 2400 us range)
+  // The ball leaves at 78 deg with the right servo at 0.61 and at 61 deg with it at 0.41 (600 to 2400 us range): the hood turns 17
+  // deg while its servos turn 54. That is 12 deg flatter than the hood itself stands
   const hood = makeMechanism("hood", "Hood", {
-    drives: [drive("rightHoodServo", 3.176, true, 1698), drive("leftHoodServo", 3.176, false, 1302)],
-    min: -1,
-    max: 18,
-    cad: { part: 1, pivot: [-0.063, 0, 12.599], axis: "y", reverse: false, restDeg: 0, on: turret.id }
+    drives: [drive("rightHoodServo", 3.176, false, 1698, 78), drive("leftHoodServo", 3.176, true, 1302, 78)],
+    min: 60,
+    max: 79,
+    start: 78,
+    loadAngleDeg: 12,
+    cad: { part: 1, pivot: [-0.063, 0, 12.599], axis: "y", reverse: true, restDeg: 78, on: turret.id }
   });
   const flywheel = makeMechanism("flywheel", "Flywheel", {
     // 26T on the motor, 20T on the wheel. launchMotor launches turning clockwise; launchMotor2 faces it
@@ -173,8 +176,7 @@ export function teamRobot(): RobotSetup {
     hood: hood.id,
     axleAhead: -1.961,
     axleHeight: 9.717,
-    // The ball leaves 12 deg flatter than the hood's angle
-    launchDeg: 78,
+    fixedDeg: 78,
     passes: "front",
     // Both fitted to the shots measured on the robot (the robot code's SHOT_MAP and PRESET_HOOD_TABLE): 12 of 13 go in
     efficiency: 0.62,

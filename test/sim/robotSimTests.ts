@@ -6,6 +6,7 @@
 
 /** Checks of the Drive Sim's robot (src/shared/physics/robotsim) against hand-worked numbers. Run by simTests.ts. */
 
+import { partNow } from "../../src/hub/anglesPanel";
 import { cellMouth } from "../../src/shared/physics/GamePresets";
 import { EMULATOR } from "../../src/shared/physics/RobotConstants";
 import { MOTORS, SERVOS } from "../../src/shared/physics/robotsim/MotorCatalog";
@@ -35,7 +36,19 @@ type Check = (name: string, ok: boolean, detail: string) => void;
 const START = { x: -0.6, y: -1.3, headingDeg: 0 };
 
 /** Hub outputs with everything off; `set` fills in [hub, port, power] motors and [hub, port, pulse] servos. */
-export function outputs(
+export /** The same thing with its keys in order, to compare setups that were put together differently. */
+function sorted(v: any): any {
+  if (Array.isArray(v)) return v.map(sorted);
+  if (typeof v !== "object" || v === null) return v;
+  return Object.fromEntries(
+    Object.keys(v)
+      .sort()
+      .filter((k) => !["id", "hood", "turret", "flywheel", "mechanism", "on", "intakeRoller", "steeredBy"].includes(k))
+      .map((k) => [k, sorted(v[k])])
+  );
+}
+
+function outputs(
   hubs: number,
   motors: [number, number, number][] = [],
   servos: [number, number, number][] = [],
@@ -161,7 +174,7 @@ export function robotSimTests(check: Check) {
   }
   // Servo: pulse to angle, held against its limits, and limp with no pulse
   {
-    const setup = bench("hood", { min: -200, max: 200, inertiaKgCm2: 1 }, "Servo", "gobilda-speed");
+    const setup = bench("hood", { min: -200, max: 200, start: 0, inertiaKgCm2: 1 }, "Servo", "gobilda-speed");
     const id = setup.mechanisms[0].id;
     const sim = new RobotSim(setup, START);
     sim.setOutputs(outputs(1, [], [[0, 0, 2000]]));
@@ -173,6 +186,49 @@ export function robotSimTests(check: Check) {
       "a 300 deg servo goes 75 deg for 500 us, at its own speed",
       near(late, 75, 1) && early > 5 && early < 35,
       early.toFixed(0) + " deg after 50 ms, then " + late.toFixed(1)
+    );
+  }
+  // A robot saved when a hood's position was how far it tipped the shot down from a launch angle of its own
+  {
+    const now = teamRobot();
+    const old = JSON.parse(JSON.stringify(now));
+    delete old.balls.shooter.fixedDeg;
+    old.balls.shooter.launchDeg = 78;
+    const hood = old.mechanisms.find((m: any) => m.kind === "hood");
+    Object.assign(hood, { min: -1, max: 18, start: 0, loadAngleDeg: 0 });
+    Object.assign(hood.cad, { reverse: false, restDeg: 0 });
+    for (const d of hood.drives) Object.assign(d, { flip: !d.flip, atPos: 0 });
+    const before = JSON.stringify(old);
+    const loaded = mergeSetup(old);
+    check(
+      "a robot saved with a launch angle of its own is the same robot with it in the hood",
+      JSON.stringify(sorted(loaded)) === JSON.stringify(sorted(now)) && JSON.stringify(old) === before,
+      ""
+    );
+    check("and is only changed once", JSON.stringify(mergeSetup(loaded)) === JSON.stringify(mergeSetup(now)), "");
+    const sim = new RobotSim(now, START);
+    const at = (right: number) => {
+      const us = 600 + 1800 * right;
+      sim.jog("rightHoodServo", us);
+      sim.jog("leftHoodServo", 3000 - us);
+      sim.advance(1);
+      return partNow(now.mechanisms.find((m) => m.kind === "hood")!, sim.view());
+    };
+    const [high, low] = [at(0.61), at(0.41)];
+    check(
+      "the ball leaves at the hood's angle, and the Angles page shows it",
+      near(parseFloat(high.angle), 78, 0.3) && near(parseFloat(low.angle), 61, 0.3) && low.drives.includes("0.410"),
+      high.angle + " and " + low.angle + ", " + low.drives
+    );
+    const wheel = partNow(now.mechanisms[0], {
+      mech: { [now.mechanisms[0].id]: [-450, -120] },
+      motors: {},
+      servos: {}
+    });
+    check(
+      "a part that keeps turning is shown within one turn",
+      wheel.angle === "270.0°" && wheel.speed === "-120 RPM",
+      ""
     );
   }
   // Two servos told opposite things fight: the part stops between them
@@ -400,7 +456,7 @@ export function robotSimTests(check: Check) {
       const y = mouth[1] - (back + g.turretX * Math.sin(aim)) * 0.0254;
       const sim = new RobotSim(team, { x, y, headingDeg: (aim * 180) / Math.PI }) as any;
       sim.byId.get(g.turret).q = 0;
-      sim.byId.get(g.hood).q = ((0.61 - hood) * 85 * Math.PI) / 180;
+      sim.byId.get(g.hood).q = ((78 - (0.61 - hood) * 85) * Math.PI) / 180;
       sim.byId.get(g.flywheel).w = ((ticks / 28) * 2 * Math.PI) / 0.769;
       sim.launch();
       for (let i = 0; i < 2500 && sim.flights.length > 0; i++) sim.fly(0.001);

@@ -295,6 +295,65 @@ main {
   background-color: var(--cs-pick-soft);
 }
 
+/* Every part's angle, live */
+.angle {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 11px 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.angle + .angle {
+  border-top: 1px solid var(--cs-surface-3);
+}
+
+.angle-name {
+  font-weight: 500;
+}
+
+.angle-now {
+  font-size: 19px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.angle-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin: 7px 6px 5px;
+  border-radius: 2px;
+  background-color: var(--cs-surface-3);
+}
+
+.angle-bar span {
+  position: relative;
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 0 0 0 -6px;
+  top: -4px;
+  border-radius: 50%;
+  background-color: var(--cs-pick);
+}
+
+.angle-stop,
+.angle-drives,
+.angle-speed {
+  font-size: 12px;
+  color: var(--cs-text-dim);
+}
+
+.angle-speed,
+.angle-stop + .angle-stop {
+  text-align: right;
+}
+
+.angle-drives {
+  overflow-wrap: anywhere;
+}
+
 /* Spots marked on the field */
 .spot-here {
   margin: 4px 0;

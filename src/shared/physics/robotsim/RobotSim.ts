@@ -150,6 +150,8 @@ interface Joint {
   /** Position (rad or m) and speed. */
   q: number;
   w: number;
+  /** Where encoders on it read 0. A hood's positions are launch angles, so there that is where it sits at power on. */
+  zero: number;
   inertia: number;
   friction: number;
   min: number;
@@ -337,6 +339,7 @@ export class RobotSim {
     const j: Joint = {
       m,
       q: (m?.start ?? 0) * unit,
+      zero: m?.kind === "hood" ? m.start * unit : 0,
       w: 0,
       inertia: m === null ? 0 : slide ? m.loadLb * 0.45359237 : m.inertiaKgCm2 * 1e-4,
       friction: m === null ? 0 : slide ? m.frictionNm / Math.max(0.005, (m.diameterIn * IN) / 2) : m.frictionNm,
@@ -817,8 +820,7 @@ export class RobotSim {
     if (m === null || m.loadLb <= 0) return 0;
     const weight = m.loadLb * 0.45359237 * G;
     if (m.kind === "slide") return -weight * Math.sin(m.loadAngleDeg * DEG);
-    if (m.kind === "arm") return -weight * m.loadArmIn * IN * Math.cos(j.q + m.loadAngleDeg * DEG);
-    if (m.kind === "hood") return weight * m.loadArmIn * IN * Math.sin(j.q + m.loadAngleDeg * DEG);
+    if (m.kind === "arm" || m.kind === "hood") return -weight * m.loadArmIn * IN * Math.cos(j.q + m.loadAngleDeg * DEG);
     return 0;
   }
 
@@ -1158,10 +1160,9 @@ export class RobotSim {
     const surface = wheel.w * wheel.radius;
     if (surface < EMULATOR.minLaunchSpeedMps) return false;
     const turret = this.byId.get(g.turret)?.q ?? 0;
-    const hood = this.byId.get(g.hood)?.q ?? 0;
     const spread = EMULATOR.shotAngleSpreadDeg * DEG;
     const speed = (surface / 2) * g.efficiency * (1 + this.rng.gaussian(0, EMULATOR.shotSpeedSpreadPct / 100));
-    const up = g.launchDeg * DEG - hood + this.rng.gaussian(0, spread);
+    const up = (this.byId.get(g.hood)?.q ?? g.fixedDeg * DEG) + this.rng.gaussian(0, spread);
     const yaw = this.heading + turret + this.rng.gaussian(0, spread);
     // The ball sits against the wheel, square to the way it leaves
     const radius = nectar === undefined ? POLLEN_RADIUS : NECTAR_RADIUS;
@@ -1296,7 +1297,7 @@ export class RobotSim {
   /** Raw encoder counts on every hub port. */
   private counts(): number[][] {
     const out = this.setup.hubs.map(() => [0, 0, 0, 0]);
-    const own = (m: Motor) => ((m.k * m.joint.q) / (2 * Math.PI)) * m.spec.ticksPerRev;
+    const own = (m: Motor) => ((m.k * (m.joint.q - m.joint.zero)) / (2 * Math.PI)) * m.spec.ticksPerRev;
     for (const m of this.motors) if (m.hub >= 0) out[m.hub][m.port] = own(m);
     for (const wire of this.setup.encoders) {
       const port = this.motors.find((m) => m.device.name === wire.port);
@@ -1307,7 +1308,7 @@ export class RobotSim {
         if (other !== undefined) value = own(other);
       } else if (wire.source.startsWith("mech:")) {
         const j = this.byId.get(wire.source.slice(5));
-        if (j !== undefined) value = this.turns(j, wire.ratio) * wire.ticksPerRev;
+        if (j !== undefined) value = this.turns(j, wire.ratio, j.zero) * wire.ticksPerRev;
       }
       out[port.hub][port.port] = wire.flip ? -value : value;
     }
@@ -1315,8 +1316,8 @@ export class RobotSim {
   }
 
   /** Turns of something geared to a mechanism (a slide's spool). */
-  private turns(j: Joint, ratio: number): number {
-    const radians = j.m?.kind === "slide" ? j.q / Math.max(0.005, j.radius) : j.q;
+  private turns(j: Joint, ratio: number, from = 0): number {
+    const radians = (j.q - from) / (j.m?.kind === "slide" ? Math.max(0.005, j.radius) : 1);
     return (radians * ratio) / (2 * Math.PI);
   }
 
@@ -1612,7 +1613,8 @@ export class RobotSim {
       const sign = cad.reverse ? -1 : 1;
       const slide = m.kind === "slide";
       const unit: Vector3 = [cad.axis === "x" ? 1 : 0, cad.axis === "y" ? 1 : 0, cad.axis === "z" ? 1 : 0];
-      const angle = slide ? 0 : sign * j.q + cad.restDeg * DEG;
+      const rest = cad.restDeg * DEG;
+      const angle = slide ? 0 : m.kind === "hood" ? sign * (j.q - rest) : sign * j.q + rest;
       const move = slide ? sign * j.q : 0;
       const turn: Quaternion = [
         Math.cos(angle / 2),

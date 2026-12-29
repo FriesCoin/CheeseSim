@@ -52,6 +52,9 @@ CheeseScope finds each sound in it. To go back, or to use single sounds, choose 
 
 Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page.
 
+**The Angles page** shows where every moving part is right now: its angle, how fast it moves, and where it is between its hard stops. Under each
+part you see the position your code gives its servos (0 to 1) and the power of its motors. A hood's angle is the angle the ball leaves at.
+
 **The scoreboard** shows points that are made (the big number) and points that aren't sure yet (**+ pending**): balls in a CELL,
 GARDEN or FLOWER, LEAVE and PARK. Click it for the details, drag it somewhere else, or hide it.
 
@@ -162,7 +165,9 @@ To check or change the numbers, work down the page:
    ratio is wrong.
 3. **Encoders:** only the encoder ports that are wired to something other than their own motor, and which encoder it is.
 4. **Sensors:** where each sensor is, what it watches and its numbers, such as the odometry pods' model.
-5. **Balls:** the intake, the path through the robot, stoppers and the shooter.
+5. **Balls:** the intake, the path through the robot, stoppers and the shooter. **The launch angle comes from the hood:** a hood's
+   position is the angle the ball leaves at (0° is level, 90° is straight up). So under the hood's servo, type in the angle the ball
+   leaves at for one pulse, and give its hard stops as launch angles too. Only a shooter without a hood has a launch angle of its own.
 6. **Weight and power:** weight, size and battery.
 
 You can't change the hardware while an OpMode is running. If you change the ports, press **Build** again.
