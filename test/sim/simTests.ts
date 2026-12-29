@@ -35,6 +35,7 @@ import MatchRunner from "../../src/shared/physics/robotsim/MatchRunner";
 import RunScore, { FieldMoment } from "../../src/shared/physics/robotsim/RunScore";
 import type { Vector3 } from "../../src/shared/physics/vector";
 import { buildCacheTests } from "./buildCacheTests";
+import { carryOverTests } from "./carryOverTests";
 import { testCodeDrawing } from "./codeDrawingTests";
 import { codeErrorsTests } from "./codeErrorsTests";
 import { hostTests } from "./hostTests";
@@ -695,6 +696,9 @@ testCodeDrawing(check);
 
 console.log("\nSkipping builds");
 buildCacheTests(check);
+
+console.log("\nThe first start under a new name");
+carryOverTests(check);
 
 console.log("\nThe robot code's process");
 await hostTests(check);
