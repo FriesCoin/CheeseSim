@@ -43,6 +43,8 @@ final class ClassScan {
     static final List<OpModeEntry> opModes = new ArrayList<>();
     static final List<String> deviceTypes = new ArrayList<>();
     static final List<Hook> hooks = new ArrayList<>();
+    /** Classes of libraries that wait for Sinister to show them every class (see Scanners). */
+    static final List<String> scanners = new ArrayList<>();
     /** Every class of the team's code and of the libraries that aren't Android's or the SDK's. */
     static final List<String> classNames = new ArrayList<>();
     private static final Set<String> HOOKS = new HashSet<>(Arrays.asList("Lorg/firstinspires/ftc/ftccommon/external/OnCreate;",
@@ -118,6 +120,10 @@ final class ClassScan {
         }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         // Libraries that look through the names also start the classes: Sinister's would take over (and they aren't needed here)
         if (!sdk && !name.endsWith("module-info") && !name.startsWith("dev.frozenmilk.sinister.")) classNames.add(name);
+        if (Arrays.asList(reader.getInterfaces()).contains("dev/frozenmilk/sinister/Scanner") && !name.startsWith("dev.frozenmilk.sinister.")
+                && (reader.getAccess() & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_INTERFACE)) == 0) {
+            scanners.add(name);
+        }
         if (is[2]) deviceTypes.add(name);
         if (is[0] && !is[1]) {
             entry.key = name;

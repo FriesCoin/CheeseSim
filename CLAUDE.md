@@ -48,7 +48,8 @@ page, 3D field, sound                        files, dialogs, menus              
   Robot Controller app (`@OnCreate`, `@OnCreateEventLoop`, `@WebHandlerRegistrar`, `@OpModeRegistrar`; `ClassScan` finds them), serve pages that
   register with the SDK's web server, and show each one in an iframe. `Fakes.apk()` is a dex file holding only class names, because Panels reads
   those from the file. INIT/START/STOP from a dashboard come in through the `OpModeManagerImpl` shim. NanoHTTPD is bound to 127.0.0.1. Their Limelight
-  links are off (ours owns 5807), and Sinister (which newer Panels uses) isn't started. If FTC Dashboard can't start, the code is started again
+  links are off (ours owns 5807), and Sinister (which newer Panels uses) isn't started:
+  `Scanners.java` does the one thing libraries need from it, showing them every class (Panels' `@Configurable`s). If FTC Dashboard can't start, the code is started again
   with its calls doing nothing (exit code 5, `NO_DASHBOARD`). A Panels plugin that can't start is left out, the rest goes on (`guard`).
   Loose files next to a library's classes (Panels' field pictures) come from Gradle as `RES`. Tried with FTC Dashboard 0.4.17, 0.5 and 0.6 and Panels 1.0.x before and after Sinister.
 - **`src/shared/physics/robotsim/`**: `RobotSetup` (the Hardware page's data, configuration XML, `setupProblems`), `RobotSim` (the physics),

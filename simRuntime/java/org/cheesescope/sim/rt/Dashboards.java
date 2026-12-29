@@ -42,7 +42,10 @@ final class Dashboards {
     /** Before the hardware is set up: libraries' own start-up, and the OpModes that code registers itself. */
     static void create(Context context) {
         boolean muted = Boot.arg("NO_DASHBOARD") != null;
-        if (!muted) call("OnCreate", context);
+        if (!muted) {
+            Scanners.run();
+            call("OnCreate", context);
+        }
         String dashboard = KNOWN[0][0];
         if (!muted && ClassScan.classNames.contains(dashboard)) {
             try {
@@ -106,7 +109,7 @@ final class Dashboards {
         }
     }
 
-    private static void warn(String what, Throwable e) {
+    static void warn(String what, Throwable e) {
         Link.log(5, "Drive Sim", what + ": " + e);
         Link.log(3, "Drive Sim", Runner.trace(e));
     }
