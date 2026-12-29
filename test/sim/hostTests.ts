@@ -12,7 +12,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { RobotSimHost } from "../../src/main/robotSim/RobotSimHost";
+import { RobotSimHost, androidStudios } from "../../src/main/robotSim/RobotSimHost";
 import type { FromSim } from "../../src/shared/physics/robotsim/messages";
 
 /** "Crash" ends with an error in a file of the team's, "Stuck" never stops. */
@@ -50,6 +50,14 @@ export async function hostTests(check: (name: string, ok: boolean, info?: string
   write("robot/TeamCode/src/main/java/Main.java", "class Main {}");
 
   new RobotSimHost(path.resolve("simRuntime"), at("cache"), () => {}).dispose(); // As the app does it
+
+  for (const app of ["Android Studio Preview.app", "Android Studio.app", "Notes.app"]) write("apps/" + app + "/x", "");
+  const studios = androidStudios(at("apps")).map((app) => path.basename(app));
+  check(
+    "Android Studio is found under its other names too, the plain one first",
+    studios.join() === "Android Studio.app,Android Studio Preview.app",
+    studios.join(", ")
+  );
 
   const said: FromSim[] = [];
   const host = new RobotSimHost(

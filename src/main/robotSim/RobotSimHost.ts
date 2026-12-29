@@ -25,28 +25,47 @@ import BuildCache, { fingerprint } from "./buildCache";
 /** A folder with a JDK's java and javac: Android Studio's own first (every FTC team has it), then JAVA_HOME, then the usual places. */
 export function findJava(): string | null {
   const home = os.homedir();
-  const candidates: string[] = [];
+  const { ProgramFiles, LOCALAPPDATA, JAVA_HOME } = process.env;
+  const studios: string[] = [];
+  const others = children(path.join(home, ".jdks")); // What Android Studio downloads by itself
   if (process.platform === "darwin") {
-    for (const apps of ["/Applications", path.join(home, "Applications")]) {
-      candidates.push(path.join(apps, "Android Studio.app", "Contents", "jbr", "Contents", "Home"));
-    }
-    candidates.push(...children("/Library/Java/JavaVirtualMachines").map((d) => path.join(d, "Contents", "Home")));
+    const toolbox = path.join(home, "Library", "Application Support", "JetBrains", "Toolbox", "apps", "AndroidStudio");
+    for (const apps of ["/Applications", path.join(home, "Applications"), ...toolboxVersions(toolbox)])
+      studios.push(...androidStudios(apps).map((app) => path.join(app, "Contents", "jbr", "Contents", "Home")));
+    others.push(...children("/Library/Java/JavaVirtualMachines"));
+    others.push(...others.map((jdk) => path.join(jdk, "Contents", "Home")));
   } else if (process.platform === "win32") {
-    for (const base of [
-      process.env.ProgramFiles,
-      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Programs")
-    ]) {
+    for (const base of [ProgramFiles, LOCALAPPDATA && path.join(LOCALAPPDATA, "Programs")]) {
       if (!base) continue;
-      candidates.push(path.join(base, "Android", "Android Studio", "jbr"), path.join(base, "Android Studio", "jbr"));
-      for (const vendor of ["Java", "Eclipse Adoptium", "Microsoft"])
-        candidates.push(...children(path.join(base, vendor)));
+      for (const folder of [path.join(base, "Android"), base]) studios.push(...androidStudios(folder));
+      for (const vendor of ["Java", "Eclipse Adoptium", "Microsoft"]) others.push(...children(path.join(base, vendor)));
     }
+    if (LOCALAPPDATA)
+      studios.push(...toolboxVersions(path.join(LOCALAPPDATA, "JetBrains", "Toolbox", "apps", "AndroidStudio")));
+    studios.forEach((studio, i) => (studios[i] = path.join(studio, "jbr")));
   } else {
-    for (const base of ["/opt", "/usr/local", home]) candidates.push(path.join(base, "android-studio", "jbr"));
-    candidates.push("/snap/android-studio/current/jbr", ...children("/usr/lib/jvm"));
+    for (const folder of ["/opt", "/usr/local", home])
+      studios.push(...androidStudios(folder).map((studio) => path.join(studio, "jbr")));
+    studios.push("/snap/android-studio/current/jbr");
+    others.push(...children("/usr/lib/jvm"));
   }
-  if (process.env.JAVA_HOME) candidates.splice(2, 0, process.env.JAVA_HOME);
-  return candidates.find((dir) => fs.existsSync(tool(dir, "javac")) && javaVersion(dir) >= 17) ?? null;
+  return (
+    [...studios, ...(JAVA_HOME ? [JAVA_HOME] : []), ...others].find(
+      (dir) => fs.existsSync(tool(dir, "javac")) && javaVersion(dir) >= 17
+    ) ?? null
+  );
+}
+
+/** Every Android Studio in a folder: the plain one first, then "Android Studio Preview", "Android Studio 2", ... */
+export function androidStudios(folder: string): string[] {
+  return children(folder)
+    .filter((app) => /^android[ -]studio/i.test(path.basename(app)))
+    .sort((a, b) => a.length - b.length || (a < b ? 1 : -1));
+}
+
+/** Where JetBrains Toolbox puts it: a folder for each channel, and in it one for each version. */
+function toolboxVersions(folder: string): string[] {
+  return children(folder).flatMap(children).reverse();
 }
 
 function children(dir: string): string[] {
