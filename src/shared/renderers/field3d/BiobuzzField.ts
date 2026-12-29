@@ -15,7 +15,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { GraphicsMode } from "../../Preferences";
-import { Alliance, BIOBUZZ, HIVE_SHAPE } from "../../physics/GamePresets";
+import { Alliance, BIOBUZZ, HIVE_SHAPE, HIVE_TAGS } from "../../physics/GamePresets";
 import { NECTAR_RADIUS, POLLEN_RADIUS } from "../../physics/PiecePhysics";
 import { IN } from "../../physics/RobotConstants";
 import { FLOWER_SITES } from "../../physics/TeleopWorld";
@@ -27,8 +27,6 @@ const RED = 0xe0453c;
 const BLUE = 0x3a72e8;
 const POLLEN = 0xf9c21c;
 const colorOf = (alliance: Alliance) => (alliance === "red" ? RED : BLUE);
-/** The tags on the plate under each CELL (FTC SDK): the first of four in a row. */
-const FIRST_TAG = { red: { rear: 30, audience: 34 }, blue: { audience: 38, rear: 42 } };
 const TAG_PLATE = [17 * IN, 5 * IN] as const;
 
 type Look = { color: number; opacity?: number; shininess?: number; map?: THREE.Texture };
@@ -367,14 +365,14 @@ export function makeHiveBar(alliance: Alliance): THREE.Group {
   const bar = b.build();
 
   for (const side of [1, -1]) {
-    const first = FIRST_TAG[alliance][side > 0 ? "rear" : "audience"];
+    const first = HIVE_TAGS.first[alliance][side > 0 ? "rear" : "audience"];
     void makeAprilTagPlateCanvas(first, 40).then((canvas) => {
       if (canvas === null) return;
       const tags = plate(TAG_PLATE, canvas);
       // Facing down, its top toward the CELL's mouth: upright for someone standing in front of that CELL
       if (side > 0) tags.rotation.y = Math.PI;
       else tags.rotation.x = Math.PI;
-      tags.position.set(0, side * (near + (mouth - near) * 0.5), floor - t - 0.37 * IN);
+      tags.position.set(0, side * (near + (mouth - near) * 0.5), floor - t - HIVE_TAGS.below);
       bar.add(tags);
     });
   }

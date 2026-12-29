@@ -5,7 +5,7 @@ CheeseScope doesn't know what any button does: only your code does. If your code
 like on the real robot.
 
 **In this guide:** [Start](#start) · [Play a match](#match) · [Drive](#drive) · [Dashboards](#dashboards) ·
-[Replay, ghost and report](#replay) · [Test it harder](#test) · [Set up your robot](#hardware) · [Your robot's CAD](#cad) ·
+[Replay, ghost and report](#replay) · [Test it harder](#test) · [Set up your robot](#hardware) · [Your robot's CAD](#cad) · [Limelight](#limelight) ·
 [What isn't simulated](#limits) · [Something looks wrong](#help)
 
 <a id="start"></a>
@@ -202,11 +202,27 @@ A CAD you import is drawn in one piece until you say what moves:
 
 If it says the CAD is one solid piece, export it from your CAD program again as an assembly.
 
+<a id="limelight"></a>
+
+## Limelight
+
+If your robot's configuration has a Limelight, it finds the AprilTags under the HIVEs' CELLs, and your code reads them as on the robot.
+
+1. On the **Hardware** page open the Limelight under the sensors. Type in where it is mounted and how far it tilts up.
+2. If it sits on your turret, pick the turret at **Rides on**.
+3. Drive in front of a HIVE. The readouts over the field say which tags it sees.
+
+- You get **tx**, **ty**, **ta** and every tag's place (`getFiducialResults()`), a moment late and with a little jitter, like the real one.
+- It loses a tag that is too far away, too flat, cut off by the picture's edge, or behind part of a HIVE.
+- The tags move when a HIVE tips, so aim at what the camera sees now, not at where a tag was. For the same reason there is **no botpose**.
+- Every pipeline finds AprilTags. Color and neural network pipelines find nothing.
+
 <a id="limits"></a>
 
 ## What isn't simulated
 
-- **Camera pictures,** radio delay and Wi-Fi. Test those on the real robot.
+- **Camera pictures,** radio delay and Wi-Fi. Test those on the real robot. A **Limelight** does find the AprilTags (see
+  [Limelight](#limelight)); a webcam has no picture.
 - Wheels slip, the battery sags, motors stall, and the hub cuts the motors if the battery drops too low. The simulator is only
   as good as the numbers on the Hardware page, and some smaller ones (friction, sensor noise) are estimates. Measure your
   robot and check that it matches.

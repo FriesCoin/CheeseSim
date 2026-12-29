@@ -324,6 +324,17 @@ export const HIVE_SHAPE = {
   }
 };
 
+/**
+ * The AprilTags: four in a row on the plate under each CELL (36h11, IDs counting up from left to right). IDs and spacing are
+ * the FTC SDK's; where exactly the plate hangs under the CELL is an estimate.
+ */
+export const HIVE_TAGS = {
+  size: 3.25 * IN,
+  offsets: [-6.5 * IN, -2.75 * IN, 2.75 * IN, 6.5 * IN],
+  below: 0.37 * IN,
+  first: { red: { rear: 30, audience: 34 }, blue: { audience: 38, rear: 42 } }
+};
+
 export const BIOBUZZ = {
   obstacles: [
     bar("frame-bar-red", -FRAME_BAR_OUT, -FRAME_BAR_IN),

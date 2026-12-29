@@ -6,11 +6,13 @@
 
 /** Checks the Drive Sim's extras: shot records, run statistics, replay and ghost (`npm run test:extras`). */
 
-import { BIOBUZZ, cellMouth, simToLogTranslation } from "../../src/shared/physics/GamePresets";
+import { BIOBUZZ, cellMouth, hiveSolids, simToLogTranslation } from "../../src/shared/physics/GamePresets";
+import { makeSensor } from "../../src/shared/physics/robotsim/RobotSetup";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
 import RunRecorder, { GhostWriter, ghostPose, readGhost } from "../../src/shared/physics/robotsim/RunRecorder";
 import RunStats, { advice } from "../../src/shared/physics/robotsim/RunStats";
 import SoundCues, { Cue, motorRoles } from "../../src/shared/physics/robotsim/SoundCues";
+import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/shared/physics/robotsim/TagVision";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 
 let failed = 0;
@@ -283,6 +285,143 @@ check(
     whole
   );
   check("a stopped match gets the foghorn", during.join(" ") === "three two one charge stopped", during.join(" "));
+}
+
+// What a Limelight sees
+{
+  const DEG = Math.PI / 180;
+  const up = { red: 30 * DEG, blue: 30 * DEG };
+  const tags = fieldTags(up);
+  check(
+    "there are 16 tags, 30 to 45",
+    tags
+      .map((t) => t.id)
+      .sort()
+      .join() === Array.from({ length: 16 }, (_, i) => 30 + i).join()
+  );
+  const square = tags.every(({ axes: [x, y, z] }) => {
+    const cross = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+    return cross.every((v, i) => near(v, z[i], 1e-9));
+  });
+  check("each tag's directions make a right-handed frame", square);
+  const straight = poseNumbers(looking([1, 2, 3], -Math.PI / 2));
+  check("a pose has its place first", straight.slice(0, 3).join() === "1,2,3");
+
+  // From behind the field's middle, looking up at blue's raised CELL
+  const from = (x: number, y: number, yaw: number, pitch = 25) => looking([x, y, 0.3], yaw * DEG, pitch * DEG);
+  const x = 0.32;
+  const seen = seenTags(from(x, 1.6, -90), up);
+  const ids = seen.map((t) => t.id);
+  check(
+    "in front of blue's rear CELL it sees blue's rear tags",
+    [42, 43, 44, 45].every((id) => ids.includes(id)),
+    ids.join()
+  );
+  const blue = seen.filter((t) => t.id >= 42).sort((a, b) => a.id - b.id);
+  check(
+    "their numbers go up from left to right",
+    blue.every((t, i) => i === 0 || t.tx > blue[i - 1].tx)
+  );
+  check("facing away it sees nothing", seenTags(from(x, 1.6, 90), up).length === 0);
+  check("above the HIVE it sees nothing", seenTags(looking([x, 0.6, 2.4], -90 * DEG, -60 * DEG), up).length === 0);
+  check("from the other side it doesn't see them", !seenTags(from(x, -1.6, 90), up).some((t) => t.id >= 42));
+  // Turning left moves everything to the right
+  const turned = seenTags(from(x, 1.6, -85), up).find((t) => t.id === 43)!;
+  const was = blue.find((t) => t.id === 43)!;
+  check(
+    "turning left moves a tag right",
+    turned.tx - was.tx > 4 && turned.tx - was.tx < 7,
+    (turned.tx - was.tx).toFixed(2)
+  );
+  // Its place, worked out again from the field
+  const tag = tags.find((t) => t.id === 43)!;
+  const distance = Math.hypot(tag.at[0] - x, tag.at[1] - 1.6, tag.at[2] - 0.3);
+  check("its distance is right", near(Math.hypot(...was.inCamera.at), distance, 1e-9), distance.toFixed(2) + " m");
+
+  // The exact line-of-sight test against small steps along the line
+  const solids = hiveSolids(up);
+  let wrong = 0;
+  let through = 0;
+  for (let i = 0; i < 1500; i++) {
+    const r = (n: number) => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1) * 1.5;
+    const a: [number, number, number] = [r(1), r(2), Math.abs(r(3))];
+    const b: [number, number, number] = [r(4), r(5), Math.abs(r(6)) + 0.4];
+    for (const solid of solids) {
+      const exact = blocks(solid, a, b);
+      let found = false;
+      const [c, d] = [Math.cos(solid.angle), Math.sin(solid.angle)];
+      for (let k = 0; k <= 1000 && !found; k++) {
+        const [px, py, pz] = a.map((v, j) => v + ((b[j] - v) * k) / 1000 - solid.origin[j]);
+        const [y, z] = [py * c + pz * d, -py * d + pz * c];
+        const [u, v, e] = solid.axis === "y" ? [px, z, y] : [y, z, px];
+        found =
+          e >= solid.e0 &&
+          e <= solid.e1 &&
+          solid.edgeNormals.every(([m, n], j) => m * u + n * v <= solid.edgeOffsets[j]);
+      }
+      if (found) through++;
+      // Steps can miss a corner that is only just cut, never the other way around
+      if (found && !exact) wrong++;
+    }
+  }
+  check("a solid in the way is never missed", wrong === 0 && through > 100, through + " lines went through one");
+
+  // On a robot: the answer a Limelight's web server gives
+  const withCamera = (onTurret = false) => {
+    const robot = teamRobot();
+    const mechanism = onTurret ? robot.mechanisms.find((m) => m.kind === "turret")!.id : "";
+    robot.devices.push({
+      name: "limelight",
+      tag: "EthernetDevice",
+      hub: -1,
+      port: 0,
+      bus: 0,
+      model: "",
+      extra: {},
+      spec: null
+    });
+    robot.sensors.push(makeSensor("camera", "limelight", { x: 5, y: 2, z: 11, pitchDeg: 25, mechanism }));
+    return robot;
+  };
+  const spot = { x, y: 1.35, headingDeg: -80 };
+  const robot = new RobotSim(withCamera(), spot, 4);
+  robot.advance(0.03);
+  check("a picture takes time", robot.limelightAnswer() === null);
+  robot.advance(0.2);
+  const answer = JSON.parse(robot.limelightAnswer()!);
+  check("each answer comes once", robot.limelightAnswer() === null);
+  check("it has targets", answer.v === 1 && answer.Fiducial.length >= 4 && answer.Fiducial[0].fam === "36H11C");
+  check(
+    "the biggest tag is the main one",
+    near(answer.tx, answer.Fiducial[0].tx, 1e-9) && answer.ta < 5 && answer.ta > 0.05
+  );
+  check("the readouts have the same tags", robot.view().tags!.length >= 4);
+  // Where the robot's code thinks the tag is, against where it is
+  const target = answer.Fiducial[0];
+  const [right, , ahead] = target.t6t_rs;
+  const h = robot.heading;
+  const real = fieldTags(robot.world.hiveAngles()).find((t) => t.id === target.fID)!;
+  const tx = robot.x + ahead * Math.cos(h) + right * Math.sin(h);
+  const ty = robot.y + ahead * Math.sin(h) - right * Math.cos(h);
+  const off = Math.hypot(tx - real.at[0], ty - real.at[1]);
+  check("t6t_rs leads to the tag", off < 0.04, (off * 100).toFixed(1) + " cm off");
+  // Turning the way tx says
+  const aimed = new RobotSim(withCamera(), { ...spot, headingDeg: spot.headingDeg - target.tx }, 4);
+  aimed.advance(0.2);
+  const after = JSON.parse(aimed.limelightAnswer()!).Fiducial.find((f: { fID: number }) => f.fID === target.fID);
+  check(
+    "turning by tx centers the tag",
+    Math.abs(after.tx) < 1.5 && Math.abs(target.tx) > 3,
+    target.tx.toFixed(1) + " -> " + after.tx.toFixed(1)
+  );
+
+  const turning = withCamera(true);
+  const turret = turning.mechanisms.find((m) => m.kind === "turret")!;
+  const onTurret = new RobotSim(turning, { ...spot, headingDeg: spot.headingDeg - 90 }, 4);
+  (onTurret as any).byId.get(turret.id).q = 90 * DEG;
+  onTurret.advance(0.06);
+  check("a camera on the turret looks where the turret does", onTurret.view().tags!.includes(target.fID));
+  check("a robot without a camera has no answer", sim.limelightAnswer() === null && end.tags === null);
 }
 check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1);
 

@@ -95,7 +95,7 @@ export interface Sensor {
   /** Name in the robot configuration. */
   device: string;
   kind: SensorKind;
-  /** Mechanism it watches (absolute encoder, limit switch). */
+  /** Mechanism it watches (absolute encoder, limit switch), or the turret it rides on (camera). */
   mechanism: string;
   /** Encoder turns per mechanism turn. */
   ratio: number;

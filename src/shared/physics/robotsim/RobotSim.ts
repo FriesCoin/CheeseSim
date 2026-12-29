@@ -47,6 +47,7 @@ import { Random } from "../vector";
 import Bots, { BOT_MASS, BotPhase, BotPlan, OtherRobot, crewOf, squareCorners, touch } from "./Bots";
 import { MotorSpec, ROTOR_INERTIA, ServoSpec } from "./MotorCatalog";
 import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, servoSpec } from "./RobotSetup";
+import { Placed, SeenTag, limelightResults, looking, seenFrom, seenTags } from "./TagVision";
 
 const DEG = Math.PI / 180;
 const G = 9.80665;
@@ -132,6 +133,8 @@ export interface RobotSimView {
   scored: number;
   lost: number;
   exitSpeed: number;
+  /** The AprilTags the Limelight sees (null = the robot has none). */
+  tags: number[] | null;
   /** The other robots on the field, and the name of the one yours is up against. */
   others: OtherRobot[];
   against: string | null;
@@ -263,6 +266,13 @@ export class RobotSim {
   private fired = 0;
   private scored = 0;
   private lost = 0;
+  private limelight: Sensor | null;
+  private nextPicture = 0;
+  private seen: SeenTag[] = [];
+  /** Pictures the Limelight is still working on. */
+  private pictures: { ready: number; results: string }[] = [];
+  /** Its own, so that having a camera doesn't change how the shots fall. */
+  private cameraNoise: Random;
   private exitSpeed = 0;
   private shots: ShotRecord[] = [];
   private shotCount = 0;
@@ -283,6 +293,11 @@ export class RobotSim {
     this.y = start.y;
     this.heading = start.headingDeg * DEG;
     this.rng = new Random(seed);
+    this.cameraNoise = new Random(seed + 1);
+    this.limelight =
+      setup.sensors.find(
+        (s) => s.kind === "camera" && setup.devices.some((d) => d.name === s.device && d.tag === "EthernetDevice")
+      ) ?? null;
     const body = setup.body;
     this.mass = Math.max(1, body.massLb) * 0.45359237;
     // A frame's weight sits toward its outside (motors, plates), but not all of it: close to an even slab
@@ -509,6 +524,7 @@ export class RobotSim {
       if (this.time >= this.nextWorld) {
         this.nextWorld += 0.005;
         this.stepWorld(0.005);
+        this.look();
       }
     }
   }
@@ -1292,6 +1308,66 @@ export class RobotSim {
     return (radians * ratio) / (2 * Math.PI);
   }
 
+  /** Where the Limelight is on the robot (its own turret at 0), in the robot's frame. */
+  private cameraMount({ x, y, z, yawDeg, pitchDeg }: Sensor): Placed {
+    return looking([x * IN, y * IN, z * IN], yawDeg * DEG, pitchDeg * DEG);
+  }
+
+  /** Takes the Limelight's pictures as they fall due. */
+  private look() {
+    const sensor = this.limelight;
+    if (sensor === null || this.time < this.nextPicture) return;
+    this.nextPicture = this.time + 1 / EMULATOR.limelight.framesPerSecond;
+    let mount = this.cameraMount(sensor);
+    const settings = mount;
+    const turret = this.byId.get(sensor.mechanism);
+    if (turret !== undefined) {
+      // It turns with the turret, about the turret's axis. The camera doesn't know: its settings are for the turret at 0
+      const axis = this.setup.balls.shooter.turretX * IN;
+      const [c, s] = [Math.cos(turret.q), Math.sin(turret.q)];
+      const [px, py] = [mount.at[0] - axis, mount.at[1]];
+      mount = looking(
+        [axis + px * c - py * s, px * s + py * c, mount.at[2]],
+        sensor.yawDeg * DEG + turret.q,
+        sensor.pitchDeg * DEG
+      );
+    }
+    const [c, s] = [Math.cos(this.heading), Math.sin(this.heading)];
+    const [ahead, left, up] = mount.at;
+    const yaw = this.heading + sensor.yawDeg * DEG + (turret?.q ?? 0);
+    const camera = looking(
+      [this.x + ahead * c - left * s, this.y + ahead * s + left * c, up],
+      yaw,
+      sensor.pitchDeg * DEG
+    );
+    this.seen = seenTags(camera, this.world.hiveAngles());
+    const { angleNoiseDeg, rangeNoisePct, latencyMs } = EMULATOR.limelight;
+    const noise = (size: number) => size * this.cameraNoise.gaussian(0, 1);
+    const measured = this.seen.map((tag) => {
+      const range = 1 + noise(rangeNoisePct / 100);
+      const at = tag.inCamera.at.map((v) => v * range) as Vector3;
+      return {
+        ...tag,
+        tx: tag.tx + noise(angleNoiseDeg),
+        ty: tag.ty + noise(angleNoiseDeg),
+        inCamera: { ...tag.inCamera, at }
+      };
+    });
+    // The robot's frame there is X right, Y down, Z ahead, too
+    const inRobot = seenFrom(looking([0, 0, 0], 0), settings);
+    this.pictures.push({
+      ready: this.time + latencyMs / 1000,
+      results: JSON.stringify(limelightResults(measured, inRobot, this.time * 1000, 0))
+    });
+  }
+
+  /** The Limelight's newest answer, once each (null = nothing new). */
+  limelightAnswer(): string | null {
+    let answer: string | null = null;
+    while (this.pictures.length > 0 && this.pictures[0].ready <= this.time) answer = this.pictures.shift()!.results;
+    return answer;
+  }
+
   sensors(): SensorFrame {
     const hubs = this.setup.hubs;
     const zero = () => hubs.map(() => [0, 0, 0, 0]);
@@ -1506,6 +1582,7 @@ export class RobotSim {
       scored: this.scored,
       lost: this.lost,
       exitSpeed: this.exitSpeed,
+      tags: this.limelight === null ? null : this.seen.map((tag) => tag.id),
       others: this.bots?.view() ?? [],
       against: this.against,
       shots: this.shots.map((shot) => ({ ...shot })),

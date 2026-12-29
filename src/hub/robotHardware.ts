@@ -1160,7 +1160,21 @@ export default class RobotHardwarePanel {
         break;
       case "camera":
         mount();
-        this.note(box, "Cameras answer your code but never see a target: there are no simulated pictures.");
+        this.select(
+          box,
+          "Rides on",
+          s,
+          "mechanism",
+          [
+            ["", "The robot itself"],
+            ...setup.mechanisms.filter((m) => m.kind === "turret").map((m): Option => [m.id, m.name])
+          ],
+          "On a turret, the numbers above are for the turret at 0"
+        );
+        this.note(
+          box,
+          "A Limelight finds the AprilTags under the HIVEs: tx, ty, ta and each tag's pose. It has no botpose, because those tags tip with the HIVEs. A webcam has no picture."
+        );
         break;
     }
     this.remove(box, "sensor", setup.sensors, s);

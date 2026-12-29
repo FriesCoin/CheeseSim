@@ -107,5 +107,19 @@ export const EMULATOR = {
   /** Sensor noise, one standard deviation. */
   imuNoiseDeg: 0.02,
   analogNoiseVolts: 0.002,
-  distanceNoiseMm: 3
+  distanceNoiseMm: 3,
+  /** Limelight 3A finding AprilTags: its picture (deg, pixels), and how long after a picture its answer is there (ms). */
+  limelight: {
+    fovDeg: [54.5, 42] as const,
+    pixels: [640, 480] as const,
+    framesPerSecond: 30,
+    captureMs: 20,
+    latencyMs: 35,
+    /** A tag smaller than this across, or seen flatter than this from straight on, isn't recognized. */
+    leastTagPixels: 14,
+    steepestDeg: 72,
+    /** One standard deviation: where a tag is in the picture (deg), and its distance (% of it). */
+    angleNoiseDeg: 0.04,
+    rangeNoisePct: 0.8
+  }
 };

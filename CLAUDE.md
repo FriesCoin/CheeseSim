@@ -56,7 +56,8 @@ page, 3D field, sound                        files, dialogs, menus              
   `setupQuestions` + `wheelNames` (from a team's configuration to its own robot), `MotorCatalog`, `TeamRobot` (the default robot), `messages.ts`, then what watches a run: `RunScore`, `MatchRunner`, `Referee`, `HumanPlayer`,
   `RunStats`, `RunRecorder`, `SoundCues`, `RepeatTest`. `Bots` + `botPaths` are the other robots: ours, not the team's code, so rule 1 isn't about
   them. They share the field's balls with the robot (`TeleopWorld`) and are drawn by `BotManager`. `ShotFinder` is Find shots.
-  `spots` turns marked places into Java poses.
+  `spots` turns marked places into Java poses. `TagVision` is what a Limelight sees: it works out where the HIVEs' tags are in the picture (none is drawn),
+  and `RobotSimHost` hands the answer to `LimelightServer.java` as `ll`. Its numbers are in `EMULATOR.limelight`.
   `TeamEvent` is an event to play (`src/hub/eventPanel.ts`): your matches are on the field, the others' results are drawn from `ADDS`. If you change the
   bots' skills, measure `ADDS` again.
 - **`src/shared/physics/`**: `PhysicsEngine` (a ball in flight), `TeleopWorld` + `PiecePhysics` (HIVEs, FLOWERs, loose balls), `GamePresets` (the season's
