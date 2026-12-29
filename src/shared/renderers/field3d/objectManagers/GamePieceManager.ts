@@ -8,9 +8,11 @@ import * as THREE from "three";
 import { Pose3d, Rotation3d } from "../../../geometry";
 import type { GraphicsMode } from "../../../Preferences";
 import type { Field3dPieces } from "../../Field3dRenderer";
+import disposeObject from "../disposeObject";
 import type { Seen } from "../levels";
 import ObjectManager from "../ObjectManager";
 import ResizableInstancedMesh from "../ResizableInstancedMesh";
+import { makeSpot } from "./underneath";
 
 /** Per-ball motion, to give each one a rolling or spinning orientation. */
 interface BallMotion {
@@ -61,6 +63,8 @@ function seededOrientation(index: number): THREE.Quaternion {
 export default class GamePieceManager extends ObjectManager<Field3dPieces> {
   private gamePieces: { [key: string]: THREE.Mesh[] };
   private instances: ResizableInstancedMesh | null = null;
+  /** The floor under them. */
+  private spot: THREE.Mesh | null = null;
   private lastVariant = "";
   private motion: BallMotion[] = [];
   private centers: { [variant: string]: THREE.Vector3 } = {};
@@ -80,6 +84,8 @@ export default class GamePieceManager extends ObjectManager<Field3dPieces> {
     // Don't dispose game piece geometries/materials
     // (owned by main renderer and disposed there)
     this.instances?.dispose(false, false);
+    if (this.spot !== null) disposeObject(this.spot);
+    this.spot = null;
   }
 
   look(seen: Seen): void {
@@ -91,9 +97,14 @@ export default class GamePieceManager extends ObjectManager<Field3dPieces> {
     if (object.variant !== this.lastVariant || this.instances === null) {
       this.lastVariant = object.variant;
       this.motion = [];
-      this.instances?.dispose(false, false);
+      this.dispose();
       if (object.variant in this.gamePieces) {
-        this.instances = new ResizableInstancedMesh(this.root, this.gamePieces[object.variant]);
+        const radius = this.ballRadius(object.variant);
+        this.spot = radius === null ? null : makeSpot(radius);
+        this.instances = new ResizableInstancedMesh(this.root, [
+          ...this.gamePieces[object.variant],
+          ...(this.spot === null ? [] : [this.spot])
+        ]);
       }
     }
 
