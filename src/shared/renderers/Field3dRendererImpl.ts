@@ -208,6 +208,7 @@ export default class Field3dRendererImpl {
     this.canvas = canvas;
     this.canvasContainer = canvasContainer;
     this.alert = alert;
+    this.alert.innerText = "The robot isn't on the field yet.";
     this.spinner = spinner;
     loadFilm(mode); // Before anything is drawn
     this.renderer = new THREE.WebGLRenderer({
@@ -819,10 +820,11 @@ export default class Field3dRendererImpl {
       let fov = this.orbitFov;
       if (!followCamera) this.followCamera.leave();
       if (orbitalCamera || followCamera) {
-        this.canvas.classList.remove("fixed");
-        this.canvasContainer.classList.remove("fixed");
-        this.canvas.style.width = "";
-        this.canvas.style.height = "";
+        if (this.canvas.classList.contains("fixed")) {
+          this.canvas.classList.remove("fixed");
+          this.canvasContainer.classList.remove("fixed");
+          this.canvas.style.width = this.canvas.style.height = "";
+        }
 
         // Record camera position in current coordinate frame
         let cameraRefPosition = new THREE.Object3D();
@@ -908,10 +910,9 @@ export default class Field3dRendererImpl {
         }
       }
 
-      // Update camera alert
-      this.alert.hidden =
-        this.cameraIndex === CameraIndexEnum.OrbitField || followCamera || this.primaryRobotGroup.visible;
-      this.alert.innerText = "The robot isn't on the field yet.";
+      // Update camera alert (writing to the page is slow, even what is there already)
+      const isFine = this.cameraIndex === CameraIndexEnum.OrbitField || followCamera || this.primaryRobotGroup.visible;
+      if (this.alert.hidden !== isFine) this.alert.hidden = isFine;
 
       // Beside a dashboard the view is narrow: look wider, so the field still fits
       if (orbitalCamera || followCamera) {

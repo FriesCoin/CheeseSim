@@ -139,6 +139,7 @@ export default class MatchHud {
   private content = document.createElement("div");
   private toggle = document.createElement("button");
   private hidden = false;
+  private lastState = "";
   private lastHtml = "";
   private open = false;
 
@@ -164,11 +165,16 @@ export default class MatchHud {
   }
 
   update(score: LiveScore | null) {
-    this.toggle.hidden = score === null;
-    this.root.hidden = score === null || this.hidden;
-    if (score === null) return;
-    this.toggle.textContent = this.hidden ? "Show scoreboard" : "Hide scoreboard";
-    this.toggle.classList.toggle("needs-show", this.hidden);
+    // Every write makes the browser lay out and paint again, even of what is there already: only when something changed
+    const state = [score === null, this.hidden].join();
+    if (state !== this.lastState) {
+      this.lastState = state;
+      this.toggle.hidden = score === null;
+      this.root.hidden = score === null || this.hidden;
+      this.toggle.textContent = this.hidden ? "Show scoreboard" : "Hide scoreboard";
+      this.toggle.classList.toggle("needs-show", this.hidden);
+    }
+    if (score === null || this.hidden) return;
     const html = hudHtml(score, getPills(score), this.open);
     if (html === this.lastHtml) return;
     this.lastHtml = html;
