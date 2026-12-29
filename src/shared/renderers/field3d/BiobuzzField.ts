@@ -41,9 +41,9 @@ function addWalls(b: Builder) {
   const half = SIZE / 2;
   const rail = 0.6 * IN;
   const thin = 0.12 * IN;
-  const clear: Look = { color: 0xffffff, opacity: 0.16, shininess: 120 };
-  const red: Look = { color: RED, opacity: 0.55, shininess: 120 };
-  const blue: Look = { color: BLUE, opacity: 0.55, shininess: 120 };
+  const clear: Look = { color: 0xffffff, opacity: 0.16 };
+  const red: Look = { color: RED, opacity: 0.55 };
+  const blue: Look = { color: BLUE, opacity: 0.55 };
   for (const side of [-1, 1]) {
     const at = (v: number): [number, number] => (side < 0 ? [-half - v, -half] : [half, half + v]);
     // Clear in front of the audience and across from it, colored at the alliances' ends
@@ -66,7 +66,7 @@ function addTape(b: Builder) {
   const z: [number, number] = [0.0004, 0.0016];
   const wide = 1 * IN;
   for (const alliance of ["red", "blue"] as const) {
-    const tape: Look = { color: colorOf(alliance), shininess: 8 };
+    const tape: Look = { color: colorOf(alliance) };
     const { minX, maxX, minY, maxY } = BIOBUZZ.zones.loading[alliance];
     b.box(tape, [minX, maxX], [minY, minY + wide], z);
     b.box(tape, [minX, maxX], [maxY - wide, maxY], z);
@@ -103,14 +103,9 @@ function addSigns(field: THREE.Group, mode: GraphicsMode) {
 }
 
 function addFlowers(b: Builder) {
-  const petals: Look[] = [
-    { color: 0xff9ec7, shininess: 20 },
-    { color: 0xffffff, shininess: 20 },
-    { color: 0xffb45e, shininess: 20 },
-    { color: 0xc9a6ff, shininess: 20 }
-  ];
-  const stem: Look = { color: 0x4fa84a, shininess: 25 };
-  const glass: Look = { color: 0xffffff, opacity: 0.2, shininess: 140 };
+  const petals: Look[] = [{ color: 0xff9ec7 }, { color: 0xffffff }, { color: 0xffb45e }, { color: 0xc9a6ff }];
+  const stem: Look = { color: 0x4fa84a };
+  const glass: Look = { color: 0xffffff, opacity: 0.2 };
   const heart: Look = { color: 0x6b4a22 };
   const feet = BIOBUZZ.obstacles.filter((o) => o.id.startsWith("flower-"));
   const tube = POLLEN_RADIUS * 1.12;
@@ -140,22 +135,11 @@ function addFlowers(b: Builder) {
   });
 }
 
-/** Everything that doesn't move. `mode` decides who draws the tiles: FieldLook does it, except in low power. */
+/** Everything that doesn't move. The floor ("carpet") gets its tiles later (look/Tiles.ts). */
 export function makeBiobuzzField(mode: GraphicsMode): THREE.Object3D {
   const field = new THREE.Group();
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(SIZE, SIZE),
-    mode === "cinematic"
-      ? new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, roughness: 0.93 })
-      : new THREE.MeshPhongMaterial({ color: 0x888888, side: THREE.DoubleSide })
-  );
-  if (mode === "cinematic") {
-    // The tile texture is laid over the gray that FIRST's model has in its corners (FtcFieldDetail)
-    const gray = new Float32Array(floor.geometry.getAttribute("position").count * 3).fill(0.3);
-    floor.geometry.setAttribute("color", new THREE.BufferAttribute(gray, 3));
-  }
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE));
   floor.name = "carpet";
-  floor.receiveShadow = true;
   field.add(floor);
 
   const b = new Builder();
@@ -164,15 +148,6 @@ export function makeBiobuzzField(mode: GraphicsMode): THREE.Object3D {
   addHiveFrame(b);
   addSigns(field, mode);
   addFlowers(b);
-  if (mode === "low-power") {
-    const seam: Look = { color: 0x6e6e6e, shininess: 0 };
-    for (let i = 1; i < 6; i++) {
-      const at = -SIZE / 2 + (i * SIZE) / 6;
-      const line: [number, number] = [at - 0.003, at + 0.003];
-      b.box(seam, line, [-SIZE / 2, SIZE / 2], [0, 0.0003]);
-      b.box(seam, [-SIZE / 2, SIZE / 2], line, [0, 0.0003]);
-    }
-  }
   field.add(b.build(mode));
   return field;
 }
@@ -225,14 +200,14 @@ function ballTexture(color: string, hole: string, holes: number, size: number): 
 }
 
 /** The game's balls, by the names simField.ts asks for. */
-export function makeBiobuzzPieces(mode: GraphicsMode): Record<string, THREE.Mesh> {
+export function makeBiobuzzPieces(mode: GraphicsMode): Record<string, THREE.Mesh[]> {
   const ball = (radius: number, map: THREE.Texture) => {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(radius, 28, 18),
-      makeLook({ color: 0xffffff, map, shininess: 45, rough: 0.42 }, mode)
+      makeLook({ color: 0xffffff, map, rough: 0.4 }, mode)
     );
     mesh.castShadow = mesh.receiveShadow = true;
-    return mesh;
+    return [mesh];
   };
   const css = (color: number) => "#" + color.toString(16).padStart(6, "0");
   return {

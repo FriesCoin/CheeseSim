@@ -1,0 +1,125 @@
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/**
+ * How bright light becomes a color on the screen, and a few changes to the shaders Three.js comes with. They are made once,
+ * before anything is drawn, and count for every material.
+ */
+
+import * as THREE from "three";
+import type { GraphicsMode } from "../../../Preferences";
+
+/** The film: soft shoulders for bright light, a little more contrast, and colors that stay themselves until they glow. */
+export const FILM_GLSL = `
+  vec3 film(vec3 light) {
+    // ACES (Stephen Hill's fit)
+    const mat3 into = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+    const mat3 back = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+    vec3 v = into * light * 1.12;
+    vec3 aces = clamp(back * ((v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081)), 0.0, 1.0);
+    // On its own it turns blue into purple and red into orange: half of it goes by brightness alone
+    float bright = max(light.r, max(light.g, light.b)), curved = 1.0 - exp(-bright * 1.12);
+    vec3 plain = light / max(bright, 1e-4) * curved;
+    plain = mix(plain, vec3(curved), smoothstep(0.80, 1.0, curved) * 0.75);
+    vec3 c = mix(aces, plain, 0.38);
+    float gray = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = max(mix(vec3(gray), c, 1.10), 0.0);
+    // Shadows lean to violet, highlights to gold
+    c *= mix(vec3(0.965, 0.955, 1.07), vec3(1.018, 1.0, 0.965), smoothstep(0.0, 0.62, gray));
+    return clamp(c, 0.0, 1.0);
+  }
+`;
+
+/**
+ * Pictures that are worked on further store light squeezed between 0 and 1. The dots along an edge are averaged that way: next to
+ * a lamp a hundred times as bright, one of four dots would already look like the lamp itself, and every edge would be jagged.
+ */
+export const SQUEEZE_GLSL = `
+  vec3 squeezed(vec3 light) { return light / (1.0 + max(light.r, max(light.g, light.b))); }
+  vec3 stretched(vec3 light) { return light / max(1.0 - max(light.r, max(light.g, light.b)), 0.03); }
+`;
+
+/** Makes a render target one that gets squeezed light. */
+export function squeezeInto(target: THREE.WebGLRenderTarget) {
+  // Three only applies a tone mapping to the canvas and to a headset's picture. Ours does the squeezing
+  (target as THREE.WebGLRenderTarget & { isXRRenderTarget: boolean }).isXRRenderTarget = true;
+  target.texture.colorSpace = THREE.LinearSRGBColorSpace;
+}
+
+/** Nothing but a lamp is brighter than this: a glint a thousand times brighter than white would flash and leave jagged edges. */
+const BRIGHTEST = 4.0;
+
+/**
+ * Shadows that are sharp where something touches the floor and soften the higher it is. `radius` = how quickly.
+ *
+ * It looks around in a spiral. The four pixels of every 2 x 2 block look in between each other's places and share what they
+ * found, so it looks as smooth as four times as many.
+ */
+const softShadow = (find: number, look: number) => `
+  vec2 block = mod(floor(gl_FragCoord.xy), 2.0);
+  float mine = (block.x + 2.0 * block.y + 0.5) / 4.0;
+  float reach = 0.022, found = 0.0, sum = 0.0;
+  for (int i = 0; i < ${find}; i++) {
+    float k = float(i) + mine, a = k * 4.0 * 2.3999632;
+    vec2 at = shadowCoord.xy + vec2(cos(a), sin(a)) * sqrt(k / ${find.toFixed(1)}) * reach;
+    float d = unpackRGBAToDepth(textureLod(shadowMap, at, 0.0));
+    if (d < shadowCoord.z - 0.0004) { found += 1.0; sum += d; }
+  }
+  if (found > 0.5) {
+    float soft = clamp((shadowCoord.z - sum / found) * shadowRadius, 1.2 / shadowMapSize.x, reach);
+    shadow = 0.0;
+    for (int i = 0; i < ${look}; i++) {
+      float k = float(i) + mine, a = k * 4.0 * 2.3999632;
+      vec2 at = shadowCoord.xy + vec2(cos(a), sin(a)) * sqrt(k / ${look.toFixed(1)}) * soft;
+      shadow += step(shadowCoord.z - soft * 0.018, unpackRGBAToDepth(textureLod(shadowMap, at, 0.0)));
+    }
+    shadow *= 1.0 / ${look.toFixed(1)};
+  }
+`;
+const SHARE_IN_BLOCK = `
+  #ifdef SHADOWMAP_TYPE_PCF_SOFT
+    vec2 side = 0.5 - mod(floor(gl_FragCoord.xy), 2.0);
+    shadow += dFdx(shadow) * side.x;
+    shadow = clamp(shadow + dFdy(shadow) * side.y, 0.0, 1.0);
+  #endif
+`;
+
+const original = { ...THREE.ShaderChunk };
+
+/** Far things fade into the glow over the horizon. `fogNear` = where that starts, `fogFar` = how gradual it is (m). */
+const FOG = `
+  #ifdef USE_FOG
+    float fogFactor = (1.0 - exp(-max(vFogDepth - fogNear, 0.0) / fogFar)) * 0.62;
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+  #endif
+`;
+
+export function loadFilm(mode: GraphicsMode) {
+  const chunks = THREE.ShaderChunk as Record<string, string>;
+  chunks.tonemapping_pars_fragment = original.tonemapping_pars_fragment.replace(
+    "vec3 CustomToneMapping( vec3 color ) { return color; }",
+    // Low power draws straight on the canvas. The others develop the film later (Picture.ts)
+    mode === "low-power"
+      ? FILM_GLSL + "vec3 CustomToneMapping(vec3 color) { return film(color * toneMappingExposure); }"
+      : SQUEEZE_GLSL + "vec3 CustomToneMapping(vec3 color) { return squeezed(color); }"
+  );
+  chunks.opaque_fragment = `
+    #ifdef STANDARD
+      if (!(outgoingLight.r + outgoingLight.g + outgoingLight.b >= 0.0)) outgoingLight = vec3(0.0);
+      outgoingLight = min(outgoingLight, vec3(${BRIGHTEST.toFixed(1)}));
+    #endif
+    ${original.opaque_fragment}`;
+  chunks.fog_fragment = FOG;
+  const start = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )");
+  const end = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_VSM )", start);
+  chunks.shadowmap_pars_fragment =
+    original.shadowmap_pars_fragment.slice(0, start) +
+    "#elif defined( SHADOWMAP_TYPE_PCF_SOFT )\n" +
+    (mode === "cinematic" ? softShadow(10, 16) : softShadow(7, 9)) +
+    original.shadowmap_pars_fragment
+      .slice(end)
+      .replace("return mix( 1.0, shadow,", SHARE_IN_BLOCK + "return mix( 1.0, shadow,");
+}

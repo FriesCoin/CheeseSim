@@ -1,0 +1,61 @@
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+import * as THREE from "three";
+
+type List = Float32Array | Uint8Array | Uint32Array;
+
+/** A mesh on its way from a worker to the page. Its lists of numbers move over as they are, millions of them in no time. */
+export type PackedMesh = {
+  /** What it is: the page picks its material by that (surfaces.ts). */
+  name: string;
+  layers: number;
+  castShadow: boolean;
+  corners: { [attribute: string]: { list: List; size: number; normalized: boolean } };
+  triangles: Uint32Array | null;
+};
+
+/** @param transfer Gets what has to move along with the message. */
+export function packMesh(mesh: THREE.Mesh, transfer: Transferable[]): PackedMesh {
+  const { attributes, index } = mesh.geometry;
+  const move = <T extends List>(list: T): T => {
+    // Its own memory, and none of anyone else's
+    const own = (list.byteLength === list.buffer.byteLength ? list : list.slice()) as T;
+    transfer.push(own.buffer as ArrayBuffer);
+    return own;
+  };
+  const corners: PackedMesh["corners"] = {};
+  for (const [name, attribute] of Object.entries(attributes)) {
+    const { array, itemSize: size, count } = attribute;
+    if (attribute instanceof THREE.BufferAttribute && (array instanceof Float32Array || array instanceof Uint8Array)) {
+      corners[name] = { list: move(array), size, normalized: attribute.normalized };
+      continue;
+    }
+    // Squeezed into whole numbers, or mixed with the others in one list
+    const list = new Float32Array(count * size);
+    for (let i = 0; i < list.length; i++) list[i] = attribute.getComponent(Math.floor(i / size), i % size);
+    corners[name] = { list: move(list), size, normalized: false };
+  }
+  return {
+    name: mesh.name,
+    layers: mesh.layers.mask,
+    castShadow: mesh.castShadow,
+    corners,
+    triangles: index === null ? null : move(new Uint32Array(index.array))
+  };
+}
+
+export function unpackMesh(packed: PackedMesh): THREE.Mesh {
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, { list, size, normalized }] of Object.entries(packed.corners))
+    geometry.setAttribute(name, new THREE.BufferAttribute(list, size, normalized));
+  if (packed.triangles !== null) geometry.setIndex(new THREE.BufferAttribute(packed.triangles, 1));
+  const mesh = new THREE.Mesh(geometry);
+  mesh.name = packed.name;
+  mesh.layers.mask = packed.layers;
+  mesh.castShadow = packed.castShadow;
+  return mesh;
+}

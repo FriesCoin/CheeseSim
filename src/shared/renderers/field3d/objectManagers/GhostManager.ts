@@ -18,14 +18,8 @@ export default class GhostManager extends ObjectManager<Field3dGhost> {
   private group = new THREE.Group();
   private size = "";
 
-  constructor(
-    root: THREE.Object3D,
-    materialSpecular: THREE.Color,
-    materialShininess: number,
-    mode: GraphicsMode,
-    requestRender: () => void
-  ) {
-    super(root, materialSpecular, materialShininess, mode, requestRender);
+  constructor(root: THREE.Object3D, mode: GraphicsMode, requestRender: () => void) {
+    super(root, mode, requestRender);
     root.add(this.group);
   }
 

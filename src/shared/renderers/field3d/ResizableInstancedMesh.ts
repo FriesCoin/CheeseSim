@@ -7,31 +7,18 @@
 import * as THREE from "three";
 import { Pose3d, rotation3dToQuaternion } from "../../geometry";
 
+/** Any number of the same thing, one or more meshes each. */
 export default class ResizableInstancedMesh {
-  private parent: THREE.Object3D;
-  private sources: { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] }[] = [];
-  private castShadow: boolean[];
-
   private count = 0;
   private dummy = new THREE.Object3D();
-  private meshes: (THREE.InstancedMesh | null)[] = [];
+  private meshes: (THREE.InstancedMesh | null)[];
 
+  /** @param sources Their layers, and whether they cast and catch shadows, count for every one. */
   constructor(
-    parent: THREE.Object3D,
-    sources: (THREE.Mesh | { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] })[],
-    castShadow?: boolean[]
+    private parent: THREE.Object3D,
+    private sources: THREE.Mesh[]
   ) {
-    this.parent = parent;
-    this.castShadow = [];
-    sources.forEach((source, index) => {
-      this.sources.push({ geometry: source.geometry, material: source.material });
-      this.meshes.push(null);
-      if (castShadow !== undefined && index < castShadow.length) {
-        this.castShadow.push(castShadow[index]);
-      } else {
-        this.castShadow.push(true);
-      }
-    });
+    this.meshes = sources.map(() => null);
   }
 
   dispose(disposeGeometries = true, disposeMaterials = true): void {
@@ -70,11 +57,16 @@ export default class ResizableInstancedMesh {
           mesh.dispose();
         }
 
-        this.meshes[i] = new THREE.InstancedMesh(this.sources[i].geometry, this.sources[i].material, this.count);
-        this.meshes[i]!.castShadow = this.castShadow[i];
-        this.meshes[i]!.receiveShadow = true;
-        this.meshes[i]!.frustumCulled = false;
-        this.parent.add(this.meshes[i]!);
+        const source = this.sources[i];
+        const made = new THREE.InstancedMesh(source.geometry, source.material, this.count);
+        made.name = source.name;
+        made.layers.mask = source.layers.mask;
+        made.castShadow = source.castShadow;
+        made.receiveShadow = source.receiveShadow;
+        made.renderOrder = source.renderOrder;
+        made.frustumCulled = false;
+        this.meshes[i] = made;
+        this.parent.add(made);
       });
     }
 

@@ -6,8 +6,49 @@
 
 import * as THREE from "three";
 
-/** The smallest detail worth drawing (m). Cinematic draws the CAD as it is. */
-export const DETAIL = { standard: 0.002, "low-power": 0.005 };
+/** The smallest detail worth drawing (m). */
+export const DETAIL = { cinematic: 0.0007, standard: 0.002, "low-power": 0.005 };
+/** ...in a shadow, or mirrored in the floor (m). */
+export const ROUGH_DETAIL = 0.008;
+
+/** Gives each different row of whole numbers a number of its own, in the order they come. (A Map with text keys takes five times as long.) */
+class Numbers {
+  count = 0;
+  private slots: Int32Array;
+  private rows: Int32Array;
+
+  constructor(
+    most: number,
+    private width: number
+  ) {
+    let size = 16;
+    while (size < most * 2) size *= 2;
+    this.slots = new Int32Array(size).fill(-1);
+    this.rows = new Int32Array(Math.max(1, most) * width);
+  }
+
+  of(a: number, b: number, c: number, d = 0): number {
+    const { slots, rows, width } = this;
+    const mask = slots.length - 1;
+    let hash = Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791) ^ Math.imul(d, 50331653);
+    hash = Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d);
+    for (let slot = (hash ^ (hash >>> 13)) & mask; ; slot = (slot + 1) & mask) {
+      const found = slots[slot];
+      if (found < 0) {
+        const row = this.count++;
+        slots[slot] = row;
+        rows[row * width] = a;
+        rows[row * width + 1] = b;
+        rows[row * width + 2] = c;
+        if (width > 3) rows[row * width + 3] = d;
+        return row;
+      }
+      const at = found * width;
+      if (rows[at] === a && rows[at + 1] === b && rows[at + 2] === c && (width === 3 || rows[at + 3] === d))
+        return found;
+    }
+  }
+}
 
 /**
  * A lighter copy of a CAD model. Corners in the same `size` (m) cube become one, and triangles that lose their area to that
@@ -21,70 +62,73 @@ export default function thinOut(source: THREE.BufferGeometry, size: number): THR
   const count = position.count;
 
   // Which cube each corner is in, and the middle of the corners in it
-  const cubes = new Map<string, number>();
-  const cubeOf = new Uint32Array(count);
-  const sums: number[] = [];
+  const cubes = new Numbers(count, 3);
+  const cubeOf = new Int32Array(count);
+  const sums = new Float64Array(count * 3);
+  const amounts = new Int32Array(count);
   for (let i = 0; i < count; i++) {
     const x = position.getX(i);
     const y = position.getY(i);
     const z = position.getZ(i);
-    const key = Math.round(x / size) + "," + Math.round(y / size) + "," + Math.round(z / size);
-    let cube = cubes.get(key);
-    if (cube === undefined) {
-      cube = cubes.size;
-      cubes.set(key, cube);
-      sums.push(0, 0, 0, 0);
-    }
+    const cube = cubes.of(Math.round(x / size), Math.round(y / size), Math.round(z / size));
     cubeOf[i] = cube;
-    sums[cube * 4] += x;
-    sums[cube * 4 + 1] += y;
-    sums[cube * 4 + 2] += z;
-    sums[cube * 4 + 3]++;
+    sums[cube * 3] += x;
+    sums[cube * 3 + 1] += y;
+    sums[cube * 3 + 2] += z;
+    amounts[cube]++;
   }
 
   // Corners stay apart where the surface turns or changes color, or edges would look melted
-  const corners = new Map<string, number>();
-  const outPosition: number[] = [];
-  const outNormal: number[] = [];
-  const outColor: number[] = [];
+  const corners = new Numbers(count, 3);
+  const outPosition = new Float32Array(count * 3);
+  const outNormal = new Float32Array(count * 3);
+  const outColor = new Uint8Array(color === undefined ? 0 : count * 3);
   const cornerOf = (i: number): number => {
     const cube = cubeOf[i];
-    const n = [normal.getX(i), normal.getY(i), normal.getZ(i)];
-    const c = color === undefined ? [] : [color.array[i * 3], color.array[i * 3 + 1], color.array[i * 3 + 2]];
-    const key = cube + "," + n.map((v) => Math.round(v * 2.5)).join() + "," + c.join();
-    let corner = corners.get(key);
-    if (corner === undefined) {
-      corner = corners.size;
-      corners.set(key, corner);
-      const total = sums[cube * 4 + 3];
-      outPosition.push(sums[cube * 4] / total, sums[cube * 4 + 1] / total, sums[cube * 4 + 2] / total);
-      outNormal.push(...n);
-      outColor.push(...c);
+    const [nx, ny, nz] = [normal.getX(i), normal.getY(i), normal.getZ(i)];
+    const turned = ((Math.round(nx * 2.5) + 4) << 8) | ((Math.round(ny * 2.5) + 4) << 4) | (Math.round(nz * 2.5) + 4);
+    const shade =
+      color === undefined ? 0 : (color.array[i * 3] << 16) | (color.array[i * 3 + 1] << 8) | color.array[i * 3 + 2];
+    const before = corners.count;
+    const corner = corners.of(cube, turned, shade);
+    if (corner === before) {
+      const at = corner * 3;
+      for (let k = 0; k < 3; k++) outPosition[at + k] = sums[cube * 3 + k] / amounts[cube];
+      outNormal[at] = nx;
+      outNormal[at + 1] = ny;
+      outNormal[at + 2] = nz;
+      if (color !== undefined) for (let k = 0; k < 3; k++) outColor[at + k] = color.array[i * 3 + k];
     }
     return corner;
   };
 
-  const triangles: number[] = [];
-  const seen = new Set<string>();
-  const corner = (k: number) => (index === null ? k : index.getX(k));
   const total = index === null ? count : index.count;
+  const triangles = new Uint32Array(total);
+  let used = 0;
+  const seen = new Numbers(total / 3, 3);
   for (let k = 0; k + 2 < total; k += 3) {
-    const [a, b, c] = [corner(k), corner(k + 1), corner(k + 2)];
+    const a = index === null ? k : index.getX(k);
+    const b = index === null ? k + 1 : index.getX(k + 1);
+    const c = index === null ? k + 2 : index.getX(k + 2);
     const [ca, cb, cc] = [cubeOf[a], cubeOf[b], cubeOf[c]];
     if (ca === cb || cb === cc || ca === cc) continue;
     const [p, q, r] = [cornerOf(a), cornerOf(b), cornerOf(c)];
     // Two thin sheets can land on each other: once is enough
-    const key = [p, q, r].sort((m, n) => m - n).join();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    triangles.push(p, q, r);
+    const low = Math.min(p, q, r);
+    const high = Math.max(p, q, r);
+    const before = seen.count;
+    if (seen.of(low, p + q + r - low - high, high) !== before) continue;
+    triangles[used++] = p;
+    triangles[used++] = q;
+    triangles[used++] = r;
   }
 
   const result = new THREE.BufferGeometry();
-  result.setAttribute("position", new THREE.Float32BufferAttribute(outPosition, 3));
-  result.setAttribute("normal", new THREE.Float32BufferAttribute(outNormal, 3));
+  const kept = corners.count * 3;
+  result.setAttribute("position", new THREE.BufferAttribute(outPosition.slice(0, kept), 3));
+  result.setAttribute("normal", new THREE.BufferAttribute(outNormal.slice(0, kept), 3));
   if (color !== undefined)
-    result.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(outColor), 3, color.normalized));
-  result.setIndex(triangles);
+    result.setAttribute("color", new THREE.BufferAttribute(outColor.slice(0, kept), 3, color.normalized));
+  result.setIndex(new THREE.BufferAttribute(triangles.slice(0, used), 1));
   return result;
 }

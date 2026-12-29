@@ -13,6 +13,7 @@ npm run compile        # Rolldown, half a second
 npm start
 npm test               # type check + test:sim + test:extras + test:match + test:cad
 npm run test:robotsim -- <robot project> [OpMode]   # real code, no app
+npm run paint:world    # paints the planet, the hills and the sky again (`-- planet --preview` = a quick look at one)
 npm run format
 ```
 
@@ -68,7 +69,17 @@ page, 3D field, sound                        files, dialogs, menus              
   a pickup (`BallCues`, `ballSounds.ts`). The team had every other sound taken out, so don't add any unasked. The clock's (`MatchCues`) are cut by `matchRecording.ts` out of
   `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`). Don't commit FIRST's own recordings. A team's own go in
   `<userData>/matchSounds` (dropped on the window). In `www/hub.html` an element with `data-el="x"` is `this.el.x` in DriveSim.
-- **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `field3d/` (field, robots, balls, backdrop, cameras; `surfaces.ts` = metal, clear plastic and what they reflect, `look/FieldLook.ts` = every light, `look/FloorMirror.ts` = the floor's reflections, drawn less often when a computer is slow), `MatchHud` (scoreboard).
+- **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `MatchHud` (scoreboard) and `field3d/`: the field, robots, balls and cameras.
+  - **A frame:** `look/FloorMirror` draws the shadows and the floor's reflection, then `look/Picture` the scene with its full range of light, darkens corners,
+    makes bright things glow and develops it (`look/film.ts` = the tone curve, soft shadows and fog, patched into Three's own shaders before anything is drawn).
+    Low power skips both and draws straight on the canvas, with the same film. So light is not limited to 1: a lamp's color is 5 or more.
+  - **Models** come from workers (`workers/`) as `PackedMesh`es without materials, twice (`layers.ts`): FINE is what you see, ROUGH (a tenth of the triangles) casts the
+    shadow and is in the reflection. The page gives them materials by name (`surfaces.ts`: metal, clear plastic, paint; `look/Tiles.ts`: the floor).
+  - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer: sharpness first, then how often reflections and shadows are drawn.
+    They never go away (that looked like a glitch). When nothing moves the world still draws 30 times a second, for a minute and a half.
+  - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky, the floor and the molten cheese
+    share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the
+    graphics card), `Stones`, `Air` (steam, dust, shooting stars), `Lamps`, `Shop` (the corner store) and `layout.ts` = what is where. Nothing in it is part of the game.
 
 ## Conventions
 
@@ -94,8 +105,9 @@ page, 3D field, sound                        files, dialogs, menus              
 - Rubik for text, Bagel Fat One for names and titles, M PLUS 1 Code for code and logs. Sentence case, no all-caps labels (the scoreboard and INIT/START/STOP are the exceptions).
   `tabular-nums` only on numbers.
 - A `<button>` with words already looks right; add `primary` (one per view), `stop`, `quiet`, `active`, or `segmented` on a row of choices.
-- The awning hangs over the side panel and dialogs only.
+- The awning hangs over the side panel and dialogs only (and over the store next to the field).
 - **The scoreboard copies one the team picked** (font, capitals, colors): don't restyle it to match the app. The big number is points made and never goes
   down; the pill is points pending.
-- The field stands on a small moon made of cheese, with a chopped cheese planet behind it. No wooden deck, no flags: the team had them taken out.
+- The field stands on a small moon made of cheese at night, with a chopped cheese planet behind it and the team's corner store beside it. The field is the brightest
+  place there is, and nothing stands between a camera and the field (`Lamps` hides the side you look past). No wooden deck, no flags: the team had them taken out.
 - Write for new members: plain words, and buttons that do the whole job. Change `www/guide/guide.md` when a button or a word changes.

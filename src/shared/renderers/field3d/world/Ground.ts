@@ -1,0 +1,538 @@
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/**
+ * The moon of cheese near the field: real hills and holes, pools of molten cheese and a river of it.
+ *
+ * Its shape is worked out once, on the graphics card, into pictures seen from above (a sharp one near the field and a coarse one
+ * of the rest). So is what light reaches each spot: the sun with soft shadows, the open sky, and the glow of the pools. After that
+ * the ground costs no more than any other surface.
+ */
+
+import * as THREE from "three";
+import { HEAVEN_GLSL, Heaven, SUN } from "./heaven";
+import { FAR, GROUND_Z, LEVEL, NEAR, POOLS, RIVER, SHOP } from "./layout";
+import { NOISE_GLSL } from "./noise";
+
+/** Most stones that cast a shadow. */
+export const MOST_STONES = 48;
+
+const number = (v: number) => v.toFixed(4);
+const vectors = (list: number[][]) => list.map((v) => `vec3(${v.map(number).join(", ")})`).join(", ");
+
+const SHAPE_GLSL = `
+  ${NOISE_GLSL}
+  const vec3 POOLS[${POOLS.length}] = vec3[${POOLS.length}](${vectors(POOLS)});
+  const vec3 RIVER[${RIVER.length}] = vec3[${RIVER.length}](${vectors(RIVER)});
+  const vec2 SHOP = vec2(${number(SHOP.x)}, ${number(SHOP.y)});
+
+  float poolAt(vec2 p) {
+    vec2 q = p + (vec2(noise(p * 0.42), noise(p * 0.42 + 31.0)) - 0.5) * 1.5 + (vec2(noise(p * 1.7 + 5.0), noise(p * 1.7 + 9.0)) - 0.5) * 0.30;
+    float d = 1000.0;
+    for (int i = 0; i < ${POOLS.length}; i++) d = min(d, length(q - POOLS[i].xy) - POOLS[i].z);
+    for (int i = 1; i < ${RIVER.length}; i++) {
+      vec3 a = RIVER[i - 1], b = RIVER[i];
+      float t = clamp(dot(q - a.xy, b.xy - a.xy) / dot(b.xy - a.xy, b.xy - a.xy), 0.0, 1.0);
+      float to = length(q - mix(a.xy, b.xy, t)) - mix(a.z, b.z, t);
+      float k = max(0.9 - abs(d - to), 0.0) / 0.9;
+      d = min(d, to) - k * k * 0.225;
+    }
+    return d;
+  }
+
+  /** One size of round holes: at most one in each square of a grid, never over its edge. */
+  void holes(vec2 p, float cell, float turn, float amount, float seed, inout float h, inout float deep) {
+    mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
+    vec2 id = floor(m * p / cell);
+    vec2 r1 = hash2(id + seed), r2 = hash2(id + seed + 50.0);
+    if (r1.x > amount) return;
+    float radius = mix(0.12, 0.42, r2.x * r2.x);
+    vec2 middle = ((id + 0.5 + (hash2(id + seed + 90.0) * 2.0 - 1.0) * (0.5 - radius * 1.16)) * cell) * m;
+    radius *= cell;
+    // None by the field, the pools or the store
+    vec2 clear = abs(middle) - vec2(${number(LEVEL[0] - 0.4)}, ${number(LEVEL[1] - 0.4)});
+    if (max(clear.x, clear.y) < radius * 1.2 || poolAt(middle) < radius + 1.0 || length(middle - SHOP) < radius + 3.9) return;
+    float r = length(p - middle) / radius;
+    if (r > 1.16) return;
+    // (Round, but never upright: a wall straight down can't be drawn from above)
+    float bowl = pow(max(1.0 - r * r, 0.0), 0.85);
+    h -= radius * mix(0.55, 1.05, r2.y) * bowl * smoothstep(1.02, 0.90, r) + 0.05 * radius * (1.0 - smoothstep(0.98, 1.16, r));
+    deep = max(deep, bowl);
+  }
+`;
+
+const VERTEX = "varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+
+/** red: height. green: how far from the molten cheese. blue: how deep in a hole. alpha: height with what stands there, for shadows. */
+const SHAPE = `
+  varying vec2 at;
+  uniform float reach;
+  uniform vec4 stones[${MOST_STONES}];
+  ${SHAPE_GLSL}
+  void main() {
+    vec2 p = (at * 2.0 - 1.0) * reach;
+    float r = length(p), pool = poolAt(p), beyond = max(r - 11.0, 0.0);
+    // Level by the field, the pools and the store, lumpy elsewhere, and falling away like a small moon
+    float calm = smoothstep(0.2, 4.5, length(max(abs(p) - vec2(${LEVEL.map(number).join(", ")}), 0.0)));
+    calm *= smoothstep(-0.2, 3.5, pool) * smoothstep(3.6, 6.4, length(p - SHOP));
+    // (Past the horizon it goes on straight, and ends at the foot of the painted hills)
+    float h = ${number(GROUND_Z)} - (beyond < 28.5 ? beyond * beyond / 800.0 : 1.0153 + (beyond - 28.5) * 0.07125);
+    h += calm * ((fbm(p * 0.11 + 3.0) - 0.5) * 1.7 + (noise(p * 0.55) - 0.5) * 0.26 + (noise(p * 1.9 + 4.0) - 0.5) * 0.05);
+    h += (fbm(vec3(p * 0.021, 2.0)) - 0.45) * 9.0 * smoothstep(30.0, 110.0, r);
+    float deep = 0.0;
+    holes(p, 8.6, 0.5, 0.60, 11.0, h, deep);
+    if (deep <= 0.0) holes(p, 3.3, 1.3, 0.60, 23.0, h, deep);
+    if (deep <= 0.0 && r < 34.0) holes(p, 1.25, 2.2, 0.50, 41.0, h, deep);
+    // Banks around the pools, a little higher than the ground
+    h += 0.11 * exp(-pow((pool - 1.15) / 0.5, 2.0)) - 0.30 * (1.0 - smoothstep(-0.05, 1.0, pool));
+
+    float tall = h;
+    for (int i = 0; i < ${MOST_STONES}; i++) {
+      float d = length(p - stones[i].xy) / max(stones[i].z, 0.001);
+      if (d < 1.0) tall = max(tall, h + stones[i].w * sqrt(1.0 - d * d));
+    }
+    float turn = ${number(SHOP.turn)};
+    vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (p - SHOP);
+    if (abs(q.x) < ${number(SHOP.depth / 2)} && abs(q.y) < ${number(SHOP.width / 2)}) tall = max(tall, ${number(
+      SHOP.height
+    )});
+    gl_FragColor = vec4(h, pool, deep, tall);
+  }
+`;
+
+/** red: height. green, blue: which way the ground faces. alpha: how far from the molten cheese. */
+const FACING = `
+  varying vec2 at;
+  uniform sampler2D shape;
+  uniform float reach;
+  uniform float texel;
+  void main() {
+    vec4 s = texture2D(shape, at);
+    float x = texture2D(shape, at + vec2(texel, 0.0)).r - texture2D(shape, at - vec2(texel, 0.0)).r;
+    float y = texture2D(shape, at + vec2(0.0, texel)).r - texture2D(shape, at - vec2(0.0, texel)).r;
+    vec3 n = normalize(vec3(-x, -y, 4.0 * texel * reach));
+    gl_FragColor = vec4(s.r, n.xy, s.g);
+  }
+`;
+
+/** red: sun. green: open sky. blue: glow of the pools. alpha: how deep in a hole. */
+const LIGHT = `
+  varying vec2 at;
+  uniform sampler2D shape;
+  uniform sampler2D facing;
+  uniform float reach;
+  uniform float texel;
+  uniform vec3 sun;
+  float tallAt(vec2 off) { return textureLod(shape, at + off / (2.0 * reach), 0.0).a; }
+  void main() {
+    vec4 s = textureLod(shape, at, 0.0);
+    vec2 slope = textureLod(facing, at, 0.0).yz;
+    vec3 n = vec3(slope, sqrt(max(1.0 - dot(slope, slope), 0.0)));
+    float step_ = 2.0 * reach * texel;
+    vec2 way = normalize(sun.xy);
+    float rise = sun.z / length(sun.xy), lit = 1.0, t = step_ * 1.5;
+    for (int i = 0; i < 44; i++) {
+      lit = min(lit, 0.5 + (s.r + 0.01 + t * rise - tallAt(way * t)) / (t * 0.11 + 0.01));
+      t += max(step_, t * 0.12);
+    }
+    float open = 0.0;
+    for (int i = 0; i < 9; i++) {
+      float a = (float(i) + 0.35) * 0.6981317, most = 0.0, far_ = step_ * 1.5;
+      vec2 d = vec2(cos(a), sin(a));
+      for (int k = 0; k < 6; k++) {
+        most = max(most, (tallAt(d * far_) - s.r - 0.01) / far_);
+        far_ = far_ * 2.1 + step_;
+      }
+      open += 1.0 - most / sqrt(1.0 + most * most);
+    }
+    // The pools light what faces them
+    float e = max(0.25, step_ * 2.0) / (2.0 * reach);
+    vec2 to = vec2(textureLod(shape, at + vec2(e, 0.0), 0.0).g - textureLod(shape, at - vec2(e, 0.0), 0.0).g, textureLod(shape, at + vec2(0.0, e), 0.0).g - textureLod(shape, at - vec2(0.0, e), 0.0).g);
+    vec3 toward = normalize(vec3(-to / max(length(to), 1e-4), 0.30));
+    float near_ = max(s.g, 0.0);
+    float glow = (0.22 + 0.78 * max(dot(n, toward), 0.0)) / (1.0 + near_ * near_ * 0.55) * (1.0 - 0.75 * s.b * smoothstep(0.0, 1.5, near_));
+    gl_FragColor = vec4(smoothstep(0.0, 1.0, lit), open / 9.0, glow, s.b);
+  }
+`;
+
+/** Cheese close up, a square that repeats: which way it faces, its bumps, and its pores. */
+const DETAIL = `
+  varying vec2 at;
+  uniform float texel;
+  float hash_(vec2 p, float n) { p = mod(p, n); vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float smooth_(vec2 p, float n) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash_(i, n), hash_(i + vec2(1.0, 0.0), n), f.x), mix(hash_(i + vec2(0.0, 1.0), n), hash_(i + vec2(1.0, 1.0), n), f.x), f.y);
+  }
+  /** Round pits of all sizes. */
+  float pits(vec2 p, float n, float amount) {
+    vec2 i = floor(p), f = fract(p);
+    float deep = 0.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec2 c = vec2(float(x), float(y)), id = i + c;
+      if (hash_(id + 3.0, n) > amount) continue;
+      float r = mix(0.08, 0.40, pow(hash_(id + 11.0, n), 2.5));
+      vec2 o = c + 0.5 + (vec2(hash_(id + 5.0, n), hash_(id + 7.0, n)) - 0.5) * 0.7 - f;
+      deep = max(deep, (1.0 - smoothstep(0.72, 1.0, length(o) / r)) * (0.5 + r));
+    }
+    return deep;
+  }
+  vec2 heightAt(vec2 p) {
+    float h = smooth_(p * 6.0, 6.0) * 0.30 + smooth_(p * 13.0 + 3.0, 13.0) * 0.24 + smooth_(p * 29.0, 29.0) * 0.16;
+    h += smooth_(p * 61.0, 61.0) * 0.10 + smooth_(p * 127.0, 127.0) * 0.07 + smooth_(p * 256.0, 256.0) * 0.045;
+    float hole = max(max(pits(p * 9.0, 9.0, 0.34), pits(p * 23.0 + 5.0, 23.0, 0.40) * 0.6), pits(p * 57.0, 57.0, 0.42) * 0.32);
+    return vec2(h - hole * 0.55, hole);
+  }
+  void main() {
+    vec2 c = heightAt(at);
+    float x = heightAt(at + vec2(texel, 0.0)).x - heightAt(at - vec2(texel, 0.0)).x;
+    float y = heightAt(at + vec2(0.0, texel)).x - heightAt(at - vec2(0.0, texel)).x;
+    vec3 n = normalize(vec3(-x, -y, texel * 26.0));
+    gl_FragColor = vec4(n.xy * 0.5 + 0.5, clamp(c.x * 0.9 + 0.2, 0.0, 1.0), clamp(c.y * 1.3, 0.0, 1.0));
+  }
+`;
+
+/** Cheese in the light of this place. Ground and stones share it. */
+export const CHEESE_GLSL = `
+  const vec3 SUNLIGHT = vec3(1.50, 1.20, 0.90);
+
+  float shine(vec3 n, vec3 v, vec3 l, float rough) {
+    vec3 h = normalize(v + l);
+    float a = rough * rough, a2 = a * a, nh = max(dot(n, h), 0.0), nl = max(dot(n, l), 0.0), nv = max(dot(n, v), 0.02);
+    float d = nh * nh * (a2 - 1.0) + 1.0, k = (rough + 1.0) * (rough + 1.0) * 0.125;
+    return a2 / (3.14159 * d * d) * 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)) * (0.045 + 0.955 * pow(1.0 - max(dot(v, h), 0.0), 5.0)) * nl;
+  }
+
+  /** @param lit sun, open sky and glow of the pools that reach here. */
+  vec3 cheese(vec3 base, vec3 n, vec3 v, vec3 lit, float rough) {
+    float facing = dot(n, sunDirection);
+    vec3 c = base * SUNLIGHT * max(facing, 0.0) * lit.x * 0.3183 * 1.9;
+    // Light goes into cheese and comes out again a little farther on, redder
+    c += base * vec3(1.0, 0.30, 0.03) * SUNLIGHT * max((facing + 0.45) / 1.45, 0.0) * mix(lit.x, sqrt(lit.x), 0.8) * 0.16;
+    c += base * mix(vec3(0.12, 0.05, 0.07), vec3(0.20, 0.14, 0.36), 0.5 + 0.5 * n.z) * lit.y * 1.25;
+    c += base * vec3(1.05, 0.40, 0.045) * lit.z;
+    c += SUNLIGHT * shine(n, v, sunDirection, rough) * lit.x;
+    // The sky, faintly mirrored in the wax
+    float edge = pow(1.0 - max(dot(n, v), 0.0), 5.0);
+    c += haze(reflect(-v, n)) * (0.03 + 0.55 * edge) * lit.y * (1.0 - rough);
+    return c;
+  }
+
+  /** The lamps on the masts, and strips of light along the field's walls in the colors of each end. */
+  vec3 fieldLight(vec2 p) {
+    vec2 far_ = max(abs(p) - vec2(2.6, 2.2), 0.0);
+    vec3 c = vec3(1.0, 0.74, 0.46) * 0.32 * exp(-dot(far_, far_) / 7.0);
+    vec2 off = abs(p) - vec2(1.86);
+    float from = length(max(off, 0.0));
+    vec3 end = p.x < 0.0 ? vec3(1.0, 0.055, 0.045) : vec3(0.04, 0.20, 1.0);
+    // And what falls out of the store's windows
+    vec2 shop = p - vec2(${number(SHOP.x + 2.9 * Math.cos(SHOP.turn))}, ${number(SHOP.y + 2.9 * Math.sin(SHOP.turn))});
+    c += vec3(1.0, 0.60, 0.30) * 0.75 * exp(-dot(shop, shop) / 5.0);
+    return c + 0.011 / (0.016 + from * from) * mix(vec3(0.55, 0.30, 0.08), end, smoothstep(-0.25, 0.25, off.x - off.y)) * exp(-from * 0.9);
+  }
+`;
+
+const GROUND_FRAGMENT = `
+  uniform float time;
+  uniform sampler2D nearFacing;
+  uniform sampler2D nearLight;
+  uniform sampler2D farFacing;
+  uniform sampler2D farLight;
+  uniform sampler2D detail;
+  uniform sampler2D fieldShadow;
+  uniform mat4 fieldShadowMatrix;
+  uniform float fieldShadowOn;
+  varying vec3 vPlace;
+  varying vec3 vWorld;
+  varying vec3 vEye;
+  #include <packing>
+  ${HEAVEN_GLSL}
+  ${CHEESE_GLSL}
+
+  /** Smooth lumps out of the same picture: its pits filled in. (coarse: how far apart two pixels are, m.) */
+  float flow(vec2 p, float coarse) {
+    vec4 s = textureLod(detail, p, max(3.0 + log2(coarse * 80.0), 1.3));
+    return clamp((s.b + s.a * 0.38 - 0.30) * 1.7, 0.0, 1.0);
+  }
+
+  float shadowOfField() {
+    if (fieldShadowOn < 0.5) return 1.0;
+    vec3 s = (fieldShadowMatrix * vec4(vWorld, 1.0)).xyz;
+    vec2 edge = min(s.xy, 1.0 - s.xy);
+    if (min(edge.x, edge.y) <= 0.0 || s.z > 1.0) return 1.0;
+    float sum = 0.0;
+    for (int i = 0; i < 9; i++) {
+      vec2 o = (vec2(float(i % 3), float(i / 3)) - 1.0) * 0.0022;
+      sum += step(s.z - 0.002, unpackRGBAToDepth(textureLod(fieldShadow, s.xy + o, 0.0)));
+    }
+    return mix(1.0, sum / 9.0, smoothstep(0.0, 0.06, min(edge.x, edge.y)));
+  }
+
+  void main() {
+    vec2 p = vPlace.xy;
+    vec3 way = vPlace - vEye;
+    float dist = length(way);
+    vec3 v = -way / dist;
+    // The sharp picture near the field, the coarse one farther out
+    float far_ = smoothstep(${number(NEAR - 2.5)}, ${number(NEAR - 0.6)}, max(abs(p.x), abs(p.y)));
+    vec4 facing = mix(texture2D(nearFacing, p / ${number(2 * NEAR)} + 0.5), texture2D(farFacing, p / ${number(
+      2 * FAR
+    )} + 0.5), far_);
+    vec4 light = mix(texture2D(nearLight, p / ${number(2 * NEAR)} + 0.5), texture2D(farLight, p / ${number(
+      2 * FAR
+    )} + 0.5), far_);
+
+    // The same square of cheese three times over, at sizes that never line up
+    vec4 fine = texture2D(detail, p * 0.83), mid = texture2D(detail, mat2(0.866, 0.5, -0.5, 0.866) * p * 0.236 + 0.3);
+    vec4 wide = texture2D(detail, mat2(0.5, 0.866, -0.866, 0.5) * p * 0.057 + 0.7);
+    float soft = 1.0 - smoothstep(6.0, 26.0, dist), pool = facing.a;
+    vec2 slope = facing.yz;
+    // Seen from above it would be drawn out on a steep side: look at that from the front
+    vec3 gx = dFdx(vPlace), gy = dFdy(vPlace);
+    float coarse = max(length(gx.xy), length(gy.xy)), steep = smoothstep(0.25, 0.50, length(slope));
+    if (steep > 0.0) {
+      vec2 w = pow(abs(slope), vec2(3.0));
+      w /= w.x + w.y;
+      fine = mix(fine, textureGrad(detail, vPlace.yz * 0.83, gx.yz * 0.83, gy.yz * 0.83) * w.x + textureGrad(detail, vPlace.xz * 0.83, gx.xz * 0.83, gy.xz * 0.83) * w.y, steep);
+      mid = mix(mid, textureGrad(detail, vPlace.yz * 0.236, gx.yz * 0.236, gy.yz * 0.236) * w.x + textureGrad(detail, vPlace.xz * 0.236, gx.xz * 0.236, gy.xz * 0.236) * w.y, steep);
+    }
+    vec2 bumps = (fine.xy * 2.0 - 1.0) * 0.62 * soft + (mid.xy * 2.0 - 1.0) * 0.50 + (wide.xy * 2.0 - 1.0) * 0.16;
+    vec3 n = vec3(slope, sqrt(max(1.0 - dot(slope, slope), 0.02)));
+    n = normalize(n + vec3(bumps, 0.0) * (1.0 - 0.6 * light.a) * smoothstep(-0.1, 0.3, pool));
+
+    float aged = smoothstep(0.30, 0.72, wide.b * 0.65 + mid.b * 0.35);
+    vec3 base = mix(vec3(0.80, 0.42, 0.045), vec3(0.93, 0.65, 0.18), aged);
+    base = mix(base, vec3(0.95, 0.76, 0.34), smoothstep(0.80, 0.99, n.z) * 0.30 * mid.b);
+    base *= 0.66 + 0.55 * mix(0.55, fine.b, soft) * (0.7 + 0.5 * mid.b);
+    float pores = max(fine.a * soft, mid.a * 0.85);
+    base = mix(base, base * vec3(0.55, 0.36, 0.20), pores);
+    base = mix(base, vec3(0.62, 0.20, 0.010), light.a * 0.80);
+    // It has run, and is still wet, by the pools
+    float wet = 1.0 - smoothstep(0.0, 1.1, pool + 0.35 * (mid.b - 0.5));
+    base = mix(base, vec3(0.93, 0.42, 0.035), wet * 0.75);
+    // Farther away its bumps are smaller than a pixel: duller, or it would glitter
+    float rough = mix(mix(mix(0.50, 0.40, mid.b), 0.80, smoothstep(1.5, 9.0, dist)), 0.20, wet);
+
+    float breath = 0.88 + 0.12 * sin(time * 0.9 + p.x * 0.35) * sin(time * 0.53 + p.y * 0.3);
+    vec3 lit = vec3(light.r * shadowOfField(), light.g * (1.0 - 0.45 * pores), light.b * breath * (1.0 - 0.4 * pores));
+    vec3 c = cheese(base, n, v, lit, rough) + base * fieldLight(p) * light.g;
+
+    if (pool < 0.10) {
+      // Molten: slow currents carry a skin that cools, tears open and glows
+      vec2 drift = vec2(time * 0.010, -time * 0.007);
+      vec2 bend = vec2(flow(p * 0.045 + drift, coarse), flow(mat2(0.6, 0.8, -0.8, 0.6) * p * 0.061 - drift * 1.6 + 0.35, coarse)) - 0.5;
+      float s = flow(mat2(0.9, 0.44, -0.44, 0.9) * p * vec2(0.050, 0.085) + bend * 0.32 + drift * 0.8, coarse);
+      float t = flow(p * vec2(0.13, 0.10) + bend * 0.45 - drift * 0.5 + 0.6, coarse);
+      float skin = smoothstep(0.36, 0.66, s * 0.7 + t * 0.3);
+      float crack = pow(1.0 - abs(2.0 * smoothstep(0.34, 0.70, t) - 1.0), 5.0);
+      float hot = clamp((1.0 - skin) * 0.85 + crack * 0.5, 0.0, 1.0) * breath;
+      vec3 m = normalize(vec3(bend * mix(0.25, 0.7, skin) + vec2(s - 0.5, t - 0.5) * 0.35 * skin, 1.0));
+      vec3 melt = mix(vec3(1.05, 0.38, 0.022), vec3(2.15, 1.02, 0.115), hot * hot * (3.0 - 2.0 * hot));
+      vec3 r = reflect(-v, m);
+      r.z = abs(r.z);
+      float edge = 0.04 + 0.96 * pow(1.0 - max(dot(m, v), 0.0), 5.0);
+      melt = mix(melt, min(heaven(vPlace, r, 3.0), vec3(3.0)), edge * 0.85);
+      melt += SUNLIGHT * shine(m, v, sunDirection, 0.13) * light.r;
+      // White hot where it touches the bank
+      melt += vec3(1.3, 0.62, 0.09) * exp(-pow((pool + 0.02) / 0.05, 2.0));
+      c = mix(melt, c, smoothstep(-0.02, 0.06, pool));
+    }
+
+    c = mix(c, haze(-v), (1.0 - exp(-max(dist - 14.0, 0.0) / 150.0)) * 0.62);
+    gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+export type GroundQuality = {
+  /** Dots across the picture of what is near, and of the rest. */
+  near: number;
+  far: number;
+  /** How many corners around, and how much closer each ring of them is than the one outside it. */
+  around: number;
+  rings: number;
+};
+
+export default class Ground {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** For whatever else is made of cheese, or stands on it. */
+  readonly uniforms: Record<string, THREE.IUniform>;
+  private kept: THREE.WebGLRenderTarget[] = [];
+
+  /** @param stones What stands on it: x, y, radius, height (m). */
+  constructor(renderer: THREE.WebGLRenderer, heaven: Heaven, quality: GroundQuality, stones: THREE.Vector4[]) {
+    const near = this.work(renderer, quality.near, NEAR, stones);
+    const far = this.work(renderer, quality.far, FAR, stones);
+    this.uniforms = {
+      ...heaven.uniforms,
+      time: { value: 0 },
+      nearFacing: { value: near.facing.texture },
+      nearLight: { value: near.light.texture },
+      farFacing: { value: far.facing.texture },
+      farLight: { value: far.light.texture },
+      detail: { value: this.detail(renderer).texture },
+      fieldShadow: { value: null },
+      fieldShadowMatrix: { value: new THREE.Matrix4() },
+      fieldShadowOn: { value: 0 }
+    };
+    this.mesh = new THREE.Mesh(
+      makeRings(quality.around, quality.rings),
+      new THREE.ShaderMaterial({
+        fog: false,
+        uniforms: this.uniforms,
+        vertexShader: `
+          uniform sampler2D nearFacing;
+          uniform sampler2D farFacing;
+          varying vec3 vPlace;
+          varying vec3 vWorld;
+          varying vec3 vEye;
+          void main() {
+            vPlace = position;
+            float far_ = smoothstep(${number(NEAR - 2.5)}, ${number(
+              NEAR - 0.6
+            )}, max(abs(position.x), abs(position.y)));
+            vPlace.z = mix(
+              textureLod(nearFacing, position.xy / ${number(2 * NEAR)} + 0.5, 0.0).r,
+              textureLod(farFacing, position.xy / ${number(2 * FAR)} + 0.5, 0.0).r,
+              far_
+            );
+            vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+            vec4 world = modelMatrix * vec4(vPlace, 1.0);
+            vWorld = world.xyz;
+            gl_Position = projectionMatrix * viewMatrix * world;
+          }`,
+        fragmentShader: GROUND_FRAGMENT
+      })
+    );
+    // After everything that may hide it, before the sky
+    this.mesh.renderOrder = 900;
+    this.mesh.frustumCulled = false;
+  }
+
+  /** @param sun The light over the field, whose shadows reach past its walls. */
+  update(seconds: number, sun: THREE.DirectionalLight | null) {
+    this.uniforms.time.value = seconds;
+    const map = sun?.shadow.map?.texture ?? null;
+    this.uniforms.fieldShadow.value = map;
+    this.uniforms.fieldShadowOn.value = map === null ? 0 : 1;
+    if (sun !== null) this.uniforms.fieldShadowMatrix.value.copy(sun.shadow.matrix);
+  }
+
+  dispose() {
+    this.kept.forEach((target) => target.dispose());
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+
+  /** Works out the shape of a square of ground, and the light on it. */
+  private work(renderer: THREE.WebGLRenderer, size: number, reach: number, stones: THREE.Vector4[]) {
+    const list = Array.from({ length: MOST_STONES }, (_, i) => stones[i] ?? new THREE.Vector4(0, 0, 0, 0));
+    const exact = { type: THREE.HalfFloatType, depthBuffer: false };
+    const shape = draw(renderer, new THREE.WebGLRenderTarget(size, size, exact), SHAPE, { reach, stones: list });
+    const texel = 1 / size;
+    const facing = draw(renderer, new THREE.WebGLRenderTarget(size, size, exact), FACING, {
+      shape: shape.texture,
+      reach,
+      texel
+    });
+    const light = draw(
+      renderer,
+      new THREE.WebGLRenderTarget(size, size, {
+        depthBuffer: false,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        anisotropy: 4
+      }),
+      LIGHT,
+      { shape: shape.texture, facing: facing.texture, reach, texel, sun: SUN }
+    );
+    shape.dispose();
+    this.kept.push(facing, light);
+    return { facing, light };
+  }
+
+  private detail(renderer: THREE.WebGLRenderer) {
+    const target = draw(
+      renderer,
+      new THREE.WebGLRenderTarget(1024, 1024, {
+        depthBuffer: false,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy())
+      }),
+      DETAIL,
+      { texel: 1 / 1024 }
+    );
+    this.kept.push(target);
+    return target;
+  }
+}
+
+/** Runs a shader over a picture, in strips: one long job could make a slow graphics card give up. */
+function draw(
+  renderer: THREE.WebGLRenderer,
+  target: THREE.WebGLRenderTarget,
+  fragmentShader: string,
+  uniforms: Record<string, unknown>
+): THREE.WebGLRenderTarget {
+  const material = new THREE.ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader,
+    uniforms: Object.fromEntries(Object.entries(uniforms).map(([name, value]) => [name, { value }])),
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    blending: THREE.NoBlending
+  });
+  const STRIPS = 8;
+  const mipmaps = target.texture.generateMipmaps;
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  const scene = new THREE.Scene().add(quad);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const before = { target: renderer.getRenderTarget(), clear: renderer.autoClear };
+  renderer.autoClear = false;
+  target.scissorTest = true;
+  for (let i = 0; i < STRIPS; i++) {
+    target.scissor.set(0, Math.floor((i * target.height) / STRIPS), target.width, Math.ceil(target.height / STRIPS));
+    target.texture.generateMipmaps = mipmaps && i === STRIPS - 1;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.getContext().flush();
+  }
+  target.scissorTest = false;
+  renderer.setRenderTarget(before.target);
+  renderer.autoClear = before.clear;
+  quad.geometry.dispose();
+  material.dispose();
+  return target;
+}
+
+/** Rings of corners around the field, wider apart the farther out: near things need more of them. */
+function makeRings(around: number, rings: number): THREE.BufferGeometry {
+  const FROM = 1.3;
+  const position = new Float32Array((rings + 1) * around * 3);
+  const index: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const r = FROM * Math.pow((FAR - 1) / FROM, i / rings);
+    for (let j = 0; j < around; j++) {
+      const a = ((j + (i % 2) / 2) / around) * Math.PI * 2;
+      position.set([r * Math.cos(a), r * Math.sin(a), 0], (i * around + j) * 3);
+      if (i === rings) continue;
+      const [here, next] = [i * around + j, i * around + ((j + 1) % around)];
+      if (i % 2 === 0) index.push(here, here + around, next, next, here + around, next + around);
+      else index.push(here, here + around, next + around, here, next + around, next);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
+  geometry.setIndex(index);
+  return geometry;
+}

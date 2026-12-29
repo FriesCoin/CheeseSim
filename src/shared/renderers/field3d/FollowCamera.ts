@@ -55,8 +55,8 @@ export default class FollowCamera {
     const eye = new THREE.Vector3();
     const at = new THREE.Vector3();
     if (index === BEHIND_ROBOT) {
-      eye.copy(place).addScaledVector(ahead, -1.55).setY(1.15);
-      at.copy(place).addScaledVector(ahead, 0.35).setY(0.2);
+      eye.copy(place).addScaledVector(ahead, -1.6).setY(1.05);
+      at.copy(place).addScaledVector(ahead, 0.35).setY(0.36);
     } else if (index === FROM_ABOVE) {
       // The whole field fits; it leans a little toward the robot, if there is room for that beside a dashboard
       at.copy(place).multiplyScalar(0.12).setY(0);
@@ -71,7 +71,7 @@ export default class FollowCamera {
       at.set(wall * 0.55, 0.35, wall * right);
     } else {
       // Beside the audience, sliding along with the action and closing in on it
-      at.copy(place).multiplyScalar(0.6).setY(0.5);
+      at.copy(place).multiplyScalar(0.6).setY(0.72);
       eye.set(place.x * 0.45, 2.1, -4.3 + place.z * 0.2);
     }
 

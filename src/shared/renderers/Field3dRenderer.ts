@@ -10,7 +10,6 @@ import type { Pose3d } from "../geometry";
 import type { LiveScore } from "../physics/FieldScore";
 import Field3dRendererImpl from "./Field3dRendererImpl";
 import MatchHud from "./MatchHud";
-import FieldLook from "./field3d/look/FieldLook";
 
 /** What the 3D field draws. Poses are in the field model's own frame (GamePresets.simToLogTranslation). */
 export type Field3dCommand = {
@@ -52,7 +51,6 @@ export default class Field3dRenderer {
   private alert: HTMLElement;
   private spinner: HTMLElement;
   private engine: Field3dRendererImpl | null = null;
-  private look: FieldLook | null = null;
   private mode: GraphicsMode | null = null;
   private hud: MatchHud;
   /** A saved view, until there is an engine to give it to. */
@@ -103,22 +101,13 @@ export default class Field3dRenderer {
     canvas.className = this.canvas.className;
     this.canvas.replaceWith(canvas);
     this.canvas = canvas;
-    const engine = new Field3dRendererImpl(mode, canvas, this.container, this.alert, this.spinner);
-    this.engine = engine;
-    this.look = new FieldLook(mode, {
-      scene: engine.scene,
-      renderer: engine.renderer,
-      camera: engine.camera,
-      zUp: engine.wpilibCoordinateGroup,
-      fieldId: () => engine.lastFieldId
-    });
-    if (camera !== null) engine.restoreState(camera);
+    this.engine = new Field3dRendererImpl(mode, canvas, this.container, this.alert, this.spinner);
+    if (camera !== null) this.engine.restoreState(camera);
   }
 
   render(command: Field3dCommand) {
     if (window.preferences === null) return;
     this.useMode(window.preferences.graphics);
-    this.look?.update();
     this.engine?.render(command);
     this.hud.update(command.score);
   }

@@ -15,8 +15,10 @@ import {
 } from "../../../geometry";
 import type { Field3dRobot } from "../../Field3dRenderer";
 import { applyAprilTagPlate, isAprilTagPlate } from "../FtcFieldDetail";
-import ObjectManager, { SHADOW_ONLY } from "../ObjectManager";
+import ObjectManager from "../ObjectManager";
 import ResizableInstancedMesh from "../ResizableInstancedMesh";
+import { dressSurfaces } from "../surfaces";
+import { PackedMesh, unpackMesh } from "../workers/pack";
 
 /** Draws a robot model (or a HIVE bar) and its moving parts. */
 export default class RobotManager extends ObjectManager<Field3dRobot> {
@@ -33,14 +35,12 @@ export default class RobotManager extends ObjectManager<Field3dRobot> {
 
   constructor(
     root: THREE.Object3D,
-    materialSpecular: THREE.Color,
-    materialShininess: number,
     mode: GraphicsMode,
     requestRender: () => void,
     private loadingStart: () => void,
     private loadingEnd: () => void
   ) {
-    super(root, materialSpecular, materialShininess, mode, requestRender);
+    super(root, mode, requestRender);
   }
 
   dispose(): void {
@@ -78,22 +78,16 @@ export default class RobotManager extends ObjectManager<Field3dRobot> {
         this.isLoading = true;
         WorkerManager.request("../bundles/loadRobot.js", {
           robotConfig: robotConfig,
-          mode: this.mode,
-          materialSpecular: this.materialSpecular.toArray(),
-          materialShininess: this.materialShininess
-        }).then((result: THREE.MeshJSON[][]) => {
+          mode: this.mode
+        }).then((result: PackedMesh[][]) => {
           if (loadingCounter !== this.loadingCounter) return; // Another model was chosen
-          const loader = new THREE.ObjectLoader();
-          this.meshes = result.map((scene) => {
-            const meshes = scene.map((json) => loader.parse(json) as THREE.Mesh);
+          this.meshes = result.map((packed) => {
+            const model = new THREE.Group().add(...packed.map(unpackMesh));
+            dressSurfaces(model, this.mode, "robot");
+            const meshes = [...model.children] as THREE.Mesh[];
             // Real AprilTags on any tag plates (shared material, so every instance gets them)
             meshes.filter(isAprilTagPlate).forEach((mesh) => applyAprilTagPlate(mesh, this.mode));
-            const stand = meshes.some((mesh) => mesh.name === SHADOW_ONLY);
-            return new ResizableInstancedMesh(
-              this.root,
-              meshes,
-              meshes.map((mesh) => !stand || mesh.name === SHADOW_ONLY)
-            );
+            return new ResizableInstancedMesh(this.root, meshes);
           });
           this.requestRender();
           this.loadingEnd();

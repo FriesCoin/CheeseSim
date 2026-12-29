@@ -1,0 +1,242 @@
+// Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
+
+/**
+ * Light around the field: a mast on each corner with a lamp that shines on it, strings of bulbs between them, and a strip along
+ * the foot of each wall. The ends are red and blue, like the alliance that stands there. Z up, field center at the origin.
+ */
+
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { GROUND_Z } from "./layout";
+
+const POST_X = 4.9;
+const POST_Y = 3.7;
+const HIGH = 2.95;
+/** Where the strings of bulbs are tied. */
+const TIE = 2.55;
+/** How far the middle of a string hangs, per meter of its length. */
+const SAG = 0.055;
+const BULBS_PER_METER = 1.9;
+/** The strips lie just outside the field's walls (m from the middle). */
+const STRIP = 1.905;
+
+const END = { red: new THREE.Color(3.3, 0.14, 0.09), blue: new THREE.Color(0.1, 0.5, 3.6) };
+const BULB = new THREE.Color(9.0, 4.9, 1.75);
+const SIDE = new THREE.Color(1.5, 0.8, 0.22);
+
+/** What FloorMirror still shows when it is hidden here, because it is between the camera and the field. */
+export const LAMP_SIDE = "side with lamps";
+
+function sagPoint(a: THREE.Vector3, b: THREE.Vector3, t: number): THREE.Vector3 {
+  const p = new THREE.Vector3().lerpVectors(a, b, t);
+  p.z -= SAG * a.distanceTo(b) * 4 * t * (1 - t);
+  return p;
+}
+
+function rod(from: THREE.Vector3, to: THREE.Vector3, radius: number, sides = 6): THREE.BufferGeometry {
+  const along = to.clone().sub(from);
+  const geometry = new THREE.CylinderGeometry(radius, radius, along.length(), sides, 1, true);
+  geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize()));
+  const middle = from.clone().add(to).multiplyScalar(0.5);
+  return geometry.translate(middle.x, middle.y, middle.z);
+}
+
+/** One side: its mast and string, hidden while the camera is out past it so they never block the view. */
+type Side = { group: THREE.Group; normal: THREE.Vector2; reach: number };
+
+export default class Lamps {
+  readonly group = new THREE.Group();
+  private sides: Side[] = [];
+  private camera = new THREE.Vector3();
+  private time = { value: 0 };
+
+  constructor() {
+    const metal = new THREE.MeshStandardMaterial({ color: 0x8d8f9c, metalness: 0.9, roughness: 0.38 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x15141c, metalness: 0.4, roughness: 0.5 });
+    const glowing = (color: THREE.Color) => new THREE.MeshBasicMaterial({ color, fog: false });
+    const looks = {
+      metal,
+      dark,
+      bulb: glowing(BULB),
+      red: glowing(END.red.clone().multiplyScalar(0.8)),
+      blue: glowing(END.blue.clone().multiplyScalar(0.8))
+    };
+    const [x, y] = [POST_X, POST_Y];
+    this.addSide(new THREE.Vector2(0, -1), [-x, -y], [x, -y], looks);
+    this.addSide(new THREE.Vector2(1, 0), [x, -y], [x, y], looks);
+    this.addSide(new THREE.Vector2(0, 1), [x, y], [-x, y], looks);
+    this.addSide(new THREE.Vector2(-1, 0), [-x, y], [-x, -y], looks);
+
+    // Strips along the walls
+    const strip = (long: number, turned: boolean, at: [number, number], material: THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(turned ? 0.012 : long, turned ? long : 0.012, 0.01), material);
+      mesh.position.set(at[0], at[1], GROUND_Z + 0.012);
+      this.group.add(mesh);
+    };
+    const side = glowing(SIDE);
+    strip(2 * STRIP, false, [0, -STRIP], side);
+    strip(2 * STRIP, false, [0, STRIP], side);
+    strip(2 * STRIP, true, [-STRIP, 0], looks.red);
+    strip(2 * STRIP, true, [STRIP, 0], looks.blue);
+  }
+
+  /** Hides the sides between the camera and the field. */
+  update(seconds: number, camera: THREE.Camera) {
+    this.time.value = seconds;
+    camera.getWorldPosition(this.camera);
+    this.group.worldToLocal(this.camera);
+    for (const { group, normal, reach } of this.sides) {
+      group.visible = this.camera.x * normal.x + this.camera.y * normal.y < reach - 1;
+    }
+  }
+
+  private addSide(
+    normal: THREE.Vector2,
+    from: [number, number],
+    to: [number, number],
+    looks: Record<"metal" | "dark" | "bulb" | "red" | "blue", THREE.Material>
+  ) {
+    const group = new THREE.Group();
+    group.name = LAMP_SIDE;
+    const end = from[0] < 0 ? looks.red : looks.blue;
+    const color = from[0] < 0 ? END.red : END.blue;
+
+    // The mast: three rods with braces between them
+    const metal: THREE.BufferGeometry[] = [];
+    const dark: THREE.BufferGeometry[] = [];
+    const feet = [0, 1, 2].map((i) => {
+      const a = Math.atan2(-from[1], -from[0]) + ((i + 0.5) / 3) * Math.PI * 2;
+      return new THREE.Vector3(from[0] + 0.095 * Math.cos(a), from[1] + 0.095 * Math.sin(a), 0);
+    });
+    const up = (p: THREE.Vector3, z: number) => p.clone().setZ(z);
+    const STEPS = 11;
+    feet.forEach((foot, i) => {
+      const next = feet[(i + 1) % 3];
+      metal.push(rod(up(foot, GROUND_Z), up(foot, HIGH), 0.013, 8));
+      for (let k = 0; k < STEPS; k++) {
+        const [a, b] = [0.1 + (k / STEPS) * (HIGH - 0.15), 0.1 + ((k + 1) / STEPS) * (HIGH - 0.15)];
+        metal.push(rod(up(k % 2 ? next : foot, a), up(k % 2 ? foot : next, b), 0.0055, 5));
+      }
+    });
+    dark.push(new THREE.CylinderGeometry(0.21, 0.24, 0.05, 28).rotateX(Math.PI / 2).translate(from[0], from[1], 0));
+    dark.push(
+      new THREE.CylinderGeometry(0.115, 0.115, 0.03, 20).rotateX(Math.PI / 2).translate(from[0], from[1], HIGH)
+    );
+
+    // The lamp on top looks at the middle of the field
+    const head = new THREE.Vector3(from[0], from[1], HIGH + 0.1);
+    const aim = new THREE.Vector3(from[0] * 0.1, from[1] * 0.1, 0.25).sub(head).normalize();
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim);
+    const place = (geometry: THREE.BufferGeometry, along: number) =>
+      geometry.translate(0, along, 0).applyQuaternion(turn).translate(head.x, head.y, head.z);
+    dark.push(place(new THREE.CylinderGeometry(0.105, 0.075, 0.2, 24), 0));
+    dark.push(place(new THREE.CylinderGeometry(0.118, 0.118, 0.035, 24, 1, true), 0.11));
+    const add = (parts: THREE.BufferGeometry[], material: THREE.Material) => {
+      const mesh = new THREE.Mesh(
+        mergeGeometries(parts.map((g) => (g.index === null ? g : g.toNonIndexed())))!,
+        material
+      );
+      parts.forEach((g) => g.dispose());
+      group.add(mesh);
+      return mesh;
+    };
+    add(
+      [place(new THREE.CircleGeometry(0.095, 24).rotateX(-Math.PI / 2), 0.115)],
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 6, 5), side: THREE.DoubleSide, fog: false })
+    );
+    // A strip in the alliance's color runs up the inside of the mast
+    add(
+      [
+        new THREE.CylinderGeometry(0.011, 0.011, HIGH - 0.35, 8)
+          .rotateX(Math.PI / 2)
+          .translate(from[0], from[1], HIGH / 2 + 0.02)
+      ],
+      end
+    );
+    group.add(this.beam(head.clone().addScaledVector(aim, 0.13), aim, color));
+
+    // The string of bulbs
+    const wire: THREE.Vector3[] = [];
+    const bulbs: THREE.BufferGeometry[] = [];
+    const a = new THREE.Vector3(...from, TIE);
+    const b = new THREE.Vector3(...to, TIE);
+    const count = Math.round(a.distanceTo(b) * BULBS_PER_METER);
+    for (let k = 0; k < count; k++) {
+      const p = sagPoint(a, b, k / count);
+      wire.push(p, sagPoint(a, b, (k + 1) / count));
+      if (k === 0) continue;
+      dark.push(new THREE.CylinderGeometry(0.01, 0.013, 0.03, 8).rotateX(Math.PI / 2).translate(p.x, p.y, p.z - 0.014));
+      bulbs.push(new THREE.SphereGeometry(0.021, 10, 8).scale(1, 1, 1.2).translate(p.x, p.y, p.z - 0.05));
+    }
+    group.add(
+      new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints(wire),
+        new THREE.LineBasicMaterial({ color: 0x0c0914 })
+      )
+    );
+    add(bulbs, looks.bulb);
+    add(metal, looks.metal);
+    add(dark, looks.dark);
+
+    this.group.add(group);
+    this.sides.push({ group, normal, reach: Math.abs(normal.x) > 0 ? POST_X : POST_Y });
+  }
+
+  /** The lamp's light in the dusty air: brightest at the lamp, gone before it reaches the floor. */
+  private beam(from: THREE.Vector3, aim: THREE.Vector3, color: THREE.Color): THREE.Mesh {
+    const LONG = 3.9;
+    const geometry = new THREE.CylinderGeometry(0.95, 0.085, LONG, 40, 12, true).translate(0, LONG / 2, 0);
+    geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim));
+    geometry.translate(from.x, from.y, from.z);
+    const tint = color
+      .clone()
+      .multiplyScalar(0.1)
+      .add(new THREE.Color(0.95, 0.8, 0.62));
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { time: this.time, tint: { value: tint }, start: { value: from }, aim: { value: aim } },
+        vertexShader: `
+          varying vec3 vSeen;
+          varying vec3 vOut;
+          varying vec3 vAt;
+          void main() {
+            vec4 seen = modelViewMatrix * vec4(position, 1.0);
+            vSeen = seen.xyz;
+            vOut = normalMatrix * normal;
+            vAt = position;
+            gl_Position = projectionMatrix * seen;
+          }`,
+        fragmentShader: `
+          uniform float time;
+          uniform vec3 tint;
+          uniform vec3 start;
+          uniform vec3 aim;
+          varying vec3 vSeen;
+          varying vec3 vOut;
+          varying vec3 vAt;
+          void main() {
+            float along = dot(vAt - start, aim) / ${LONG.toFixed(2)};
+            // Through the middle you look through more of it than at the edge
+            float thick = pow(abs(dot(normalize(vOut), normalize(vSeen))), 2.2);
+            float drift = 0.80 + 0.20 * sin(vAt.x * 5.0 + time * 0.5) * sin(vAt.y * 4.0 - time * 0.4) * sin(vAt.z * 6.0 + time * 0.3);
+            float show = thick * drift * pow(clamp(1.0 - along, 0.0, 1.0), 2.4) * 0.17 / (0.35 + along * 2.4) * smoothstep(0.6, 2.2, -vSeen.z);
+            gl_FragColor = vec4(tint * show, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`
+      })
+    );
+    mesh.renderOrder = 7;
+    return mesh;
+  }
+}

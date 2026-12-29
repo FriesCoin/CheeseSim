@@ -20,6 +20,7 @@
     "test:match": "rolldown test/sim/matchTests.ts --file bundles/test-match.mjs --format esm --platform node --log-level warn && node bundles/test-match.mjs",
     "test:cad": "rolldown test/robotsim/cadParts.test.ts --file bundles/test-cad.mjs --format esm --platform node --log-level warn && node bundles/test-cad.mjs",
     "test:robotsim": "rolldown test/robotsim/run.ts --file bundles/test-robotsim.mjs --format esm --platform node --log-level warn && node bundles/test-robotsim.mjs",
+    "paint:world": "electron tools/world/paint.cjs",
     "format": "prettier --write .",
     "check-format": "prettier --check .",
     "build": "npm run compile && node getLicenses.mjs && electron-builder build"

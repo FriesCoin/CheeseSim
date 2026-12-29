@@ -10,30 +10,54 @@ import WorkerManager from "../../hub/WorkerManager";
 import { CheeseScopeAssets, Config3dField, DRAWN_FIELD } from "../CheeseScopeAssets";
 import type { GraphicsMode } from "../Preferences";
 import { rotation3dToQuaternion, rotationSequenceToQuaternion } from "../geometry";
-import { themeColor } from "../themeColors";
 import { checkArrayType, clampValue } from "../util";
 import { Field3dCommand, Field3dObject, Field3dRobot } from "./Field3dRenderer";
 import { makeBiobuzzField, makeBiobuzzPieces, makeHiveBar } from "./field3d/BiobuzzField";
 import FollowCamera, { isFollowCamera } from "./field3d/FollowCamera";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
-import MoonArena from "./field3d/MoonArena";
 import ObjectManager from "./field3d/ObjectManager";
-import Sharpness from "./field3d/Sharpness";
 import disposeObject from "./field3d/disposeObject";
+import { FINE } from "./field3d/layers";
 import FloorMirror from "./field3d/look/FloorMirror";
+import Pace from "./field3d/look/Pace";
+import Picture from "./field3d/look/Picture";
+import Tiles from "./field3d/look/Tiles";
+import { loadFilm } from "./field3d/look/film";
+import { addLights } from "./field3d/look/lights";
 import BotManager from "./field3d/objectManagers/BotManager";
 import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
 import GhostManager from "./field3d/objectManagers/GhostManager";
 import HiveManager from "./field3d/objectManagers/HiveManager";
 import RobotManager from "./field3d/objectManagers/RobotManager";
 import TrajectoryManager from "./field3d/objectManagers/TrajectoryManager";
-import { dressSurfaces, takeSurroundings } from "./field3d/surfaces";
+import { dressSurfaces, takeSurroundings, turnSurroundings } from "./field3d/surfaces";
+import type { PackedField } from "./field3d/workers/loadField";
+import { PackedMesh, unpackMesh } from "./field3d/workers/pack";
+import World from "./field3d/world/World";
+import { HAZE } from "./field3d/world/heaven";
 
 const IN = 0.0254;
 const GRID_COLOR = "#888";
 
 /** A view at least this much wider than it is high shows the camera's own angle. */
 const WIDE_VIEW = 1.4;
+
+/** The world moves a little even when nothing happens (steam, stars): this often a second, and this long after the last change. */
+const IDLE_FPS = 30;
+const IDLE_FOR_MS = 90000;
+
+type PictureLook = {
+  /** Samples for smooth edges, and directions and steps to look for corners in (Picture.ts). */
+  samples: number;
+  corners: [number, number];
+  /** On a sharper screen than this the picture is drawn smaller, and enlarged (million dots). */
+  most: number;
+};
+/** Low power has none: it draws straight on the canvas. */
+const PICTURE: Record<Exclude<GraphicsMode, "low-power">, PictureLook> = {
+  standard: { samples: 4, corners: [2, 5], most: 2.8 },
+  cinematic: { samples: 4, corners: [3, 8], most: 8.4 }
+};
 
 export default class Field3dRendererImpl {
   private LOWER_POWER_MAX_FPS = 30;
@@ -45,13 +69,14 @@ export default class Field3dRendererImpl {
     new THREE.Vector3(-1e5, this.MIN_CAMERA_HEIGHT, -1e5),
     new THREE.Vector3(1e5, 1e5, 1e5)
   );
-  private ORBIT_FIELD_TARGET = new THREE.Vector3(0, 0.2, 0);
-  private ORBIT_FIELD_POSITION = new THREE.Vector3(0, 2, -4);
+  /** Low enough to see the planet over the field. */
+  private ORBIT_FIELD_TARGET = new THREE.Vector3(0, 0.85, 0);
+  private ORBIT_FIELD_POSITION = new THREE.Vector3(0, 1.85, -4.55);
   private ORBIT_ROBOT_TARGET = new THREE.Vector3(0, 0.25, 0);
   private ORBIT_ROBOT_POSITION = new THREE.Vector3(1, 0.5, 0.5);
   private MIN_DISTANCE = 0.5;
-  private MATERIAL_SPECULAR: THREE.Color = new THREE.Color(0x888888); // Overridden if not cinematic
-  private MATERIAL_SHININESS: number = 120; // Overridden if not cinematic
+  /** Farther than this from what it looks at, there is nothing to see (m). */
+  private MAX_DISTANCE = 26;
   private WPILIB_ROTATION = rotationSequenceToQuaternion([
     {
       axis: "x",
@@ -91,7 +116,7 @@ export default class Field3dRendererImpl {
   private wpilibFieldCoordinateGroup: THREE.Group;
   private field: THREE.Object3D | null = null;
   private fieldStagedPieces: THREE.Object3D | null = null;
-  private fieldPieces: { [key: string]: THREE.Mesh } = {};
+  private fieldPieces: { [key: string]: THREE.Mesh[] } = {};
   /** The HIVEs that came with the field's model, level, by alliance. */
   private fieldHives: { [alliance: string]: THREE.Object3D } = {};
   private primaryRobotGroup: THREE.Group;
@@ -120,9 +145,23 @@ export default class Field3dRendererImpl {
   private lastFrameTime = 0;
   private followCamera = new FollowCamera();
   private followTime = 0;
-  private sharpness = new Sharpness();
-  /** What the floor reflects (null = nothing). */
+  private pace = new Pace();
+  /** Times the page asked for a frame: two in a row means the first took no longer than it had to. */
+  private asked = 0;
+  private drawnAt = 0;
+  private lastChange = 0;
+  private frame = 0;
+  /** The moon of cheese the field is on, its sky, and the lamps around the field. */
+  private world: World;
+  private worldIsReady = false;
+  private stopped = false;
+  private sun: THREE.DirectionalLight;
+  private tiles: Tiles;
+  /** Takes the picture, and what the floor reflects (null in Low power). */
+  private picture: Picture | null = null;
   private mirror: FloorMirror | null = null;
+  /** What metal and clear plastic reflect. */
+  private surroundings: THREE.WebGLRenderTarget | null = null;
   private lastCanvasSize = "";
   /** Fields or robots changed since the last frame drawn (a frame can be skipped before it gets to them). */
   private newFieldAssets = false;
@@ -131,11 +170,6 @@ export default class Field3dRendererImpl {
   private lastHeight: number | null = 0;
   private lastDevicePixelRatio: number | null = null;
   private lastIsDark: boolean | null = null;
-  private lastBackground: string | null = null;
-  /** CheeseScope backdrop: the night sky with the planet, the cheese moon and the fog. */
-  private arena = new MoonArena();
-  /** What metal and clear plastic reflect (null = they are drawn plain). */
-  private surroundings: THREE.Texture | null = null;
   private lastCommand: Field3dCommand | null = null;
   private lastAssets: CheeseScopeAssets | null = null;
   lastFieldId: string = "";
@@ -157,27 +191,19 @@ export default class Field3dRendererImpl {
     this.canvasContainer = canvasContainer;
     this.alert = alert;
     this.spinner = spinner;
+    loadFilm(mode); // Before anything is drawn
     this.renderer = new THREE.WebGLRenderer({
       canvas: canvas,
       powerPreference: mode === "cinematic" ? "high-performance" : mode === "low-power" ? "low-power" : "default",
-      antialias: mode !== "low-power"
+      antialias: mode === "low-power" // Picture.ts does it for the others
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = mode === "cinematic";
+    this.renderer.toneMapping = THREE.CustomToneMapping; // Our own film
+    this.renderer.shadowMap.enabled = mode !== "low-power";
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    if (mode === "cinematic") {
-      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 0.65;
-    }
+    this.renderer.shadowMap.autoUpdate = false; // FloorMirror.ts says when
     this.scene = new THREE.Scene();
-    if (mode !== "low-power") this.surroundings = takeSurroundings(this.renderer);
-    // Everything shiny reflects the moon, its sky and the lamps (the background itself stays the arena's)
-    this.scene.environment = this.surroundings;
-    this.scene.environmentIntensity = mode === "cinematic" ? 0.55 : 0.32;
-    if (mode !== "cinematic") {
-      this.MATERIAL_SPECULAR = new THREE.Color(0x000000);
-      this.MATERIAL_SHININESS = 0;
-    }
+    this.scene.fog = new THREE.Fog(HAZE, 14, 150);
 
     // Change camera menu
     let startPx: [number, number] | null = null;
@@ -204,15 +230,32 @@ export default class Field3dRendererImpl {
     // Create coordinate groups
     this.wpilibCoordinateGroup = new THREE.Group();
     this.scene.add(this.wpilibCoordinateGroup);
-    if (mode !== "low-power") {
-      this.mirror = new FloorMirror(mode, this.renderer, this.scene, this.wpilibCoordinateGroup);
-    }
     this.wpilibCoordinateGroup.rotation.setFromQuaternion(this.WPILIB_ROTATION);
     this.wpilibFieldCoordinateGroup = new THREE.Group();
     this.wpilibCoordinateGroup.add(this.wpilibFieldCoordinateGroup);
     this.wpilibFieldCoordinateGroup.setRotationFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
-    this.wpilibCoordinateGroup.add(this.arena.group);
-    this.scene.fog = this.arena.getFog();
+    this.world = new World(this.renderer, mode);
+    this.wpilibCoordinateGroup.add(this.world.group);
+    this.sun = addLights(this.scene, this.wpilibCoordinateGroup, mode);
+    if (mode !== "low-power") {
+      this.mirror = new FloorMirror(mode, this.renderer, this.scene, this.wpilibCoordinateGroup);
+      this.picture = new Picture(this.renderer, { ...PICTURE[mode], exposure: 1 });
+    }
+    this.tiles = new Tiles(
+      this.renderer,
+      mode,
+      this.mirror === null ? null : { ...this.mirror.uniforms, ...this.world.uniforms }
+    );
+    void this.world.ready.then(async () => {
+      if (this.stopped) return;
+      if (mode !== "low-power") {
+        this.surroundings = takeSurroundings(this.renderer, this.world);
+        this.scene.environment = this.surroundings.texture;
+      }
+      await this.prepare(this.scene);
+      this.worldIsReady = true;
+      this.shouldRender = true;
+    });
 
     // Create camera
     {
@@ -220,13 +263,14 @@ export default class Field3dRendererImpl {
       const near = 0.15;
       const far = 1000;
       this.camera = new THREE.PerspectiveCamera(this.orbitFov, aspect, near, far);
+      this.camera.layers.enable(FINE);
     }
 
     // Create controls
     {
       this.controls = new CameraControls(this.camera, canvas);
       this.controls.minDistance = this.MIN_DISTANCE;
-      this.controls.maxDistance = Infinity;
+      this.controls.maxDistance = this.MAX_DISTANCE;
       this.controls.smoothTime = 0.1;
       this.controls.draggingSmoothTime = 0.1;
       this.controls.infinityDolly = true;
@@ -237,14 +281,6 @@ export default class Field3dRendererImpl {
       // (applied in the orbit modes only: FollowCamera places the others itself, see `orbitalCamera`)
       this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
       this.controls.setBoundary(this.GROUND_BOUNDARY);
-    }
-
-    // Add lights (FieldLook adds its own where there are shadows)
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
-    if (mode === "low-power") {
-      const light = new THREE.PointLight(0xffffff, 0.5);
-      light.position.set(0, 0, 10);
-      this.wpilibCoordinateGroup.add(light);
     }
 
     // Create fixed camera objects
@@ -344,7 +380,12 @@ export default class Field3dRendererImpl {
       texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
       this.floor = new THREE.Mesh(
         new THREE.PlaneGeometry(144 * 0.0254, 144 * 0.0254),
-        new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false })
+        new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          depthWrite: false,
+          toneMapped: this.picture !== null // Its own colors, where the film isn't developed later
+        })
       );
       this.floor.position.z = 0.012; // Clear of the tape lines
       this.floor.renderOrder = 1;
@@ -363,8 +404,18 @@ export default class Field3dRendererImpl {
     this.shouldRender = true;
   }
 
+  /** Gets the shaders of something that was just loaded ready, so the first picture with it in it doesn't take a second. */
+  private async prepare(thing: THREE.Object3D) {
+    await (this.picture?.prepare(thing, this.camera, this.scene) ??
+      this.renderer.compileAsync(thing, this.camera, this.scene));
+  }
+
   /** Frees the graphics card: a new engine is about to take over. */
   stop() {
+    this.stopped = true;
+    this.world.dispose();
+    this.tiles.dispose();
+    this.surroundings?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
@@ -387,13 +438,7 @@ export default class Field3dRendererImpl {
   }
 
   private makeObjectManager(type: Field3dObject["type"]): ObjectManager<Field3dObject> {
-    const args = [
-      this.wpilibFieldCoordinateGroup,
-      this.MATERIAL_SPECULAR,
-      this.MATERIAL_SHININESS,
-      this.mode,
-      () => (this.shouldRender = true)
-    ] as const;
+    const args = [this.wpilibFieldCoordinateGroup, this.mode, () => (this.shouldRender = true)] as const;
     let manager: ObjectManager<Field3dObject>;
     switch (type) {
       case "robot":
@@ -415,9 +460,7 @@ export default class Field3dRendererImpl {
       case "hive":
         manager = new HiveManager(...args, (alliance) => {
           if (this.lastFieldId !== DRAWN_FIELD.id) return this.fieldHives[alliance] ?? null;
-          const bar = makeHiveBar(alliance, this.mode);
-          dressSurfaces(bar, this.surroundings, this.mode);
-          return bar;
+          return makeHiveBar(alliance, this.mode);
         });
         break;
       case "bot":
@@ -540,16 +583,21 @@ export default class Field3dRendererImpl {
       return; // Continue trying to render
     }
 
+    let now = performance.now();
+    this.asked++;
+    if (this.shouldRender) this.lastChange = now;
+    else if (this.isIdling(now)) this.shouldRender = true;
+
     // Limit FPS in low power mode
-    let now = new Date().getTime();
     if (this.mode === "low-power" && now - this.lastFrameTime < 1000 / this.LOWER_POWER_MAX_FPS) {
       return; // Continue trying to render
     }
 
     // Check if rendering should continue
-    if (!this.shouldRender) {
+    if (!this.shouldRender || !this.worldIsReady) {
       return;
     }
+    const still = now !== this.lastChange;
     this.lastFrameTime = now;
     this.shouldRender = false;
     const { newFieldAssets, newRobotAssets } = this;
@@ -578,6 +626,7 @@ export default class Field3dRendererImpl {
       if (fieldConfig.useGrid) {
         // One square per tile
         this.grid = new THREE.GridHelper(fieldConfig.widthInches * IN, 6, GRID_COLOR, GRID_COLOR);
+        (this.grid.material as THREE.Material).toneMapped = true;
         this.grid.rotateX(Math.PI / 2);
         this.wpilibCoordinateGroup.add(this.grid);
       }
@@ -608,9 +657,9 @@ export default class Field3dRendererImpl {
         // Reset game piece objects
         this.objectManagers.filter((entry) => entry.type === "gamePiece").forEach((entry) => entry.manager.dispose());
         this.objectManagers = this.objectManagers.filter((entry) => entry.type !== "gamePiece");
-        Object.values(this.fieldPieces).forEach((mesh) => {
-          disposeObject(mesh);
-        });
+        Object.values(this.fieldPieces)
+          .flat()
+          .forEach((mesh) => disposeObject(mesh));
         this.fieldPieces = newFieldPieces;
 
         // The HIVEs are this field's own now
@@ -624,39 +673,39 @@ export default class Field3dRendererImpl {
       };
 
       // Load new field
+      const detail = (root: THREE.Object3D) => {
+        applyFtcFieldDetail(root, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
+        root.traverse((mesh) => {
+          if (mesh instanceof THREE.Mesh && mesh.name === "carpet") this.tiles.dress(mesh);
+        });
+      };
       if (fieldId === DRAWN_FIELD.id) {
         this.field = makeBiobuzzField(this.mode);
-        applyFtcFieldDetail(this.field, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
-        dressSurfaces(this.field, this.surroundings, this.mode);
+        detail(this.field);
         newFieldPieces = makeBiobuzzPieces(this.mode);
         this.fieldStagedPieces = new THREE.Object3D();
         newFieldReady();
       } else {
         this.isFieldLoading = true;
-        WorkerManager.request("../bundles/loadField.js", {
-          fieldConfig: fieldConfig,
-          mode: this.mode,
-          materialSpecular: this.MATERIAL_SPECULAR.toArray(),
-          materialShininess: this.MATERIAL_SHININESS
-        }).then((result) => {
-          const loader = new THREE.ObjectLoader();
-          this.field = loader.parse(result.field);
-          // The sign and the AprilTags are used in every mode; the tile floor detail is cinematic only
-          applyFtcFieldDetail(this.field, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
-          dressSurfaces(this.field, this.surroundings, this.mode);
-          this.fieldStagedPieces = loader.parse(result.fieldStagedPieces);
-          Object.entries(result.fieldPieces).forEach(([name, meshData]) => {
-            newFieldPieces[name] = loader.parse(meshData) as THREE.Mesh;
-          });
-          Object.entries(result.hives).forEach(([alliance, data]) => {
-            const hive = loader.parse(data);
-            applyFtcFieldDetail(hive, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
-            dressSurfaces(hive, this.surroundings, this.mode);
-            newHives[alliance] = hive;
-          });
-          newFieldReady();
-          this.isFieldLoading = false;
-        });
+        WorkerManager.request("../bundles/loadField.js", { fieldConfig: fieldConfig, mode: this.mode }).then(
+          async (packed: PackedField) => {
+            const unpack = (meshes: PackedMesh[], what: "field" | "ball" = "field") => {
+              const group = new THREE.Group();
+              if (meshes.length > 0) group.add(...meshes.map(unpackMesh));
+              dressSurfaces(group, this.mode, what);
+              detail(group);
+              return group;
+            };
+            this.field = unpack(packed.field);
+            this.fieldStagedPieces = unpack(packed.stagedPieces);
+            for (const [name, meshes] of Object.entries(packed.pieces))
+              newFieldPieces[name] = unpack(meshes, "ball").children as THREE.Mesh[];
+            for (const [alliance, meshes] of Object.entries(packed.hives)) newHives[alliance] = unpack(meshes);
+            await this.prepare(this.field);
+            newFieldReady();
+            this.isFieldLoading = false;
+          }
+        );
       }
     }
 
@@ -847,9 +896,12 @@ export default class Field3dRendererImpl {
     }
 
     // Render new frame
-    // Sizing the canvas throws its memory away, even to the size it has: only when something changed
-    const pixelRatio = window.devicePixelRatio * (this.mode === "low-power" ? 0.75 : 1) * this.sharpness.get(now);
+    this.pace.drew(now, this.asked === this.drawnAt + 1);
+    this.drawnAt = this.asked;
     const { clientWidth, clientHeight } = this.canvas;
+    // Sizing the canvas throws its memory away, even to the size it has: only when something changed
+    const pixelRatio =
+      this.picture === null ? window.devicePixelRatio * 0.75 * this.pace.share : Math.min(window.devicePixelRatio, 2);
     const size = [clientWidth, clientHeight, pixelRatio].join();
     if (size !== this.lastCanvasSize) {
       this.lastCanvasSize = size;
@@ -862,18 +914,32 @@ export default class Field3dRendererImpl {
         entry.manager.setResolution(this.resolutionVector);
       });
     }
-    const background = themeColor("--cs-bg", isDark ? "#222222" : "#ffffff");
-    if (background !== this.lastBackground) {
-      this.lastBackground = background;
-      this.scene.background = new THREE.Color(background);
+    const dots = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    let share = this.pace.share;
+    if (this.mode !== "low-power")
+      share *= Math.min(1, Math.sqrt((PICTURE[this.mode].most * 1e6) / Math.max(1, dots.x * dots.y)));
+    turnSurroundings(this.scene, this.wpilibCoordinateGroup);
+    // The lamps are placed around an FTC field
+    if (this.world.lamps !== null) this.world.lamps.group.visible = fieldId.startsWith("FTC:");
+    this.world.update(now / 1000, this.camera, dots.y * (this.picture === null ? 1 : share), this.sun);
+    if (this.mirror === null || this.picture === null) {
+      this.renderer.render(this.scene, this.camera);
+      return;
     }
-    // The shadows drawn for the floor's reflection are good for the picture itself too
-    const shadows = this.renderer.shadowMap.autoUpdate;
-    if (this.mirror?.update(this.camera, [this.arena.group])) {
-      this.renderer.shadowMap.autoUpdate = false;
-    }
-    this.renderer.render(this.scene, this.camera);
-    this.renderer.shadowMap.autoUpdate = shadows;
+    // Nothing on the field moves while the world idles: its reflections and shadows are still good
+    this.mirror.update(this.camera, [this.world.backdrop], !still && this.frame++ % this.pace.every === 0);
+    this.picture.render(this.scene, this.camera, share, this.pace.corners);
+  }
+
+  /** Is it time to draw a frame just because the world is alive? */
+  private isIdling(now: number): boolean {
+    return (
+      this.mode !== "low-power" &&
+      now - this.lastFrameTime > 1000 / IDLE_FPS - 5 &&
+      now - this.lastChange < IDLE_FOR_MS &&
+      document.hasFocus() &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
   }
 }
 

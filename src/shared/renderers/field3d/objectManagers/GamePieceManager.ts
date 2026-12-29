@@ -54,7 +54,7 @@ function seededOrientation(index: number): THREE.Quaternion {
 }
 
 export default class GamePieceManager extends ObjectManager<Field3dPieces> {
-  private gamePieces: { [key: string]: THREE.Mesh };
+  private gamePieces: { [key: string]: THREE.Mesh[] };
   private instances: ResizableInstancedMesh | null = null;
   private lastVariant = "";
   private motion: BallMotion[] = [];
@@ -62,13 +62,12 @@ export default class GamePieceManager extends ObjectManager<Field3dPieces> {
 
   constructor(
     root: THREE.Object3D,
-    materialSpecular: THREE.Color,
-    materialShininess: number,
     mode: GraphicsMode,
     requestRender: () => void,
-    gamePieces: { [key: string]: THREE.Mesh }
+    /** By name: one to look at, and maybe a rough copy (layers.ts). */
+    gamePieces: { [key: string]: THREE.Mesh[] }
   ) {
-    super(root, materialSpecular, materialShininess, mode, requestRender);
+    super(root, mode, requestRender);
     this.gamePieces = gamePieces;
   }
 
@@ -85,7 +84,7 @@ export default class GamePieceManager extends ObjectManager<Field3dPieces> {
       this.motion = [];
       this.instances?.dispose(false, false);
       if (object.variant in this.gamePieces) {
-        this.instances = new ResizableInstancedMesh(this.root, [this.gamePieces[object.variant]]);
+        this.instances = new ResizableInstancedMesh(this.root, this.gamePieces[object.variant]);
       }
     }
 
@@ -96,9 +95,8 @@ export default class GamePieceManager extends ObjectManager<Field3dPieces> {
 
   /** Radius of a (roughly) spherical piece, or null for pieces that shouldn't be rolled. */
   private ballRadius(variant: string): number | null {
-    const mesh = this.gamePieces[variant];
-    if (mesh === undefined) return null;
-    const geometry = mesh.geometry;
+    const geometry = this.gamePieces[variant]?.[0]?.geometry;
+    if (geometry === undefined) return null;
     if (geometry.boundingBox === null) geometry.computeBoundingBox();
     const size = geometry.boundingBox!.getSize(new THREE.Vector3());
     const longest = Math.max(size.x, size.y, size.z);

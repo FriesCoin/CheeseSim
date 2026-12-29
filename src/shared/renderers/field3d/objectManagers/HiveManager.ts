@@ -21,13 +21,11 @@ export default class HiveManager extends ObjectManager<Field3dHive> {
   /** @param getBar A HIVE, level and with its pivot at the origin (null = the field hasn't loaded, or has none to tip). */
   constructor(
     root: THREE.Object3D,
-    materialSpecular: THREE.Color,
-    materialShininess: number,
     mode: GraphicsMode,
     requestRender: () => void,
     private getBar: (alliance: Alliance) => THREE.Object3D | null
   ) {
-    super(root, materialSpecular, materialShininess, mode, requestRender);
+    super(root, mode, requestRender);
   }
 
   dispose(): void {

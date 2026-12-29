@@ -5,28 +5,29 @@
 // at the root directory of this project.
 
 /**
- * Cinematic-only detail for the FTC field: puzzle-tile floor and the BIOBUZZ sign plates.
+ * Detail for the FTC field: the foam tiles' picture, the BIOBUZZ sign plates and the AprilTags.
  *
  * The field loads in a worker as plain merged geometry with no texture coordinates, so this runs on the main thread
  * once the field arrives (the field is in its own frame by then: x/y across the floor, z up).
  *
  *  - Floor ("carpet" meshes): FTC foam tiles are 24 in squares that lock together with dovetail tabs (laid 23.5 in apart). A tile-sized
- *    texture with the real AndyMark tile outline (traced from the CAD, see tileOutline.ts) as a thin dark line, foam
- *    grain and a bump map is repeated once per tile. The texture's edges are the tiles' straight edges (see TILE_PITCH).
+ *    texture with the real AndyMark tile outline (traced from the CAD, see tileOutline.ts) as a thin dark line and foam
+ *    grain is repeated once per tile (look/Tiles.ts). The texture's edges are the tiles' straight edges (see TILE_PITCH).
  *  - HIVE frame ("sign" meshes): the two sticker plates are trapezoids (0.766 m wide at the bottom, 0.696 m at the top,
- *    about 0.164 m along the slope). Each gets the BIOBUZZ plate (every render mode).
+ *    about 0.164 m along the slope). Each gets the BIOBUZZ plate.
  *  - HIVE goals ("aprilTag_<id>" meshes): the four tag plates under the HIVEs (17 x 5 in) each get the real BIOBUZZ tag
- *    cluster: four 36h11 tags, 3.25 in square, with the IDs and spacing of the FTC SDK's tag library (every render mode).
+ *    cluster: four 36h11 tags, 3.25 in square, with the IDs and spacing of the FTC SDK's tag library.
  */
 
 import * as THREE from "three";
+import type { GraphicsMode } from "../../Preferences";
 import { uiFont } from "../../themeColors";
 import { TILE_OUTLINE } from "./tileOutline";
 
 /** Tiles are laid 23.5 in apart (their tabs overlap), with straight edges at these field coordinates (from the CAD). */
-const TILE_PITCH = 0.5969; // m
-const TILE_X0 = -0.6072452; // m, a tile's left straight edge
-const TILE_Y0 = 0.0102923; // m, a tile's bottom straight edge (field y)
+export const TILE_PITCH = 0.5969; // m
+export const TILE_X0 = -0.6072452; // m, a tile's left straight edge
+export const TILE_Y0 = 0.0102923; // m, a tile's bottom straight edge (field y)
 export const STICKER_WIDTH = 0.766; // m, bottom edge
 export const STICKER_TOP_WIDTH = 0.696; // m
 export const STICKER_HEIGHT = 0.164; // m, along the slope
@@ -433,17 +434,6 @@ function principalAxisTimes(matrix: number[][], v: THREE.Vector3): THREE.Vector3
   );
 }
 
-/** Fills in the texture coordinates of the floor meshes: one 0..1 span per tile. */
-function mapFloor(mesh: THREE.Mesh) {
-  const position = mesh.geometry.getAttribute("position");
-  const uv = new Float32Array(position.count * 2);
-  for (let i = 0; i < position.count; i++) {
-    uv[i * 2] = (position.getX(i) - TILE_X0) / TILE_PITCH;
-    uv[i * 2 + 1] = (position.getY(i) - TILE_Y0) / TILE_PITCH;
-  }
-  mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-}
-
 /**
  * Fills in a sticker plate's texture coordinates from its own geometry: across by x, up the slope from its lowest
  * edge. Read from outside the HIVE, the plate on the +y side runs right-to-left in x and the other left-to-right.
@@ -481,24 +471,15 @@ function mapSign(mesh: THREE.Mesh) {
   mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
 }
 
-type DetailMode = "cinematic" | "standard" | "low-power";
-
-/** Physically based in cinematic mode, the cheap Phong look otherwise (like the rest of the field). */
+/** Printed vinyl on a plate: physically based, or the cheap Phong look in Low power (like the rest of the field). */
 function makeDetailMaterial(
   map: THREE.Texture | null,
-  mode: DetailMode,
+  mode: GraphicsMode,
   side: THREE.Side = THREE.DoubleSide
-): THREE.Material {
-  return mode === "cinematic"
-    ? new THREE.MeshPhysicalMaterial({
-        map: map,
-        side: side,
-        roughness: 0.38,
-        metalness: 0,
-        clearcoat: 0.7,
-        clearcoatRoughness: 0.2
-      })
-    : new THREE.MeshPhongMaterial({ map: map, side: side, specular: 0x333333, shininess: 40 });
+): THREE.MeshStandardMaterial | THREE.MeshPhongMaterial {
+  return mode === "low-power"
+    ? new THREE.MeshPhongMaterial({ map: map, side: side, specular: 0x222222, shininess: 40 })
+    : new THREE.MeshStandardMaterial({ color: 0xdedcd8, map: map, side: side, roughness: 0.34 }); // No white is all white
 }
 
 /** True for the separate tag plate meshes made by OptimizeGeometries ("aprilTag_<first id>"). */
@@ -511,7 +492,7 @@ export function isAprilTagPlate(object: THREE.Object3D): object is THREE.Mesh {
  * away, with the four tags of its cluster once their images have loaded. The material is shared by every instance of
  * the mesh, so the tags appear on all of them.
  */
-export function applyAprilTagPlate(mesh: THREE.Mesh, mode: DetailMode = "cinematic", maxAnisotropy = 8) {
+export function applyAprilTagPlate(mesh: THREE.Mesh, mode: GraphicsMode, maxAnisotropy = 8) {
   mapAprilTagPlate(mesh);
   // The face toward the tiles carries the tags; the upper face and the rim are plain white (one-sided, so nothing is drawn twice)
   const tags = makeDetailMaterial(null, mode, THREE.FrontSide);
@@ -522,38 +503,18 @@ export function applyAprilTagPlate(mesh: THREE.Mesh, mode: DetailMode = "cinemat
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = maxAnisotropy;
-    (tags as THREE.MeshPhongMaterial).map = texture;
+    tags.map = texture;
     tags.needsUpdate = true;
   });
 }
 
-/**
- * Applies the BIOBUZZ sign and the HIVE goal AprilTags to a freshly loaded FTC field in every render mode, and the
- * tile floor in cinematic mode only.
- */
-export function applyFtcFieldDetail(field: THREE.Object3D, maxAnisotropy = 8, mode: DetailMode = "cinematic") {
-  const cinematic = mode === "cinematic";
-  let tileTexture: THREE.CanvasTexture | null = null;
+/** Applies the BIOBUZZ sign and the HIVE goal AprilTags to a freshly loaded FTC field, in every render mode. */
+export function applyFtcFieldDetail(field: THREE.Object3D, maxAnisotropy: number, mode: GraphicsMode) {
   let signTexture: THREE.CanvasTexture | null = null;
-  const signMaterials: THREE.Material[] = [];
+  const signMaterials: ReturnType<typeof makeDetailMaterial>[] = [];
   field.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
-    if (cinematic && object.name === "carpet" && object.geometry.getAttribute("position") !== undefined) {
-      if (tileTexture === null) {
-        tileTexture = new THREE.CanvasTexture(makeTileCanvas());
-        tileTexture.wrapS = tileTexture.wrapT = THREE.RepeatWrapping;
-        tileTexture.colorSpace = THREE.SRGBColorSpace;
-        tileTexture.anisotropy = maxAnisotropy;
-      }
-      mapFloor(object);
-      const material = object.material as THREE.MeshPhysicalMaterial;
-      material.map = tileTexture;
-      material.color.setRGB(0.56, 0.57, 0.62);
-      material.bumpMap = tileTexture;
-      material.bumpScale = 1.4;
-      material.vertexColors = true;
-      material.needsUpdate = true;
-    } else if (object.name === "sign") {
+    if (object.name === "sign") {
       // The drawn plate shows until the real artwork has loaded (or stays if the file is not on this computer)
       if (signTexture === null) {
         signTexture = new THREE.CanvasTexture(makeSignCanvas());
@@ -575,7 +536,7 @@ export function applyFtcFieldDetail(field: THREE.Object3D, maxAnisotropy = 8, mo
       real.colorSpace = THREE.SRGBColorSpace;
       real.anisotropy = maxAnisotropy;
       signMaterials.forEach((material) => {
-        (material as THREE.MeshPhongMaterial).map = real;
+        material.map = real;
         // The artwork's own outline and mounting holes are transparent: cut them out
         material.alphaTest = 0.5;
         material.needsUpdate = true;

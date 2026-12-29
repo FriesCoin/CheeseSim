@@ -10,9 +10,18 @@ import { Config3dField } from "../../../CheeseScopeAssets";
 import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import optimizeGeometries from "../OptimizeGeometries";
-import thinOut, { DETAIL } from "../thinOut";
-import { prepareTransfer } from "./prepareTransfer";
+import { makeCopies, pushOut } from "./makeCopies";
+import { PackedMesh, packMesh } from "./pack";
 import takeOutHives from "./takeOutHives";
+
+export type PackedField = {
+  field: PackedMesh[];
+  stagedPieces: PackedMesh[];
+  /** The balls, by name. */
+  pieces: { [name: string]: PackedMesh[] };
+  /** The HIVEs, on their own so that they can tip. */
+  hives: { [alliance: string]: PackedMesh[] };
+};
 
 self.onmessage = (event) => {
   // WORKER SETUP
@@ -27,34 +36,11 @@ self.onmessage = (event) => {
 
   const fieldConfig: Config3dField = payload.fieldConfig;
   const mode: GraphicsMode = payload.mode;
-  const materialSpecular = new THREE.Color().fromArray(payload.materialSpecular);
-  const materialShininess: number = payload.materialShininess;
 
-  let field = new THREE.Object3D();
-  let fieldStagedPieces = new THREE.Object3D();
-  let fieldPieces: { [key: string]: THREE.Mesh } = {};
-
-  /** The HIVEs, on their own so that they can tip. */
-  const hives: { [alliance: string]: THREE.Group } = {};
-  /** Leaves out what is too small to see: FIRST's model has more than three million triangles. */
-  const lighten = (mesh: THREE.Mesh) => {
-    if (mode !== "cinematic" && ["normal", "metal", "transparent"].includes(mesh.name))
-      mesh.geometry = thinOut(mesh.geometry, DETAIL[mode]);
-    // The plate behind a sign may have moved in front of it by that
-    if (mode !== "cinematic" && mesh.name === "sign") {
-      const at = mesh.geometry.getAttribute("position");
-      const out = mesh.geometry.getAttribute("normal");
-      for (let i = 0; i < at.count; i++)
-        at.setXYZ(
-          i,
-          at.getX(i) + out.getX(i) * DETAIL[mode],
-          at.getY(i) + out.getY(i) * DETAIL[mode],
-          at.getZ(i) + out.getZ(i) * DETAIL[mode]
-        );
-    }
-    return mesh;
-  };
-
+  const transfer: Transferable[] = [];
+  const pack = (meshes: THREE.Mesh[]) => meshes.map((mesh) => packMesh(mesh, transfer));
+  const copies = (meshes: THREE.Mesh[]) => pack(meshes.flatMap((mesh) => makeCopies(mesh, mode)));
+  const result: PackedField = { field: [], stagedPieces: [], pieces: {}, hives: {} };
   const gltfLoader = new GLTFLoader();
   Promise.all([
     gltfLoader.loadAsync(fieldConfig.path),
@@ -85,18 +71,10 @@ self.onmessage = (event) => {
 
         stagedPieces.rotation.setFromQuaternion(rotationSequenceToQuaternion(fieldConfig.rotations));
         stagedPieces.position.set(...fieldConfig.position);
-        let fieldStagedPiecesMeshes = optimizeGeometries(
-          stagedPieces,
-          mode,
-          materialSpecular,
-          materialShininess,
-          false
+        const staged = optimizeGeometries(stagedPieces, mode, false);
+        result.stagedPieces = copies(
+          [staged.normal[0], staged.transparent[0], staged.carpet[0]].filter((mesh) => mesh !== undefined)
         );
-        fieldStagedPieces = new THREE.Group();
-        if (fieldStagedPiecesMeshes.normal.length > 0) fieldStagedPieces.add(fieldStagedPiecesMeshes.normal[0]);
-        if (fieldStagedPiecesMeshes.transparent.length > 0)
-          fieldStagedPieces.add(fieldStagedPiecesMeshes.transparent[0]);
-        if (fieldStagedPiecesMeshes.carpet.length > 0) fieldStagedPieces.add(fieldStagedPiecesMeshes.carpet[0]);
 
         const turn = new THREE.Matrix4().compose(
           new THREE.Vector3(...fieldConfig.position),
@@ -104,53 +82,30 @@ self.onmessage = (event) => {
           new THREE.Vector3(1, 1, 1)
         );
         for (const [alliance, hive] of Object.entries(takeOutHives(scene, turn))) {
-          const parts = optimizeGeometries(hive, mode, materialSpecular, materialShininess, true, undefined, true);
-          hives[alliance] = new THREE.Group();
-          for (const mesh of [...parts.normal, ...parts.metal, ...parts.transparent, ...parts.aprilTags])
-            hives[alliance].add(lighten(mesh));
+          const parts = optimizeGeometries(hive, mode, true, undefined, true);
+          // The plates for the tags get pictures: every corner stays
+          result.hives[alliance] = [
+            ...copies([...parts.normal, ...parts.metal, ...parts.transparent]),
+            ...pack(parts.aprilTags)
+          ];
         }
 
         scene.rotation.setFromQuaternion(rotationSequenceToQuaternion(fieldConfig.rotations));
         scene.position.set(...fieldConfig.position);
-        let fieldMeshes = optimizeGeometries(scene, mode, materialSpecular, materialShininess, true, 1, true);
-        field = new THREE.Group();
-        fieldMeshes.carpet.forEach((mesh) => {
-          mesh.name = "carpet";
-        });
-        [
-          ...fieldMeshes.normal,
-          ...fieldMeshes.metal,
-          ...fieldMeshes.transparent,
-          ...fieldMeshes.carpet,
-          ...fieldMeshes.sign,
-          ...fieldMeshes.aprilTags
-        ].forEach((mesh) => field.add(lighten(mesh)));
+        const parts = optimizeGeometries(scene, mode, true, 1, true);
+        result.field = [
+          ...copies([...parts.normal, ...parts.metal, ...parts.transparent, ...parts.carpet]),
+          ...pack([...parts.sign.map((mesh) => pushOut(mesh, mode)), ...parts.aprilTags])
+        ];
       } else {
         let gamePieceConfig = fieldConfig.gamePieces[index - 1];
         scene.rotation.setFromQuaternion(rotationSequenceToQuaternion(gamePieceConfig.rotations));
         scene.position.set(...gamePieceConfig.position);
-        let meshes = optimizeGeometries(scene, mode, materialSpecular, materialShininess, false).normal;
-        if (meshes.length > 0) {
-          fieldPieces[gamePieceConfig.name] = meshes[0];
-        }
+        const [mesh] = optimizeGeometries(scene, mode, false).normal;
+        if (mesh !== undefined) result.pieces[gamePieceConfig.name] = copies([mesh]);
       }
 
-      if (++loadCount === gltfScenes.length) {
-        let fieldSerialized = field.toJSON();
-        let fieldStagedPiecesSerialized = fieldStagedPieces.toJSON();
-        let fieldPiecesSerialized: { [key: string]: unknown } = {};
-        Object.entries(fieldPieces).forEach(([name, mesh]) => {
-          fieldPiecesSerialized[name] = mesh.toJSON();
-        });
-        let result = {
-          hives: Object.fromEntries(Object.entries(hives).map(([alliance, hive]) => [alliance, hive.toJSON()])),
-          field: fieldSerialized,
-          fieldStagedPieces: fieldStagedPiecesSerialized,
-          fieldPieces: fieldPiecesSerialized
-        };
-        let transfer = prepareTransfer(result);
-        resolve(result, transfer);
-      }
+      if (++loadCount === gltfScenes.length) resolve(result, transfer);
     });
   });
 };

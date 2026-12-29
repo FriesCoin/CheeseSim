@@ -56,7 +56,7 @@ export default class BotManager extends ObjectManager<Field3dBot> {
     const add = (geometry: THREE.BufferGeometry, look: THREE.Material, x: number, y: number, z: number) => {
       const mesh = new THREE.Mesh(geometry, look);
       mesh.position.set(x * IN, y * IN, z * IN);
-      mesh.castShadow = mesh.receiveShadow = this.mode === "cinematic" && !look.transparent;
+      mesh.castShadow = mesh.receiveShadow = !look.transparent;
       group.add(mesh);
       return mesh;
     };

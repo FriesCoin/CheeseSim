@@ -9,52 +9,45 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { GraphicsMode } from "../../Preferences";
+import { FINE } from "./layers";
+import { makeClear, makeMetal } from "./surfaces";
 
 export type Look = {
   color: number;
+  /** Less than 1 = clear plastic, tinted this much. */
   opacity?: number;
-  shininess?: number;
   map?: THREE.Texture;
-  /** Cinematic only. How metallic and how rough (0 to 1), and marks from use: a picture of where it is rougher. */
+  /** How metallic and how rough (0 to 1), and marks from use: a picture of where it is rougher. */
   metal?: number;
   rough?: number;
   wear?: THREE.Texture;
 };
 
-/** What a look is made of: physically based in Cinematic, which lights everything by its surroundings, plain otherwise. */
+/** What a look is made of: physically based, except in Low power. */
 export function makeLook(look: Look, mode: GraphicsMode): THREE.Material {
-  const clear = look.opacity !== undefined;
-  const shared = {
-    color: look.color,
-    map: look.map ?? null,
-    transparent: clear,
-    opacity: look.opacity ?? 1,
-    depthWrite: !clear,
-    side: clear ? THREE.DoubleSide : THREE.FrontSide
-  };
-  if (mode !== "cinematic")
-    return new THREE.MeshPhongMaterial({ ...shared, shininess: look.shininess ?? 30, specular: 0x333333 });
-  return new THREE.MeshPhysicalMaterial({
-    ...shared,
+  const { color, opacity } = look;
+  const map = look.map ?? null;
+  if (mode === "low-power")
+    return new THREE.MeshPhongMaterial({
+      color,
+      map,
+      transparent: opacity !== undefined,
+      opacity: opacity ?? 1,
+      depthWrite: opacity === undefined,
+      side: opacity !== undefined ? THREE.DoubleSide : THREE.FrontSide,
+      shininess: 30,
+      specular: 0x222222
+    });
+  // It shows more by what it reflects than by its own color
+  if (opacity !== undefined) return makeClear({ color, opacity: opacity * 0.35 });
+  if (look.metal === 1) return makeMetal({ color, roughness: look.rough });
+  return new THREE.MeshStandardMaterial({
+    color,
+    map,
     metalness: look.metal ?? 0,
-    roughness: look.rough ?? (clear ? 0.08 : 0.5),
-    roughnessMap: look.wear ?? null,
-    clearcoat: clear ? 1 : 0,
-    clearcoatRoughness: 0.04,
-    // See-through parts reflect as much as solid ones do, but are drawn that much fainter
-    envMapIntensity: clear ? 0.9 : look.metal !== undefined ? 1.1 : 0.5
+    roughness: look.rough ?? 0.5,
+    roughnessMap: look.wear ?? null
   });
-}
-
-/** Reflections as strong as the look asks for: a material only decides that itself once it has the surroundings' picture. */
-export function reflectSurroundings(mesh: THREE.Mesh) {
-  const material = mesh.material;
-  if (!(material instanceof THREE.MeshPhysicalMaterial)) return;
-  mesh.onBeforeRender = (_, scene) => {
-    if (material.envMap === scene.environment) return;
-    material.envMap = scene.environment;
-    material.needsUpdate = true;
-  };
 }
 
 /** Collects boxes and tubes, and makes one mesh for each look: far fewer things for the graphics card to draw. */
@@ -91,22 +84,19 @@ export class Builder {
       const clear = look.opacity !== undefined;
       const mesh = new THREE.Mesh(mergeGeometries(geometries), makeLook(look, mode));
       geometries.forEach((geometry) => geometry.dispose());
-      reflectSurroundings(mesh);
-      mesh.castShadow = !clear;
-      mesh.receiveShadow = !clear;
-      if (clear) mesh.name = "transparent";
-      else if (look.metal === 1) mesh.name = "metal";
-      // Glass goes on last, over what is behind it
-      if (clear) mesh.renderOrder = 1;
+      mesh.castShadow = mesh.receiveShadow = !clear;
+      if (clear) {
+        // Last, over what is behind it, and not in the floor's reflection (layers.ts)
+        mesh.renderOrder = 1;
+        mesh.layers.set(FINE);
+      }
       group.add(mesh);
     }
     return group;
   }
 }
 
-export const METAL: Look = { color: 0xd5d7db, shininess: 90, metal: 1, rough: 0.38 };
-export const DARK: Look = { color: 0x34303d, shininess: 50, metal: 0.6, rough: 0.45 };
-export const WHITE: Look = { color: 0xf3f0f7, rough: 0.55 };
+export const METAL: Look = { color: 0xd5d7db, metal: 1, rough: 0.38 };
 
 export function canvasTexture(
   size: [number, number],
@@ -127,14 +117,13 @@ export function plate(
   canvas: HTMLCanvasElement | null,
   mode: GraphicsMode
 ): THREE.Mesh {
-  const material = makeLook({ color: 0xffffff, rough: 0.55 }, mode) as THREE.MeshPhongMaterial;
-  if (canvas !== null) {
-    material.map = new THREE.CanvasTexture(canvas);
-    material.map.colorSpace = THREE.SRGBColorSpace;
-    material.map.anisotropy = 8;
+  const map = canvas === null ? undefined : new THREE.CanvasTexture(canvas);
+  if (map !== undefined) {
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
   }
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(...size), material);
-  reflectSurroundings(mesh);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(...size), makeLook({ color: 0xdedcd8, rough: 0.5, map }, mode));
+  mesh.receiveShadow = true;
   return mesh;
 }
 

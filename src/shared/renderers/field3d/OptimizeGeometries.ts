@@ -9,7 +9,6 @@ import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUti
 import type { GraphicsMode } from "../../Preferences";
 import { getSpiralIndex } from "../../util";
 import disposeObject from "./disposeObject";
-import { isBareMetal } from "./surfaces";
 
 const LOW_POWER_MAX_RADIUS = 0.02;
 const STANDARD_MAX_RADIUS = 0.01;
@@ -43,72 +42,15 @@ export function getAprilTagPlateFirstId(label: string): number | null {
   return null;
 }
 
-/**
- * Cinematic mode draws everything with physically based materials (lit by the environment map and
- * soft shadows in Field3dRendererImpl); the other modes keep the cheap Phong look.
- */
-function makeMaterial(
-  kind: "normal" | "transparent" | "carpet",
-  mode: GraphicsMode,
-  materialSpecular: THREE.Color,
-  materialShininess: number
-): THREE.Material {
-  if (mode === "cinematic") {
-    if (kind === "carpet") {
-      // Foam tiles / carpet: rough, no sheen
-      return new THREE.MeshPhysicalMaterial({
-        vertexColors: true,
-        side: THREE.DoubleSide,
-        roughness: 0.93,
-        metalness: 0,
-        sheen: 0.35,
-        sheenRoughness: 0.8,
-        sheenColor: new THREE.Color(0x888888)
-      });
-    } else if (kind === "transparent") {
-      // Polycarbonate / acrylic
-      return new THREE.MeshPhysicalMaterial({
-        vertexColors: true,
-        side: THREE.DoubleSide,
-        roughness: 0.06,
-        metalness: 0,
-        clearcoat: 1,
-        clearcoatRoughness: 0.03,
-        transparent: true,
-        opacity: 0.22,
-        depthWrite: false
-      });
-    }
-    // Anodized aluminum / molded plastic: satin base with a glossy clear coat
-    return new THREE.MeshPhysicalMaterial({
-      vertexColors: true,
-      side: THREE.DoubleSide,
-      roughness: 0.48,
-      metalness: 0.2,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.3,
-      envMapIntensity: 1
-    });
-  }
-  const options: THREE.MeshPhongMaterialParameters = {
-    vertexColors: true,
-    side: THREE.DoubleSide,
-    specular: materialSpecular,
-    shininess: kind === "carpet" ? 0 : materialShininess
-  };
-  if (kind === "transparent") {
-    options.transparent = true;
-    options.opacity = 0.2;
-    options.depthWrite = false;
-  }
-  return new THREE.MeshPhongMaterial(options);
-}
+/** Colors that are bare metal in FIRST's field model: every part there says it is metal, plastic too. */
+const METAL_COLORS = new Set([0xe6e6e6, 0xb3b3b3, 0x9aa5af, 0x999999]);
+
+/** The page gives everything its real material (surfaces.ts), going by the mesh's name. */
+const NO_MATERIAL = new THREE.MeshBasicMaterial();
 
 export default function optimizeGeometries(
   object: THREE.Object3D,
   mode: GraphicsMode,
-  materialSpecular: THREE.Color,
-  materialShininess: number,
   enableSimplification = true,
   slicingSize?: number,
   /** Keep what FIRST's field model has in bare metal apart, so it can look like it (surfaces.ts). */
@@ -133,12 +75,8 @@ export default function optimizeGeometries(
     if (group.length > 0) {
       let geometry = BufferGeometryUtils.mergeGeometries(group, false);
       if (geometry !== null) {
-        let mesh = new THREE.Mesh(geometry, makeMaterial("normal", mode, materialSpecular, materialShininess));
+        let mesh = new THREE.Mesh(geometry, NO_MATERIAL);
         normalMeshes.push(mesh);
-        if (mode === "cinematic") {
-          mesh.castShadow = true;
-          mesh.receiveShadow = true; // self-shadowing (normalBias on the lights prevents acne)
-        }
         mesh.name = "normal";
       }
     }
@@ -146,8 +84,7 @@ export default function optimizeGeometries(
   geometries.metal.forEach((group) => {
     const geometry = group.length > 0 ? BufferGeometryUtils.mergeGeometries(group, false) : null;
     if (geometry === null) return;
-    const mesh = new THREE.Mesh(geometry, makeMaterial("normal", mode, materialSpecular, materialShininess));
-    mesh.castShadow = mesh.receiveShadow = mode === "cinematic";
+    const mesh = new THREE.Mesh(geometry, NO_MATERIAL);
     mesh.name = "metal";
     metalMeshes.push(mesh);
   });
@@ -155,12 +92,8 @@ export default function optimizeGeometries(
     if (group.length > 0) {
       let geometry = BufferGeometryUtils.mergeGeometries(group, false);
       if (geometry !== null) {
-        let mesh = new THREE.Mesh(geometry, makeMaterial("transparent", mode, materialSpecular, materialShininess));
+        let mesh = new THREE.Mesh(geometry, NO_MATERIAL);
         transparentMeshes.push(mesh);
-        if (mode === "cinematic") {
-          mesh.castShadow = true;
-          mesh.receiveShadow = false;
-        }
         mesh.name = "transparent";
       }
     }
@@ -169,30 +102,22 @@ export default function optimizeGeometries(
     if (group.length > 0) {
       let geometry = BufferGeometryUtils.mergeGeometries(group, false);
       if (geometry !== null) {
-        let mesh = new THREE.Mesh(geometry, makeMaterial("carpet", mode, materialSpecular, materialShininess));
+        let mesh = new THREE.Mesh(geometry, NO_MATERIAL);
         carpetMeshes.push(mesh);
-        if (mode === "cinematic") {
-          mesh.castShadow = false;
-          mesh.receiveShadow = true;
-        }
         mesh.name = "carpet";
       }
     }
   });
   let signMeshes: THREE.Mesh[] = [];
   geometries.sign.forEach((geometry) => {
-    let mesh = new THREE.Mesh(geometry, makeMaterial("normal", mode, materialSpecular, materialShininess));
+    let mesh = new THREE.Mesh(geometry, NO_MATERIAL);
     mesh.name = "sign";
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
     signMeshes.push(mesh);
   });
   let aprilTagMeshes: THREE.Mesh[] = [];
   geometries.aprilTags.forEach((plate) => {
-    let mesh = new THREE.Mesh(plate.geometry, makeMaterial("normal", mode, materialSpecular, materialShininess));
+    let mesh = new THREE.Mesh(plate.geometry, NO_MATERIAL);
     mesh.name = "aprilTag_" + plate.firstId.toString();
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
     aprilTagMeshes.push(mesh);
   });
   disposeObject(object);
@@ -255,7 +180,7 @@ function getGeometries(
       if (!Array.isArray(mesh.material)) {
         isTransparent = mesh.material.transparent && mesh.material.opacity < 0.75;
         if ("color" in mesh.material) {
-          isMetal = splitMetal && isBareMetal(mesh.material.color as THREE.Color);
+          isMetal = splitMetal && METAL_COLORS.has((mesh.material.color as THREE.Color).getHex());
           let rgb = (mesh.material.color as THREE.Color).toArray().map((v) => v * 255);
 
           const numVerts = geometry.getAttribute("position").count;

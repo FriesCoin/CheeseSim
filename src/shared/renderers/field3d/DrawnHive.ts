@@ -55,8 +55,7 @@ function looks() {
     /** Black anodized. */
     black: { color: 0x1c1c20, metal: 0.75, rough: 0.5, wear: brushed } as Look,
     bolt: { color: 0x2a2a2e, metal: 0.9, rough: 0.35 } as Look,
-    white: { color: 0xf1f1ee, rough: 0.6, wear: scratched } as Look,
-    scratched
+    white: { color: 0xf1f1ee, rough: 0.6, wear: scratched } as Look
   };
 }
 
@@ -158,11 +157,11 @@ export function addHiveFrame(b: Builder) {
 /** One HIVE, level, its pivot at the origin: X across the bar, Y along it. */
 export function makeBareHive(color: number, mode: GraphicsMode): THREE.Group {
   const { near, mouth, halfWidth: w, floor, ridge, ridgeHalfWidth: rh, wallTop, rods, arm } = HIVE_SHAPE;
-  const { aluminum, steel, bolt, white, scratched } = looks();
+  const { aluminum, steel, bolt, white } = looks();
   const b = new Builder();
-  const skin: Look = { color: 0xe9ecf2, opacity: 0.2, shininess: 120, rough: 0.16, wear: scratched };
-  const rib: Look = { color, shininess: 45, rough: 0.42 };
-  const tie: Look = { color, shininess: 60, rough: 0.35 };
+  const skin: Look = { color: 0xe9ecf2, opacity: 0.2 };
+  const rib: Look = { color, rough: 0.42 };
+  const tie: Look = { color, rough: 0.35 };
 
   /** A CELL's outline in (x, z), this much bigger all around. */
   const outline = (more: number): Range[] => [

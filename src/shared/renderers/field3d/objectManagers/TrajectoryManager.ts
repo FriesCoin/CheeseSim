@@ -16,14 +16,8 @@ export default class TrajectoryManager extends ObjectManager<Field3dTrail> {
   private line: Line2;
   private length = 0;
 
-  constructor(
-    root: THREE.Object3D,
-    materialSpecular: THREE.Color,
-    materialShininess: number,
-    mode: GraphicsMode,
-    requestRender: () => void
-  ) {
-    super(root, materialSpecular, materialShininess, mode, requestRender);
+  constructor(root: THREE.Object3D, mode: GraphicsMode, requestRender: () => void) {
+    super(root, mode, requestRender);
 
     this.line = new Line2(
       new LineGeometry(),
@@ -48,7 +42,8 @@ export default class TrajectoryManager extends ObjectManager<Field3dTrail> {
       this.line.visible = false;
     } else {
       this.line.visible = true;
-      this.line.material.color = new THREE.Color(object.color);
+      // Bright enough to glow (Picture.ts)
+      this.line.material.color = new THREE.Color(object.color).multiplyScalar(1.5);
       if (object.poses.length !== this.length) {
         this.line.geometry.dispose();
         this.line.geometry = new LineGeometry();

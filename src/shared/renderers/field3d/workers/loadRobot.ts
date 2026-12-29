@@ -9,13 +9,9 @@ import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Config3dRobot } from "../../../CheeseScopeAssets";
 import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
-import { SHADOW_ONLY } from "../ObjectManager";
 import optimizeGeometries from "../OptimizeGeometries";
-import thinOut, { DETAIL } from "../thinOut";
-import { prepareTransfer } from "./prepareTransfer";
-
-/** ...and for its shadow (m). */
-const SHADOW_DETAIL = 0.008;
+import { makeCopies } from "./makeCopies";
+import { PackedMesh, packMesh } from "./pack";
 
 self.onmessage = (event) => {
   // WORKER SETUP
@@ -30,10 +26,9 @@ self.onmessage = (event) => {
 
   const robotConfig: Config3dRobot = payload.robotConfig;
   const mode: GraphicsMode = payload.mode;
-  const materialSpecular = new THREE.Color().fromArray(payload.materialSpecular);
-  const materialShininess: number = payload.materialShininess;
-
-  let meshes: THREE.MeshJSON[][] = [];
+  /** The body, then each moving part. */
+  const meshes: PackedMesh[][] = [];
+  const transfer: Transferable[] = [];
 
   const gltfLoader = new GLTFLoader();
   Promise.all([
@@ -50,37 +45,15 @@ self.onmessage = (event) => {
         scene.position.set(...robotConfig!.position);
       }
 
-      let optimized = optimizeGeometries(
-        scene,
-        mode,
-        materialSpecular,
-        materialShininess,
-        !robotConfig.disableSimplification
-      );
-      let sceneMeshes: THREE.Mesh[] = [];
-      if (optimized.normal.length > 0) sceneMeshes.push(optimized.normal[0]);
-      if (optimized.transparent.length > 0) sceneMeshes.push(optimized.transparent[0]);
+      let optimized = optimizeGeometries(scene, mode, !robotConfig.disableSimplification);
+      const sceneMeshes: THREE.Mesh[] = [];
+      for (const mesh of [optimized.normal[0], optimized.transparent[0]])
+        if (mesh !== undefined) sceneMeshes.push(...makeCopies(mesh, mode));
       // Tag plates (e.g. the sim's HIVE models) stay separate so RobotManager can give them real AprilTags
-      optimized.aprilTags.forEach((mesh) => sceneMeshes.push(mesh));
-      if (mode !== "cinematic") {
-        for (const mesh of [optimized.normal[0], optimized.transparent[0]]) {
-          if (mesh !== undefined) mesh.geometry = thinOut(mesh.geometry, DETAIL[mode]);
-        }
-      }
-      if (mode === "standard" && optimized.normal.length > 0) {
-        // Its shadow is drawn from an even lighter copy, which only the light can see
-        const shadow = new THREE.Mesh(
-          thinOut(optimized.normal[0].geometry, SHADOW_DETAIL),
-          new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })
-        );
-        shadow.geometry.deleteAttribute("color");
-        shadow.name = SHADOW_ONLY;
-        sceneMeshes.push(shadow);
-      }
-      meshes.push(sceneMeshes.map((mesh) => mesh.toJSON()));
+      sceneMeshes.push(...optimized.aprilTags);
+      meshes.push(sceneMeshes.map((mesh) => packMesh(mesh, transfer)));
     }
 
-    let transfer = prepareTransfer(meshes);
     resolve(meshes, transfer);
   });
 };
