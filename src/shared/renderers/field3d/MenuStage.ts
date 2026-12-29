@@ -35,7 +35,7 @@ const CELL = 0.025;
 const FINER = 3;
 /** A corner this near to a rim goes right on it (m): it has to be the same for every cell that has that corner. */
 const SNAP = 0.0058;
-const CRUMBS = 15;
+const CRUMBS = 12;
 
 /** A dent: where it is on a flat surface, and its radius (m). */
 type Hole = [x: number, y: number, radius: number];
