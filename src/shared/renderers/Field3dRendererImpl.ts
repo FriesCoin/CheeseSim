@@ -27,6 +27,7 @@ import GhostManager from "./field3d/objectManagers/GhostManager";
 import HiveManager from "./field3d/objectManagers/HiveManager";
 import RobotManager from "./field3d/objectManagers/RobotManager";
 import TrajectoryManager from "./field3d/objectManagers/TrajectoryManager";
+import { dressSurfaces, takeSurroundings } from "./field3d/surfaces";
 
 const IN = 0.0254;
 const GRID_COLOR = "#888";
@@ -137,6 +138,8 @@ export default class Field3dRendererImpl {
   private lastBackground: string | null = null;
   /** CheeseScope backdrop: the night sky with the planet, the cheese moon and the fog. */
   private arena = new MoonArena();
+  /** What metal and clear plastic reflect (null = they are drawn plain). */
+  private surroundings: THREE.Texture | null = null;
   private lastCommand: Field3dCommand | null = null;
   private lastAssets: CheeseScopeAssets | null = null;
   lastFieldId: string = "";
@@ -171,6 +174,7 @@ export default class Field3dRendererImpl {
       this.renderer.toneMappingExposure = 0.65;
     }
     this.scene = new THREE.Scene();
+    if (mode !== "low-power") this.surroundings = takeSurroundings(this.renderer);
     if (mode === "cinematic") {
       // Image-based lighting: a studio/arena environment gives metal, plastic and clear coat real
       // reflections instead of flat shading. Only used for reflections + ambient fill (the background
@@ -453,9 +457,12 @@ export default class Field3dRendererImpl {
         manager = new GhostManager(...args);
         break;
       case "hive":
-        manager = new HiveManager(...args, (alliance) =>
-          this.lastFieldId === DRAWN_FIELD.id ? makeHiveBar(alliance, this.mode) : this.fieldHives[alliance] ?? null
-        );
+        manager = new HiveManager(...args, (alliance) => {
+          if (this.lastFieldId !== DRAWN_FIELD.id) return this.fieldHives[alliance] ?? null;
+          const bar = makeHiveBar(alliance, this.mode);
+          dressSurfaces(bar, this.surroundings, this.mode);
+          return bar;
+        });
         break;
       case "bot":
         manager = new BotManager(...args);
@@ -664,6 +671,7 @@ export default class Field3dRendererImpl {
       if (fieldId === DRAWN_FIELD.id) {
         this.field = makeBiobuzzField(this.mode);
         applyFtcFieldDetail(this.field, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
+        dressSurfaces(this.field, this.surroundings, this.mode);
         newFieldPieces = makeBiobuzzPieces(this.mode);
         this.fieldStagedPieces = new THREE.Object3D();
         newFieldReady();
@@ -679,6 +687,7 @@ export default class Field3dRendererImpl {
           this.field = loader.parse(result.field);
           // The sign and the AprilTags are used in every mode; the tile floor detail is cinematic only
           applyFtcFieldDetail(this.field, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
+          dressSurfaces(this.field, this.surroundings, this.mode);
           this.fieldStagedPieces = loader.parse(result.fieldStagedPieces);
           Object.entries(result.fieldPieces).forEach(([name, meshData]) => {
             newFieldPieces[name] = loader.parse(meshData) as THREE.Mesh;
@@ -686,6 +695,7 @@ export default class Field3dRendererImpl {
           Object.entries(result.hives).forEach(([alliance, data]) => {
             const hive = loader.parse(data);
             applyFtcFieldDetail(hive, this.renderer.capabilities.getMaxAnisotropy(), this.mode);
+            dressSurfaces(hive, this.surroundings, this.mode);
             newHives[alliance] = hive;
           });
           newFieldReady();

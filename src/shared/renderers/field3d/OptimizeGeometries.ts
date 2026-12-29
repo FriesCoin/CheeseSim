@@ -9,6 +9,7 @@ import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUti
 import type { GraphicsMode } from "../../Preferences";
 import { getSpiralIndex } from "../../util";
 import disposeObject from "./disposeObject";
+import { isBareMetal } from "./surfaces";
 
 const LOW_POWER_MAX_RADIUS = 0.02;
 const STANDARD_MAX_RADIUS = 0.01;
@@ -109,9 +110,12 @@ export default function optimizeGeometries(
   materialSpecular: THREE.Color,
   materialShininess: number,
   enableSimplification = true,
-  slicingSize?: number
+  slicingSize?: number,
+  /** Keep what FIRST's field model has in bare metal apart, so it can look like it (surfaces.ts). */
+  splitMetal = false
 ): {
   normal: THREE.Mesh[];
+  metal: THREE.Mesh[];
   transparent: THREE.Mesh[];
   carpet: THREE.Mesh[];
   /** The HIVE frame's two sticker plates, kept apart so they can carry the BIOBUZZ sign (every render mode). */
@@ -119,9 +123,10 @@ export default function optimizeGeometries(
   /** The four HIVE goal tag plates, kept apart so they can carry real AprilTags. Named "aprilTag_<first id>". */
   aprilTags: THREE.Mesh[];
 } {
-  let geometries = getGeometries(object, mode, enableSimplification, slicingSize);
+  let geometries = getGeometries(object, mode, enableSimplification, slicingSize, splitMetal);
 
   let normalMeshes: THREE.Mesh[] = [];
+  let metalMeshes: THREE.Mesh[] = [];
   let transparentMeshes: THREE.Mesh[] = [];
   let carpetMeshes: THREE.Mesh[] = [];
   geometries.normal.forEach((group) => {
@@ -137,6 +142,14 @@ export default function optimizeGeometries(
         mesh.name = "normal";
       }
     }
+  });
+  geometries.metal.forEach((group) => {
+    const geometry = group.length > 0 ? BufferGeometryUtils.mergeGeometries(group, false) : null;
+    if (geometry === null) return;
+    const mesh = new THREE.Mesh(geometry, makeMaterial("normal", mode, materialSpecular, materialShininess));
+    mesh.castShadow = mesh.receiveShadow = mode === "cinematic";
+    mesh.name = "metal";
+    metalMeshes.push(mesh);
   });
   geometries.transparent.forEach((group) => {
     if (group.length > 0) {
@@ -185,6 +198,7 @@ export default function optimizeGeometries(
   disposeObject(object);
   return {
     normal: normalMeshes,
+    metal: metalMeshes,
     transparent: transparentMeshes,
     carpet: carpetMeshes,
     sign: signMeshes,
@@ -196,9 +210,11 @@ function getGeometries(
   object: THREE.Object3D,
   mode: GraphicsMode,
   enableSimplification: boolean,
-  slicingSize?: number
+  slicingSize: number | undefined,
+  splitMetal: boolean
 ): {
   normal: THREE.BufferGeometry[][];
+  metal: THREE.BufferGeometry[][];
   transparent: THREE.BufferGeometry[][];
   carpet: THREE.BufferGeometry[][];
   sign: THREE.BufferGeometry[];
@@ -207,6 +223,7 @@ function getGeometries(
   let sign: THREE.BufferGeometry[] = [];
   let aprilTags: { geometry: THREE.BufferGeometry; firstId: number }[] = [];
   let normal: THREE.BufferGeometry[][] = [];
+  let metal: THREE.BufferGeometry[][] = [];
   let transparent: THREE.BufferGeometry[][] = [];
   let carpet: THREE.BufferGeometry[][] = [];
 
@@ -234,9 +251,11 @@ function getGeometries(
 
       // Apply color from material as attribute
       let isTransparent = false;
+      let isMetal = false;
       if (!Array.isArray(mesh.material)) {
         isTransparent = mesh.material.transparent && mesh.material.opacity < 0.75;
         if ("color" in mesh.material) {
+          isMetal = splitMetal && isBareMetal(mesh.material.color as THREE.Color);
           let rgb = (mesh.material.color as THREE.Color).toArray().map((v) => v * 255);
 
           const numVerts = geometry.getAttribute("position").count;
@@ -314,6 +333,11 @@ function getGeometries(
             transparent.push([]);
           }
           transparent[outputIndex].push(geometry);
+        } else if (isMetal) {
+          while (metal.length < outputIndex + 1) {
+            metal.push([]);
+          }
+          metal[outputIndex].push(geometry);
         } else {
           while (normal.length < outputIndex + 1) {
             normal.push([]);
@@ -326,6 +350,7 @@ function getGeometries(
 
   return {
     normal: normal,
+    metal: metal,
     transparent: transparent,
     carpet: carpet,
     sign: sign,
