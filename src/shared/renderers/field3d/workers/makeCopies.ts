@@ -28,7 +28,7 @@ export function makeCopies(mesh: THREE.Mesh, mode: GraphicsMode): THREE.Mesh[] {
   mesh.geometry = thinOut(mesh.geometry, flat ? Math.max(FLAT_DETAIL, DETAIL[mode]) : DETAIL[mode]);
   if (mode === "low-power") return [mesh];
   mesh.layers.set(FINE);
-  // The floor is what the shadows fall on. Light goes through clear plastic, and its glare mirrored again would be a pale patch
+  // The floor is what the shadows fall on, and light goes through clear plastic
   if (flat || mesh.name === "transparent") return [mesh];
   const rough = new THREE.Mesh(thinOut(mesh.geometry, ROUGH_DETAIL), mesh.material);
   rough.name = mesh.name;

@@ -70,15 +70,14 @@ page, 3D field, sound                        files, dialogs, menus              
   `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`). Don't commit FIRST's own recordings. A team's own go in
   `<userData>/matchSounds` (dropped on the window). In `www/hub.html` an element with `data-el="x"` is `this.el.x` in DriveSim.
 - **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `MatchHud` (scoreboard) and `field3d/`: the field, robots, balls and cameras.
-  - **A frame:** `look/FloorMirror` draws the shadows and the floor's reflection, then `look/Picture` the scene with its full range of light, darkens corners,
+  - **A frame:** `look/Shadows` draws the shadows, then `look/Picture` the scene with its full range of light, darkens corners,
     makes bright things glow and develops it (`look/film.ts` = the tone curve, soft shadows and fog, patched into Three's own shaders before anything is drawn).
-    Low power skips both and draws straight on the canvas, with the same film. So light is not limited to 1: a lamp's color is 5 or more.
-  - **Models** come from workers (`workers/`) as `PackedMesh`es without materials, twice (`layers.ts`): FINE is what you see, ROUGH (a tenth of the triangles) casts the
-    shadow and is in the reflection. The page gives them materials by name (`surfaces.ts`: metal, clear plastic, paint; `look/Tiles.ts`: the floor).
-  - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer: sharpness first, then how often reflections and shadows are drawn.
-    They never go away (that looked like a glitch), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
-  - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky, the floor and the molten cheese
-    share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the
+    Low power skips both (no shadows) and draws straight on the canvas, with the same film. So light is not limited to 1: a lamp's color is 5 or more.
+  - **Models** come from workers (`workers/`) as `PackedMesh`es without materials, twice (`layers.ts`): FINE is what you see, ROUGH (a tenth of the triangles) only casts the
+    shadow. The page gives them materials by name (`surfaces.ts`: metal, clear plastic, paint; `look/Tiles.ts`: the floor).
+  - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer: sharpness first, then how often shadows are drawn. They never go
+    away (that looked like a glitch), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
+  - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky and the molten cheese share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the
     graphics card), `Stones`, `Air` (steam, dust, shooting stars), `Lamps`, `Shop` (the corner store) and `layout.ts` = what is where. Nothing in it is part of the game.
     It reacts to it, with light only: `World.hiveTipped` (`HiveManager` sees it) and `World.matchOver`.
 
@@ -110,5 +109,6 @@ page, 3D field, sound                        files, dialogs, menus              
 - **The scoreboard copies one the team picked** (font, capitals, colors): don't restyle it to match the app. The big number is points made and never goes
   down; the pill is points pending.
 - The field stands on a small moon made of cheese at night, with a chopped cheese planet behind it and the team's corner store beside it. The field is the brightest
-  place there is, and nothing stands between a camera and the field (`Lamps` hides the side you look past). No wooden deck, no flags: the team had them taken out.
+  place there is, and nothing stands between a camera and the field (`Lamps` hides the side you look past). No wooden deck, no flags,
+  and no gloss on the tiles (they are foam): the team had those taken out.
 - Write for new members: plain words, and buttons that do the whole job. Change `www/guide/guide.md` when a button or a word changes.

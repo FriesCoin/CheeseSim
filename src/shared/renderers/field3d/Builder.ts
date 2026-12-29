@@ -9,7 +9,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { GraphicsMode } from "../../Preferences";
-import { FINE } from "./layers";
 import { makeClear, makeMetal } from "./surfaces";
 
 export type Look = {
@@ -85,11 +84,7 @@ export class Builder {
       const mesh = new THREE.Mesh(mergeGeometries(geometries), makeLook(look, mode));
       geometries.forEach((geometry) => geometry.dispose());
       mesh.castShadow = mesh.receiveShadow = !clear;
-      if (clear) {
-        // Last, over what is behind it, and not in the floor's reflection (layers.ts)
-        mesh.renderOrder = 1;
-        mesh.layers.set(FINE);
-      }
+      if (clear) mesh.renderOrder = 1; // Last, over what is behind it
       group.add(mesh);
     }
     return group;

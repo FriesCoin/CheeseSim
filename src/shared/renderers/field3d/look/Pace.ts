@@ -4,7 +4,7 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-/** What is given up on a computer that can't keep up, one step at a time. Reflections and shadows never go away. */
+/** What is given up on a computer that can't keep up, one step at a time. Shadows never go away. */
 const STEPS = [
   { share: 1, every: 1, corners: true },
   { share: 0.85, every: 1, corners: true },
@@ -40,7 +40,7 @@ export default class Pace {
     return STEPS[this.step].share;
   }
 
-  /** The floor's reflections and the shadows are drawn anew every this many frames. */
+  /** The shadows are drawn anew every this many frames. */
   get every(): number {
     return STEPS[this.step].every;
   }

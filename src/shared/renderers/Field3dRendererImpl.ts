@@ -19,9 +19,9 @@ import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
 import ObjectManager from "./field3d/ObjectManager";
 import disposeObject from "./field3d/disposeObject";
 import { FINE } from "./field3d/layers";
-import FloorMirror from "./field3d/look/FloorMirror";
 import Pace from "./field3d/look/Pace";
 import Picture from "./field3d/look/Picture";
+import Shadows from "./field3d/look/Shadows";
 import Tiles from "./field3d/look/Tiles";
 import { loadFilm } from "./field3d/look/film";
 import { addLights } from "./field3d/look/lights";
@@ -158,9 +158,9 @@ export default class Field3dRendererImpl {
   private stopped = false;
   private sun: THREE.DirectionalLight;
   private tiles: Tiles;
-  /** Takes the picture, and what the floor reflects (null in Low power). */
+  /** Takes the picture (null in Low power, which has no shadows either). */
   private picture: Picture | null = null;
-  private mirror: FloorMirror | null = null;
+  private shadows: Shadows | null = null;
   /** What metal and clear plastic reflect. */
   private surroundings: THREE.WebGLRenderTarget | null = null;
   private lastCanvasSize = "";
@@ -203,7 +203,7 @@ export default class Field3dRendererImpl {
     this.renderer.toneMapping = THREE.CustomToneMapping; // Our own film
     this.renderer.shadowMap.enabled = mode !== "low-power";
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.shadowMap.autoUpdate = false; // FloorMirror.ts says when
+    this.renderer.shadowMap.autoUpdate = false; // Shadows.ts says when
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(HAZE, 14, 150);
 
@@ -240,14 +240,10 @@ export default class Field3dRendererImpl {
     this.wpilibCoordinateGroup.add(this.world.group);
     this.sun = addLights(this.scene, this.wpilibCoordinateGroup, mode);
     if (mode !== "low-power") {
-      this.mirror = new FloorMirror(mode, this.renderer, this.scene, this.wpilibCoordinateGroup);
+      this.shadows = new Shadows(this.renderer, this.scene);
       this.picture = new Picture(this.renderer, { ...PICTURE[mode], exposure: 1 });
     }
-    this.tiles = new Tiles(
-      this.renderer,
-      mode,
-      this.mirror === null ? null : { ...this.mirror.uniforms, ...this.world.uniforms }
-    );
+    this.tiles = new Tiles(this.renderer, mode, mode === "low-power" ? null : this.world.uniforms);
     void this.world.ready.then(async () => {
       if (this.stopped) return;
       if (mode !== "low-power") {
@@ -417,6 +413,7 @@ export default class Field3dRendererImpl {
     this.stopped = true;
     this.world.dispose();
     this.tiles.dispose();
+    this.shadows?.dispose();
     this.surroundings?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -939,12 +936,12 @@ export default class Field3dRendererImpl {
     // The lamps are placed around an FTC field
     if (this.world.lamps !== null) this.world.lamps.group.visible = fieldId.startsWith("FTC:");
     this.world.update(now / 1000, this.camera, dots.y * (this.picture === null ? 1 : share), this.sun);
-    if (this.mirror === null || this.picture === null) {
+    if (this.picture === null) {
       this.renderer.render(this.scene, this.camera);
       return;
     }
-    // Nothing on the field moves while the world idles: its reflections and shadows are still good
-    this.mirror.update(this.camera, [this.world.backdrop], !still && this.frame++ % this.pace.every === 0);
+    // Nothing on the field moves while the world idles: its shadows are still good
+    if (!still && this.frame++ % this.pace.every === 0) this.shadows?.draw(this.world.backdrop);
     this.picture.render(this.scene, this.camera, share, this.pace.corners);
   }
 

@@ -11,7 +11,6 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { FINE } from "../layers";
 import { GROUND_Z } from "./layout";
 
 const POST_X = 4.9;
@@ -28,9 +27,6 @@ const STRIP = 1.905;
 const END = { red: new THREE.Color(3.3, 0.14, 0.09), blue: new THREE.Color(0.1, 0.5, 3.6) };
 const BULB = new THREE.Color(9.0, 4.9, 1.75);
 const SIDE = new THREE.Color(1.5, 0.8, 0.22);
-
-/** What FloorMirror still shows when it is hidden here, because it is between the camera and the field. */
-export const LAMP_SIDE = "side with lamps";
 
 function sagPoint(a: THREE.Vector3, b: THREE.Vector3, t: number): THREE.Vector3 {
   const p = new THREE.Vector3().lerpVectors(a, b, t);
@@ -112,7 +108,6 @@ export default class Lamps {
     looks: Record<"metal" | "dark" | "bulb" | "red" | "blue", THREE.Material>
   ) {
     const group = new THREE.Group();
-    group.name = LAMP_SIDE;
     const end = from[0] < 0 ? looks.red : looks.blue;
     const color = from[0] < 0 ? END.red : END.blue;
 
@@ -259,7 +254,6 @@ export default class Lamps {
     );
     points.frustumCulled = false;
     points.renderOrder = 9;
-    points.layers.set(FINE); // Not in the floor's reflection
     return points;
   }
 
@@ -314,7 +308,6 @@ export default class Lamps {
       })
     );
     mesh.renderOrder = 7;
-    mesh.layers.set(FINE);
     return mesh;
   }
 }

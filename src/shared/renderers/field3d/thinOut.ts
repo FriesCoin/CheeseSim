@@ -8,7 +8,7 @@ import * as THREE from "three";
 
 /** The smallest detail worth drawing (m). */
 export const DETAIL = { cinematic: 0.0007, standard: 0.002, "low-power": 0.005 };
-/** ...in a shadow, or mirrored in the floor (m). */
+/** ...in a shadow (m). */
 export const ROUGH_DETAIL = 0.008;
 
 /** Gives each different row of whole numbers a number of its own, in the order they come. (A Map with text keys takes five times as long.) */

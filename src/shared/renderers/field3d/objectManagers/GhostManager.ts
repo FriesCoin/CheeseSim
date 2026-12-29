@@ -38,11 +38,15 @@ export default class GhostManager extends ObjectManager<Field3dGhost> {
     this.group.add(
       new THREE.Mesh(
         body,
-        new THREE.MeshBasicMaterial({ color: COLOR, transparent: true, opacity: 0.2, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: COLOR, transparent: true, opacity: 0.28, depthWrite: false })
       ),
       new THREE.LineSegments(
         new THREE.EdgesGeometry(body),
-        new THREE.LineBasicMaterial({ color: COLOR, transparent: true, opacity: 0.85 })
+        new THREE.LineBasicMaterial({
+          color: new THREE.Color(COLOR).multiplyScalar(2.5), // Its edges glow
+          transparent: true,
+          opacity: 0.95
+        })
       )
     );
   }

@@ -7,7 +7,6 @@
 import * as THREE from "three";
 import type { GraphicsMode } from "../../../Preferences";
 import { TILE_PITCH, TILE_X0, TILE_Y0, makeTileCanvas } from "../FtcFieldDetail";
-import { HEAVEN_GLSL } from "../world/heaven";
 
 /** Scuffs, dust and tire marks over the whole floor, in field meters, so the tiles don't all look the same. */
 const WEAR_GLSL = `
@@ -31,41 +30,13 @@ const WEAR_GLSL = `
   }
 `;
 
-/** What the tiles have in them: the field, and the sky over it. */
-const REFLECTION = `
-  {
-    vec3 mirrorWay = normalize(vFloor - vFloorEye);
-    // Foam isn't quite flat: what it mirrors is a little wavy
-    vec2 mirrorWave = (vec2(wearNoise(vFloor.xy * 9.0), wearNoise(vFloor.xy * 9.0 + 40.0)) - 0.5) * 0.010 + tileSlope * 0.06;
-    vec2 mirrorAt = vMirror.xy / vMirror.w + mirrorWave * vec2(0.5, 1.0);
-    // Blurred, more so up and down: places on a spiral, that count for less farther out
-    vec4 mirrored = vec4(0.0);
-    float mirrorAll = 0.0;
-    for (int i = 0; i < 11; i++) {
-      float a = float(i) * 2.3999632, r = (float(i) + 0.5) / 11.0, w = exp(-2.2 * r);
-      mirrored += textureLod(mirrorPicture, mirrorAt + vec2(cos(a) * 0.0050, sin(a) * 0.0150) * sqrt(r), 1.7) * w;
-      mirrorAll += w;
-    }
-    mirrored /= mirrorAll;
-    vec3 mirrorSky = heaven(vFloor, normalize(vec3(mirrorWay.xy + mirrorWave * 0.8, abs(mirrorWay.z) + 0.012)), 3.5);
-    mirrored.a = clamp(mirrored.a, 0.0, 1.0);
-    // (Its light is squeezed: film.ts)
-    vec3 mirrorIn = mirrored.rgb / max(mirrored.a, 0.001);
-    mirrorIn /= max(1.0 - max(mirrorIn.r, max(mirrorIn.g, mirrorIn.b)), 0.03);
-    vec3 mirrorLight = mix(mirrorSky, mirrorIn, mirrored.a);
-    // Smooth foam shines a little when looked at from above, and a lot along the floor
-    float mirrorShine = mix(0.07, 0.56, pow(1.0 - clamp(abs(mirrorWay.z), 0.0, 1.0), 2.5)) * mirrorStrength * tileFlat;
-    outgoingLight = outgoingLight * (1.0 - mirrorShine) + mirrorLight * mirrorShine;
-  }
-  #include <opaque_fragment>`;
-
-/** The foam tiles: their grain and seams, wear, and soft reflections. For any mesh in the field's frame, flat at zero. */
+/** The foam tiles: their grain and seams, and wear. Matte, like the real ones. For any mesh in the field's frame, flat at zero. */
 export default class Tiles {
   private picture: THREE.CanvasTexture;
   private material: THREE.Material;
 
-  /** @param mirror The uniforms of FloorMirror and heaven (null = no reflections). */
-  constructor(renderer: THREE.WebGLRenderer, mode: GraphicsMode, mirror: Record<string, THREE.IUniform> | null) {
+  /** @param lamps The world's uniforms: the lamps' light falls on the floor (null = there are none). */
+  constructor(renderer: THREE.WebGLRenderer, mode: GraphicsMode, lamps: Record<string, THREE.IUniform> | null) {
     this.picture = new THREE.CanvasTexture(makeTileCanvas(mode === "low-power" ? 512 : 1024));
     this.picture.wrapS = this.picture.wrapT = THREE.RepeatWrapping;
     this.picture.colorSpace = THREE.SRGBColorSpace;
@@ -73,8 +44,8 @@ export default class Tiles {
     this.material =
       mode === "low-power"
         ? new THREE.MeshPhongMaterial({ color: 0x8c8a90, specular: 0, side: THREE.DoubleSide })
-        : new THREE.MeshStandardMaterial({ color: 0xacaaa4, roughness: 0.72, side: THREE.DoubleSide });
-    this.material.onBeforeCompile = (shader) => this.build(shader, mirror);
+        : new THREE.MeshStandardMaterial({ color: 0x9b9995, roughness: 1, side: THREE.DoubleSide });
+    this.material.onBeforeCompile = (shader) => this.build(shader, lamps);
   }
 
   dress(mesh: THREE.Mesh) {
@@ -90,38 +61,19 @@ export default class Tiles {
     this.material.dispose();
   }
 
-  private build(shader: THREE.WebGLProgramParametersWithUniforms, mirror: Record<string, THREE.IUniform> | null) {
-    Object.assign(shader.uniforms, mirror ?? {}, { tilePicture: { value: this.picture } });
-    const reflects = mirror !== null;
-    const both = `
-      varying vec3 vFloor;
-      varying float vFloorUp;
-      ${reflects ? "varying vec3 vFloorEye;\nvarying vec4 vMirror;" : ""}`;
+  private build(shader: THREE.WebGLProgramParametersWithUniforms, lamps: Record<string, THREE.IUniform> | null) {
+    Object.assign(shader.uniforms, lamps ?? {}, { tilePicture: { value: this.picture } });
+    const both = "varying vec3 vFloor;\nvarying float vFloorUp;";
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>${both}\n${reflects ? "uniform mat4 mirrorMatrix;" : ""}`)
-      .replace(
-        "#include <project_vertex>",
-        `#include <project_vertex>
-        vFloor = position;
-        vFloorUp = normal.z;
-        ${
-          reflects
-            ? "vFloorEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;\nvMirror = mirrorMatrix * modelMatrix * vec4(position, 1.0);"
-            : ""
-        }`
-      );
+      .replace("#include <common>", `#include <common>\n${both}`)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFloor = position;\nvFloorUp = normal.z;");
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>${both}
+        `#include <common>
+        ${both}
         uniform sampler2D tilePicture;
-        ${
-          reflects
-            ? "uniform sampler2D mirrorPicture;\nuniform float mirrorStrength;\nuniform vec4 pulse;\nuniform vec3 pulseColor;"
-            : ""
-        }
-        ${WEAR_GLSL}
-        ${reflects ? HEAVEN_GLSL : ""}`
+        ${WEAR_GLSL}`
       )
       .replace(
         "#include <map_fragment>",
@@ -136,9 +88,12 @@ export default class Tiles {
         ) * tileFlat;
         diffuseColor.rgb *= tileLook * floorWear(vFloor.xy);`
       );
-    if (!reflects) return;
+    if (lamps === null) return;
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform mat3 normalMatrix;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform mat3 normalMatrix;\nuniform vec2 show;\nuniform vec4 pulse;\nuniform vec3 pulseColor;"
+      )
       .replace(
         "#include <normal_fragment_maps>",
         "#include <normal_fragment_maps>\nnormal = normalize(mix(normal, normalMatrix * normalize(vec3(-tileSlope * 0.55, 1.0)), tileFlat));"
@@ -146,8 +101,9 @@ export default class Tiles {
       .replace(
         "#include <lights_fragment_end>",
         `#include <lights_fragment_end>
-        // The picture in the mirror has all of this in it already
-        reflectedLight.indirectSpecular *= 1.0 - tileFlat;
+        // Foam doesn't shine
+        reflectedLight.directSpecular = vec3(0.0);
+        reflectedLight.indirectSpecular = vec3(0.0);
         // Light from the strips along the walls: each end in its alliance's color
         vec2 stripFrom = 1.905 - abs(vFloor.xy);
         vec3 stripEnd = (vFloor.x < 0.0 ? vec3(1.0, 0.045, 0.035) * (1.0 + show.x) : vec3(0.03, 0.18, 1.0) * (1.0 + show.y)) / (0.035 + stripFrom.x * stripFrom.x);
@@ -156,7 +112,6 @@ export default class Tiles {
         // A wave of light runs out from under a HIVE that tipped
         float pulseAt = (length(vFloor.xy - pulse.xy) - pulse.z) / (0.05 + 0.09 * pulse.z);
         reflectedLight.directDiffuse += pulseColor * (exp(-pulseAt * pulseAt) + 0.25 * exp(-abs(pulseAt) * 0.8)) * pulse.w * (0.4 + tileLook) * tileFlat;`
-      )
-      .replace("#include <opaque_fragment>", REFLECTION);
+      );
   }
 }

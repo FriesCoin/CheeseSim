@@ -67,7 +67,7 @@ const QUALITY: Record<GraphicsMode, Quality> = {
 
 export default class World {
   readonly group = new THREE.Group();
-  /** The sky, the ground and what is in the air: the floor's reflection does without these (Tiles.ts knows the sky). */
+  /** The sky, the ground and what is in the air: what casts no shadow on the field. */
   readonly backdrop = new THREE.Group();
   readonly lamps: Lamps | null = null;
   /** What a shader needs to see the sky (heaven.ts). */

@@ -5,8 +5,8 @@
 // at the root directory of this project.
 
 /**
- * A model is there twice: a fine copy that you see, and a rough one with a tenth of the triangles that only casts the shadow and
- * is mirrored in the floor. What isn't in either layer is in both pictures.
+ * A model is there twice: a fine copy that you see, and a rough one with a tenth of the triangles that only casts the shadow. What
+ * isn't in either layer does both.
  */
 export const FINE = 1;
 export const ROUGH = 2;
