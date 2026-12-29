@@ -17,7 +17,7 @@ import type { GraphicsMode } from "../../../Preferences";
 import { TEAM } from "../../../team";
 import { Cell, Color, Parts, Place, Range, hex } from "./Parts";
 import { FRONT, GROUND_Z, ROVER, SHOP, makeRandom } from "./layout";
-import { CELLS, DISPLAY, fontsReady, paintSheet } from "./sheet";
+import { CELLS, DISPLAY, fontsReady, letGo, paintSheet } from "./sheet";
 import { STORE_LIGHT_GLSL } from "./storeLight";
 
 const HALF = SHOP.width / 2;
@@ -67,11 +67,12 @@ export function milkCrate(parts: Parts, color: Color, u: number, v: number, w: n
 /** A picture of its own, drawn once the fonts are there. */
 function picture(size: Range, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void) {
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = size;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
+  letGo(texture, canvas);
   const paint = () => {
+    [canvas.width, canvas.height] = size;
     draw(canvas.getContext("2d")!, ...size);
     texture.needsUpdate = true;
   };

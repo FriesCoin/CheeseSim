@@ -73,7 +73,7 @@ export default class World {
   readonly lamps: Lamps | null = null;
   /** What a shader needs to see the sky (heaven.ts). */
   readonly uniforms: Record<string, THREE.IUniform>;
-  /** Done when the painted pictures are there. */
+  /** Done when the painted pictures are there and the ground is worked out. */
   readonly ready: Promise<void>;
   private sky: Sky;
   private ground: Ground;
@@ -92,7 +92,7 @@ export default class World {
     this.ground = new Ground(renderer, this.heaven, quality.ground, Stones.shadows);
     const stones = new Stones(this.ground.uniforms, quality.crumbs, quality.drifting);
     this.shop = new Shop(mode);
-    this.ready = Promise.all([this.heaven.ready, this.shop.ready]).then(() => {});
+    this.ready = Promise.all([this.heaven.ready, this.ground.ready, this.shop.ready]).then(() => {});
     this.backdrop.add(this.sky.group, this.ground.group, stones.group, new Marks(this.ground.uniforms).mesh);
     this.group.add(this.backdrop, this.shop.group, makePit(this.shop.painted, this.shop.lit));
     if (quality.air !== null) {

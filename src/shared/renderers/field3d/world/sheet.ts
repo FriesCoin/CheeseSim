@@ -337,11 +337,11 @@ const PAINT: Record<keyof typeof CELLS, Paint> = {
 /** The sheet, and when it is painted: as soon as the fonts are there. */
 export function paintSheet(): { texture: THREE.Texture; ready: Promise<void> } {
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [SHEET.width, SHEET.height];
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   const paint = () => {
+    [canvas.width, canvas.height] = [SHEET.width, SHEET.height];
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "#3a2c2a";
     ctx.fillRect(0, 0, SHEET.width, SHEET.height);
@@ -365,8 +365,14 @@ export function paintSheet(): { texture: THREE.Texture; ready: Promise<void> } {
     }
     texture.needsUpdate = true;
   };
+  letGo(texture, canvas);
   const ready = fontsReady().then(paint, paint);
   return { texture, ready };
+}
+
+/** Once the graphics card has a picture, nobody needs the canvas it was drawn on. */
+export function letGo(texture: THREE.Texture, canvas: HTMLCanvasElement) {
+  texture.onUpdate = () => (canvas.width = canvas.height = 1);
 }
 
 export const fontsReady = () =>

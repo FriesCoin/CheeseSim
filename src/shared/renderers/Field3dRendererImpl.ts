@@ -300,6 +300,7 @@ export default class Field3dRendererImpl {
       this.camera = new THREE.PerspectiveCamera(this.orbitFov, aspect, near, far);
       this.camera.layers.enable(FINE);
     }
+    void this.prepare(this.world.backdrop); // While the world's pictures are on their way
 
     // Create controls
     {

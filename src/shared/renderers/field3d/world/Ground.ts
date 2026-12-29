@@ -427,14 +427,31 @@ export type GroundQuality = {
 export default class Ground {
   readonly group = new THREE.Group();
   private material: THREE.ShaderMaterial;
+  /** Done when its shape and light are worked out. */
+  readonly ready: Promise<void>;
   /** For whatever else is made of cheese, or stands on it. */
   readonly uniforms: Record<string, THREE.IUniform>;
   private kept: THREE.WebGLRenderTarget[] = [];
 
   /** @param stones What stands on it: x, y, radius, height (m). */
   constructor(renderer: THREE.WebGLRenderer, heaven: Heaven, quality: GroundQuality, stones: THREE.Vector4[]) {
-    const near = this.work(renderer, quality.near, NEAR, stones);
-    const far = this.work(renderer, quality.far, FAR, stones);
+    const near = this.work(quality.near, NEAR, stones);
+    const far = this.work(quality.far, FAR, stones);
+    const detail = this.keep(
+      new THREE.WebGLRenderTarget(1024, 1024, {
+        ...SMALLER_TOO,
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy())
+      })
+    );
+    const lamps = this.keep(new THREE.WebGLRenderTarget(quality.near / 2, quality.near / 2, { depthBuffer: false }));
+    this.ready = paint(renderer, [
+      ...near.passes,
+      ...far.passes,
+      { target: detail, shader: DETAIL, uniforms: { texel: 1 / 1024 } },
+      { target: lamps, shader: LAMPS, uniforms: {} }
+    ]).then(() => [near.shape, far.shape].forEach((target) => target.dispose()));
     this.uniforms = {
       ...heaven.uniforms,
       time: { value: 0 },
@@ -442,8 +459,8 @@ export default class Ground {
       nearLight: { value: near.light.texture },
       farFacing: { value: far.facing.texture },
       farLight: { value: far.light.texture },
-      detail: { value: this.detail(renderer).texture },
-      lampLight: { value: this.keep(draw(renderer, flatPicture(quality.near), LAMPS, {})).texture },
+      detail: { value: detail.texture },
+      lampLight: { value: lamps.texture },
       fieldShadow: { value: null },
       fieldShadowMatrix: { value: new THREE.Matrix4() },
       fieldShadowOn: { value: 0 },
@@ -498,76 +515,98 @@ export default class Ground {
     return target;
   }
 
-  /** Works out the shape of a square of ground, and the light on it. */
-  private work(renderer: THREE.WebGLRenderer, size: number, reach: number, stones: THREE.Vector4[]) {
+  /** What it takes to work out the shape of a square of ground, and the light on it. */
+  private work(size: number, reach: number, stones: THREE.Vector4[]) {
     const list = Array.from({ length: MOST_STONES }, (_, i) => stones[i] ?? new THREE.Vector4(0, 0, 0, 0));
     const exact = { type: THREE.HalfFloatType, depthBuffer: false };
-    const shape = draw(renderer, new THREE.WebGLRenderTarget(size, size, exact), SHAPE, { reach, stones: list });
+    const shape = new THREE.WebGLRenderTarget(size, size, exact);
+    const facing = this.keep(new THREE.WebGLRenderTarget(size, size, exact));
+    const light = this.keep(new THREE.WebGLRenderTarget(size, size, { ...SMALLER_TOO, anisotropy: 4 }));
     const texel = 1 / size;
-    const facing = draw(renderer, new THREE.WebGLRenderTarget(size, size, exact), FACING, {
-      shape: shape.texture,
-      reach,
-      texel
-    });
-    const light = draw(
-      renderer,
-      new THREE.WebGLRenderTarget(size, size, {
-        depthBuffer: false,
-        generateMipmaps: true,
-        minFilter: THREE.LinearMipmapLinearFilter,
-        anisotropy: 4
-      }),
-      LIGHT,
-      { shape: shape.texture, facing: facing.texture, reach, texel, sun: SUN }
-    );
-    shape.dispose();
-    this.kept.push(facing, light);
-    return { facing, light };
-  }
-
-  private detail(renderer: THREE.WebGLRenderer) {
-    const target = draw(
-      renderer,
-      new THREE.WebGLRenderTarget(1024, 1024, {
-        depthBuffer: false,
-        generateMipmaps: true,
-        minFilter: THREE.LinearMipmapLinearFilter,
-        wrapS: THREE.RepeatWrapping,
-        wrapT: THREE.RepeatWrapping,
-        anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy())
-      }),
-      DETAIL,
-      { texel: 1 / 1024 }
-    );
-    this.kept.push(target);
-    return target;
+    const passes: Pass[] = [
+      { target: shape, shader: SHAPE, uniforms: { reach, stones: list } },
+      { target: facing, shader: FACING, uniforms: { shape: shape.texture, reach, texel } },
+      {
+        target: light,
+        shader: LIGHT,
+        uniforms: { shape: shape.texture, facing: facing.texture, reach, texel, sun: SUN }
+      }
+    ];
+    return { shape, facing, light, passes };
   }
 }
 
-const flatPicture = (size: number) => new THREE.WebGLRenderTarget(size, size, { depthBuffer: false });
+const SMALLER_TOO = { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter };
 
-/** Runs a shader over a picture, in strips: one long job could make a slow graphics card give up. */
-export function draw(
-  renderer: THREE.WebGLRenderer,
-  target: THREE.WebGLRenderTarget,
-  fragmentShader: string,
-  uniforms: Record<string, unknown>
-): THREE.WebGLRenderTarget {
-  const material = new THREE.ShaderMaterial({
+/** A shader that works out a picture. */
+type Pass = { target: THREE.WebGLRenderTarget; shader: string; uniforms: Record<string, unknown> };
+
+const passMaterial = ({ shader, uniforms }: Pass) =>
+  new THREE.ShaderMaterial({
     vertexShader: VERTEX,
-    fragmentShader,
+    fragmentShader: shader,
     uniforms: Object.fromEntries(Object.entries(uniforms).map(([name, value]) => [name, { value }])),
     depthTest: false,
     depthWrite: false,
     toneMapped: false,
     blending: THREE.NoBlending
   });
+
+/** Something flat that fills the picture. */
+function easel() {
+  const quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  return { quad, scene: new THREE.Scene().add(quad), camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+}
+
+/** Works out one picture after the other. Their shaders get ready first, all of them at the same time and without holding up the page. */
+async function paint(renderer: THREE.WebGLRenderer, passes: Pass[]) {
+  const { quad, scene, camera } = easel();
+  const materials = new Map<string, THREE.ShaderMaterial>();
+  const waiting: Promise<unknown>[] = [];
+  const before = renderer.getRenderTarget();
+  for (const pass of passes) {
+    if (materials.has(pass.shader)) continue;
+    materials.set(pass.shader, (quad.material = passMaterial(pass)));
+    renderer.setRenderTarget(pass.target); // The shader depends on what it draws on
+    waiting.push(renderer.compileAsync(scene, camera));
+  }
+  renderer.setRenderTarget(before);
+  await Promise.all(waiting);
+  for (const pass of passes) {
+    const material = (quad.material = materials.get(pass.shader)!);
+    for (const [name, value] of Object.entries(pass.uniforms)) material.uniforms[name].value = value;
+    material.uniformsNeedUpdate = true;
+    inStrips(renderer, pass.target, scene, camera);
+  }
+  quad.geometry.dispose();
+  materials.forEach((material) => material.dispose());
+}
+
+/** Runs a shader over a picture, right now. */
+export function draw(
+  renderer: THREE.WebGLRenderer,
+  target: THREE.WebGLRenderTarget,
+  shader: string,
+  uniforms: Record<string, unknown>
+): THREE.WebGLRenderTarget {
+  const { quad, scene, camera } = easel();
+  quad.material = passMaterial({ target, shader, uniforms });
+  inStrips(renderer, target, scene, camera);
+  quad.geometry.dispose();
+  quad.material.dispose();
+  return target;
+}
+
+/** One long job could make a slow graphics card give up. */
+function inStrips(
+  renderer: THREE.WebGLRenderer,
+  target: THREE.WebGLRenderTarget,
+  scene: THREE.Scene,
+  camera: THREE.Camera
+) {
   const STRIPS = 8;
   const mipmaps = target.texture.generateMipmaps;
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-  quad.frustumCulled = false;
-  const scene = new THREE.Scene().add(quad);
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const before = { target: renderer.getRenderTarget(), clear: renderer.autoClear };
   renderer.autoClear = false;
   target.scissorTest = true;
@@ -581,9 +620,6 @@ export function draw(
   target.scissorTest = false;
   renderer.setRenderTarget(before.target);
   renderer.autoClear = before.clear;
-  quad.geometry.dispose();
-  material.dispose();
-  return target;
 }
 
 /** The ground is cut into this many slices, like a cake, and each once across (m from the middle). Those behind the camera aren't drawn. */

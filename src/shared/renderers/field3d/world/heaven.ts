@@ -30,24 +30,33 @@ export type Heaven = {
   dispose: () => void;
 };
 
+/** Unpacked away from the page, which would stand still for that long, and let go once the graphics card has it. */
+async function load(texture: THREE.Texture, file: string) {
+  const { premultiplyAlpha } = texture;
+  try {
+    const image = await createImageBitmap(await (await fetch(file)).blob(), {
+      imageOrientation: "flipY",
+      premultiplyAlpha: premultiplyAlpha ? "premultiply" : "none",
+      colorSpaceConversion: "none"
+    });
+    // (An ImageBitmap is turned and multiplied already)
+    texture.flipY = texture.premultiplyAlpha = false;
+    texture.image = image;
+    texture.onUpdate = () => image.close();
+  } catch {
+    texture.image = await new THREE.ImageLoader().loadAsync(file);
+  }
+  texture.needsUpdate = true;
+}
+
 export function loadHeaven(renderer: THREE.WebGLRenderer): Heaven {
   const waiting: Promise<void>[] = [];
   const picture = (name: string, change: (texture: THREE.Texture) => void) => {
-    let texture!: THREE.Texture;
-    waiting.push(
-      new Promise((done) => {
-        texture = new THREE.TextureLoader().load(
-          FOLDER + name + ".webp",
-          () => done(),
-          undefined,
-          () => done() // The sky does without it
-        );
-      })
-    );
-    texture.colorSpace = THREE.NoColorSpace;
+    const texture = new THREE.Texture();
     texture.generateMipmaps = false;
     texture.minFilter = THREE.LinearFilter;
     change(texture);
+    waiting.push(load(texture, FOLDER + name + ".webp").catch(() => {})); // The sky does without it
     return texture;
   };
   const cutOut = (texture: THREE.Texture) => {
@@ -76,7 +85,7 @@ export function loadHeaven(renderer: THREE.WebGLRenderer): Heaven {
     ready: Promise.all(waiting).then(() => {
       // Hand them to the graphics card now, not in the middle of the first frame
       for (const { value } of [uniforms.skyPicture, uniforms.planetPicture, uniforms.landPicture])
-        if (value.image !== undefined) renderer.initTexture(value);
+        if (value.image) renderer.initTexture(value);
     }),
     dispose: () => {
       for (const { value } of [uniforms.skyPicture, uniforms.planetPicture, uniforms.landPicture]) value.dispose();
