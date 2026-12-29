@@ -16,7 +16,7 @@ import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import type { Spot } from "../shared/physics/robotsim/spots";
 import type { Vector3 } from "../shared/physics/vector";
-import type { Field3dCommand, Field3dObject } from "../shared/renderers/Field3dRenderer";
+import type { Field3dCommand, Field3dObject, Field3dStage } from "../shared/renderers/Field3dRenderer";
 
 const IN = 0.0254;
 /** An older model of the game's field, without HIVEs: those came as robots beside it. */
@@ -93,6 +93,33 @@ function spotMark({ x, y, headingDeg }: Spot): Pose3d[] {
     rotation: [1, 0, 0, 0]
   });
   return [point(SPOT_LINE, 0), ...Array.from({ length: 25 }, (_, i) => point(SPOT_RADIUS, (i / 24) * 2 * Math.PI))];
+}
+
+/** The robot by itself, with the balls in it, for the main menu's own scene: it faces `heading` (rad). */
+export function drawStage(
+  view: RobotSimView | null,
+  robot: Config3dRobot | undefined,
+  setup: RobotSetup,
+  heading: number,
+  stage: Field3dStage
+): Field3dCommand {
+  if (view === null) return { field: chooseField(), objects: [], score: null, stage };
+  const [x, y, was] = view.pose;
+  const [cos, sin] = [Math.cos(heading - was), Math.sin(heading - was)];
+  const held = view.held.map(
+    ([a, b, up]): Vector3 => [(a - x) * cos - (b - y) * sin, (a - x) * sin + (b - y) * cos, up]
+  );
+  const alone: RobotSimView = {
+    ...view,
+    pose: [0, 0, heading],
+    held,
+    pollen: [],
+    nectarRed: [],
+    nectarBlue: [],
+    hives: [],
+    others: []
+  };
+  return { ...drawField(alone, robot, setup, null), stage };
 }
 
 export function drawField(

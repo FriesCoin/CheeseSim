@@ -7,13 +7,14 @@
 */
 
 /*
-  The main menu (hub.html, src/hub/MainMenu.ts): over the field, on the left, like the menu board of a corner store: the
-  name, dots, and what you get. Always night, like the field behind it. The row you are at is purple.
+  The main menu (hub.html, src/hub/MainMenu.ts): your robot on a wheel of cheese out in space (MenuStage.ts), and on the left
+  something like the menu board of a corner store: the name, dots, and what you get. Always night, like its scene. The row you
+  are at is purple.
 */
 
 #menu {
-  position: absolute;
-  z-index: 6;
+  position: fixed;
+  z-index: 20;
   inset: 0;
   overflow: hidden;
   color: var(--cs-text);
@@ -54,11 +55,11 @@ body.menu-ready .menu-sky {
 .menu-shade {
   background: linear-gradient(
     90deg,
-    rgba(24, 15, 39, 0.96) 0,
-    rgba(24, 15, 39, 0.92) 360px,
-    rgba(24, 15, 39, 0.66) 540px,
-    rgba(24, 15, 39, 0.22) 720px,
-    rgba(24, 15, 39, 0) 900px
+    rgba(24, 15, 39, 0.82) 0,
+    rgba(24, 15, 39, 0.78) 360px,
+    rgba(24, 15, 39, 0.5) 540px,
+    rgba(24, 15, 39, 0.16) 700px,
+    rgba(24, 15, 39, 0) 840px
   );
 }
 
@@ -348,13 +349,15 @@ body.menu-ready .menu-sky {
   animation: busy 0.7s linear infinite;
 }
 
-/* ---------------------------------------------------------------- From one look at the field to the next */
+/* On its way out: the field is already there for the mouse */
+body:not(.at-menu) #menu {
+  pointer-events: none;
+}
 
-.last-look {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+/* From the menu's scene to the field and back: the last picture over the new one, until it has faded */
+.last-picture {
+  position: fixed;
+  z-index: 19;
   pointer-events: none;
 }
 

@@ -5,8 +5,8 @@
 // at the root directory of this project.
 
 /**
- * The main menu, over a slow look around the field: what to play, your robot, the tools, the settings. It decides nothing
- * itself. Its choices are the side panel's own, shown a second time (`data-like`), and its buttons press the panel's.
+ * The main menu, a place of its own: your robot on a wheel of cheese out in space, and next to it what to play, your robot, the
+ * tools, the settings. It decides nothing itself. Its choices are the side panel's own, shown a second time (`data-like`), and its buttons press the panel's.
  * Mouse, arrow keys and a controller all work.
  */
 
@@ -95,8 +95,10 @@ export default class MainMenu {
       this.isUp = true;
       this.touchedAt = performance.now();
       this.sim.setMenu(true);
-      this.field.setMenu(true);
+      // From the field its scene fades in, else from the opening screen's sky
+      document.body.classList.toggle("menu-ready", this.field.isReady());
       document.body.classList.add("at-menu");
+      this.root.getAnimations().forEach((animation) => animation.cancel());
       this.root.hidden = false;
       window.host.send("at-menu", true);
     }
@@ -107,12 +109,14 @@ export default class MainMenu {
   close() {
     if (!this.isUp) return;
     this.isUp = false;
-    document.body.classList.remove("at-menu", "menu-ready");
-    this.root.hidden = true;
+    document.body.classList.remove("at-menu");
+    // It fades with its scene, over the field
+    const fade = this.root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250 });
+    fade.onfinish = () => (this.root.hidden = !this.isUp);
     window.host.send("at-menu", false);
     this.sim.setMenu(false);
     this.field.rest(false);
-    this.field.setMenu(false);
+    this.field.setMenu(null);
     this.field.focus();
   }
 
@@ -123,6 +127,7 @@ export default class MainMenu {
     if (activeElement instanceof HTMLElement && this.root.contains(activeElement))
       this.last.set(this.page, activeElement);
     this.page = page;
+    this.field.setMenu(page, this.aside());
     this.root.querySelectorAll<HTMLElement>("[data-menu]").forEach((p) => (p.hidden = p.dataset.menu !== page));
     (document.activeElement as HTMLElement | null)?.blur();
     const best = Math.max(0, ...pastRuns().map((run) => run.points));
@@ -146,19 +151,21 @@ export default class MainMenu {
     )?.focus({ preventScroll: true });
   }
 
+  /** How much of the window the menu covers, from the left (0 to 1). In a narrow one it lies over the robot. */
+  private aside(): number {
+    const { right } = this.root.querySelector(".menu-column")!.getBoundingClientRect();
+    return window.innerWidth < 820 ? 0 : right / window.innerWidth;
+  }
+
   private go(to: string) {
     switch (to) {
-      case "match":
-        this.panel("[data-playing=match]").click();
-        return this.show("match");
-      case "practice":
-        this.panel("[data-playing=single]").click();
-        return this.show("practice");
       case "event":
         this.panel("[data-playing=event]").click();
         return this.leaveTo("drive");
       case "robot":
         return this.leaveTo("hardware");
+      case "match":
+      case "practice":
       case "tools":
       case "settings":
       case "main":
@@ -227,6 +234,12 @@ export default class MainMenu {
   /** Shows what the panel shows. */
   private refresh() {
     this.refreshedAt = performance.now();
+    // What these two pages play. (A robot that is just stopping keeps the panel's buttons locked for a moment)
+    const playing = { match: "match", practice: "single" }[this.page as string];
+    if (playing !== undefined) {
+      const button = this.panel("[data-playing=" + playing + "]") as HTMLButtonElement;
+      if (!button.disabled && !button.classList.contains("active")) button.click();
+    }
     this.root.querySelectorAll<HTMLElement>("[data-like]").forEach((copy) => {
       const own = this.own<HTMLElement>(copy);
       const { hidden } = own.closest<HTMLElement>(".form-row") ?? own;
@@ -422,11 +435,12 @@ export default class MainMenu {
     if (resting !== this.resting) {
       this.resting = resting;
       this.field.rest(resting);
-      this.sim.rest(resting);
     }
     if (now - this.refreshedAt < REFRESH_MS) return;
     this.refresh();
-    if (this.field.isReady()) document.body.classList.add("menu-ready");
+    this.field.setMenu(this.page, this.aside());
+    // (Other graphics start all over)
+    document.body.classList.toggle("menu-ready", this.field.isReady());
   }
 }
 

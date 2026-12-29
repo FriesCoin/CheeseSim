@@ -27,7 +27,7 @@ import { makePit } from "./Pit";
 import Shop from "./Shop";
 import Sky from "./Sky";
 import Stones from "./Stones";
-import { loadHeaven } from "./heaven";
+import { loadHeaven, setAfloat } from "./heaven";
 
 type Alliance = "red" | "blue";
 /** How long the lamps go on after a match (s). */
@@ -81,6 +81,7 @@ export default class World {
   private shop: Shop;
   private heaven;
   private now = 0;
+  private away = false;
   /** When each alliance last won. */
   private won = { red: -100, blue: -100 };
 
@@ -116,7 +117,7 @@ export default class World {
     sun: THREE.DirectionalLight | null,
     air = 1
   ) {
-    if (this.air !== null) this.air.strength = air;
+    if (this.air !== null) this.air.strength = this.away ? 0 : air;
     this.lamps?.showBeams(air);
     const perMeter = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
     this.now = seconds;
@@ -141,6 +142,14 @@ export default class World {
   matchOver(winners: Alliance[]) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     for (const alliance of winners) this.won[alliance] = this.now;
+  }
+
+  /** For the main menu: away from the moon, only its sky is left. */
+  leave(away: boolean) {
+    this.away = away;
+    for (const thing of [...this.backdrop.children, ...this.group.children])
+      if (thing !== this.sky.group && thing !== this.backdrop) thing.visible = !away;
+    setAfloat(this.uniforms, away);
   }
 
   /** Lends the bare sky for the picture that shiny things mirror (surfaces.ts). */

@@ -5,180 +5,69 @@
 // at the root directory of this project.
 
 /**
- * The picture behind the main menu: slow looks at the field, the robot and the store, one after the other. When the menu
- * closes, it flies from there to the camera you play with.
+ * The camera of the main menu's own scene (MenuStage.ts): your robot on its wheel of cheese, to the right of the menu, with the
+ * planet behind it. Every page of the menu has its own place to look from, and it moves on from one to the other.
  */
 
 import * as THREE from "three";
+import type { Field3dStage } from "../Field3dRenderer";
 
-/** World frame: Y up, the audience toward -Z, the planet and the store toward +Z (meters). */
-type Place = [x: number, y: number, z: number];
-type Shot = { eye: [from: Place, to: Place]; at: [from: Place, to: Place]; fov: number };
+/** World frame: Y up, the audience toward -Z, the planet toward +Z. The robot stands in the middle. */
+type View = {
+  /** From which side (deg, 0 = the audience's, + = from further to the right), how far up, and from how far (m). */
+  side: number;
+  up: number;
+  far: number;
+  /** How high up it looks (m), and the angle it sees (deg). */
+  at: number;
+  fov: number;
+};
 
-/** One of the looks goes around the robot: this far from it, this high, this much of a circle (rad), and past the HIVEs' legs. */
-const ROBOT = { shot: 1, far: 1.3, high: [0.42, 0.62], arc: 0.85, fov: 38, legs: 0.9 };
-
-const FIELD_SHOTS: Shot[] = [
-  {
-    eye: [
-      [2.9, 0.72, -4.6],
-      [1.7, 1.15, -5.2]
-    ],
-    at: [
-      [-0.4, 1.05, 0.6],
-      [-0.3, 1.0, 0.6]
-    ],
-    fov: 44
-  },
-  {
-    eye: [
-      [-3.5, 0.42, -3.2],
-      [-2.6, 0.95, -4.0]
-    ],
-    at: [
-      [0.9, 0.95, 0.9],
-      [0.8, 0.95, 0.9]
-    ],
-    fov: 44
-  },
-  {
-    eye: [
-      [0.8, 1.6, 2.2],
-      [1.8, 1.35, 3.2]
-    ],
-    at: [
-      [5.3, 1.75, 9.6],
-      [5.4, 1.7, 9.6]
-    ],
-    fov: 40
-  }
-];
-/** One look, and what it takes to fly from the menu to your camera or back (s). */
-export const SHOT_SECONDS = 17;
-const FLIGHT_SECONDS = 1.5;
-/** The menu is on the left: what a look is of stands this far to the right of the middle (share of half the width). */
-const ASIDE = 0.34;
-/** A window narrower than this for its height has no room beside the menu. */
-const WIDE = 1.25;
-const UP = new THREE.Vector3(0, 1, 0);
-
-type Pose = { eye: THREE.Vector3; at: THREE.Vector3; up: THREE.Vector3 };
-
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-const lerp = ([a, b]: [Place, Place], t: number) => new THREE.Vector3(...a).lerp(new THREE.Vector3(...b), t);
-
-/** Where this look is from, `t` of the way through it. */
-export function shotPose(index: number, t: number, robot: THREE.Object3D | null): Pose {
-  if (index === ROBOT.shot && robot !== null) {
-    const place = robot.getWorldPosition(new THREE.Vector3()).setY(0);
-    // From inside the field, as its back is to a wall. Not from where the HIVEs stand: then the look begins next to them
-    const { far, high, arc, legs } = ROBOT;
-    const middle = place.length();
-    const beside = (middle * middle + far * far - legs * legs) / (2 * middle * far);
-    const way = Math.atan2(-place.x, -place.z) + (beside < 1 ? Math.acos(beside) : -arc / 2) + arc * t;
-    return {
-      eye: new THREE.Vector3(Math.sin(way) * far, mix(high[0], high[1], t), Math.cos(way) * far).add(place),
-      at: place.setY(0.2),
-      up: UP.clone()
-    };
-  }
-  const { eye, at } = shotAt(index);
-  return { eye: lerp(eye, t), at: lerp(at, t), up: UP.clone() };
-}
-
-const LOOKS = FIELD_SHOTS.length + 1;
-const shotAt = (index: number) => FIELD_SHOTS[index > ROBOT.shot ? index - 1 : Math.min(index, FIELD_SHOTS.length - 1)];
+const VIEWS: Record<string, View> = {
+  main: { side: -1, up: 6.5, far: 3.6, at: 0.15, fov: 27 },
+  match: { side: -4, up: 4.5, far: 3.0, at: 0.17, fov: 27 },
+  practice: { side: 0, up: 7.5, far: 3.0, at: 0.16, fov: 27 },
+  tools: { side: 1, up: 8.5, far: 2.8, at: 0.14, fov: 27 },
+  settings: { side: -3, up: 4, far: 4.8, at: 0.2, fov: 27 }
+};
+/** The wheel is this wide, with a little room next to it (m). */
+const WHEEL = 1.36;
+/** How quickly it gets to another page's place (1/s), and when it is there. */
+const EASE = 2.6;
+const THERE = 0.002;
+const DEG = Math.PI / 180;
 
 export default class MenuCamera {
-  private on = false;
-  /** Whose picture it is: 0 = the game's, 1 = the menu's. */
-  private share = 0;
-  private index = 0;
-  private seconds = 0;
-  /** Nobody has touched anything for a while: it stands still. */
-  still = false;
+  private now: View | null = null;
 
-  /** @param fly Fly there from the game's camera. (Else it is there at once: the app just opened) */
-  open(fly: boolean) {
-    this.on = true;
-    if (!fly) this.share = 1;
-    if (this.share === 0) this.index = this.seconds = 0;
-  }
-
-  close() {
-    this.on = false;
-  }
-
-  isActive(): boolean {
-    return this.on || this.share > 0;
-  }
-
-  /** This look is over: its last picture can dissolve into the first of the next one. */
-  isOver(): boolean {
-    return this.on && this.share === 1 && this.seconds >= SHOT_SECONDS;
-  }
-
-  next(hasRobot: boolean) {
-    this.seconds = 0;
-    do this.index = (this.index + 1) % LOOKS;
-    while (this.index === ROBOT.shot && !hasRobot);
-  }
-
-  /** Moves on, and puts the camera there. The game's camera has to have done the same just before. */
-  update(camera: THREE.PerspectiveCamera, robot: THREE.Object3D | null, seconds: number) {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!this.still && !reduced) this.seconds += seconds;
-    const step = reduced ? 1 : seconds / FLIGHT_SECONDS;
-    this.share = Math.max(0, Math.min(1, this.share + (this.on ? step : -step)));
-
-    const menu = shotPose(this.index, Math.min(1, this.seconds / SHOT_SECONDS), robot);
-    if (camera.aspect > WIDE) {
-      // Looks past it on the left, so that it stands on the right
-      const half = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
-      menu.at
-        .sub(menu.eye)
-        .applyAxisAngle(UP, Math.atan(half * ASIDE))
-        .add(menu.eye);
+  /**
+   * Puts the camera there.
+   * @returns whether it is still on its way
+   */
+  update(camera: THREE.PerspectiveCamera, { page, aside }: Field3dStage, seconds: number): boolean {
+    const wanted = VIEWS[page] ?? VIEWS.main;
+    const t = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 1 - Math.exp(-EASE * seconds);
+    if (this.now === null) this.now = { ...wanted };
+    let moving = false;
+    for (const key of Object.keys(wanted) as (keyof View)[]) {
+      const left = wanted[key] - this.now[key];
+      this.now[key] += Math.abs(left) < THERE ? left : left * t;
+      if (Math.abs(left) >= THERE) moving = true;
     }
-    const t = smooth(this.share);
-    const pose = t === 1 ? menu : between(gamePose(camera), menu, t);
-    camera.position.copy(pose.eye);
-    camera.up.copy(pose.up);
-    camera.lookAt(pose.at);
-    camera.up.copy(UP);
+    const { side, up, at, fov } = this.now;
+
+    camera.fov = fov;
+    // The free part of the picture is right of the menu. All of the wheel has to fit into it
+    const half = Math.tan((fov * DEG) / 2) * camera.aspect;
+    const far = Math.max(this.now.far, WHEEL / (2 * half * Math.max(0.3, 1 - aside)));
+    const a = side * DEG;
+    const e = up * DEG;
+    camera.position.set(-Math.sin(a) * Math.cos(e) * far, at + Math.sin(e) * far, -Math.cos(a) * Math.cos(e) * far);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(0, at, 0);
+    // Looking past it on the left puts it in the middle of that part
+    camera.rotateOnWorldAxis(camera.up, Math.atan(half * aside));
+    camera.updateProjectionMatrix();
+    return moving;
   }
-
-  /** @param game The angle the game's camera sees now (deg). */
-  fov(game: number): number {
-    return mix(game, this.index === ROBOT.shot ? ROBOT.fov : shotAt(this.index).fov, smooth(this.share));
-  }
-}
-
-function gamePose(camera: THREE.PerspectiveCamera): Pose {
-  const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  const reach = Math.max(1, Math.min(6, camera.position.length()));
-  return {
-    eye: camera.position.clone(),
-    at: camera.position.clone().addScaledVector(ahead, reach),
-    up: UP.clone().applyQuaternion(camera.quaternion)
-  };
-}
-
-/** Part of the way from one place to the other, around the field. */
-function between(a: Pose, b: Pose, t: number): Pose {
-  const angle = (v: THREE.Vector3) => Math.atan2(v.x, v.z);
-  const out = (v: THREE.Vector3) => Math.hypot(v.x, v.z);
-  // From straight above there is no way around: only out and down
-  const from = out(a.eye) < 0.6 ? angle(b.eye) : angle(a.eye);
-  let turn = angle(b.eye) - from;
-  turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
-  const way = from + turn * t;
-  // Rather further out than on a straight line: the HIVEs stand in the middle
-  const r = mix(out(a.eye), out(b.eye), out(a.eye) < out(b.eye) ? 1 - (1 - t) * (1 - t) : t * t);
-  return {
-    eye: new THREE.Vector3(Math.sin(way) * r, mix(a.eye.y, b.eye.y, t), Math.cos(way) * r),
-    at: a.at.clone().lerp(b.at, t),
-    up: a.up.clone().lerp(b.up, t).normalize()
-  };
 }

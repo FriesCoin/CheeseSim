@@ -30,9 +30,10 @@ you open CheeseSim. While an OpMode runs, new code waits until it ends.
 
 ## The main menu
 
-CheeseSim starts with it: **Play a match**, **Practice** with one OpMode, **Play an event**, your **Robot**, **Tools** for your autonomous
-and your shooter, and **Settings**. At the bottom it always says whether your robot code is loaded. Move through it with the mouse, the
-arrow keys and Enter, or a controller (D-pad and A, B goes back). Behind the first menu the other robots play by themselves; your robot waits for you.
+CheeseSim starts with it, and with your robot on a wheel of cheese: **Play a match**, **Practice** with one OpMode, **Play an event**, your
+**Robot**, **Tools** for your autonomous and your shooter, and **Settings**. At the bottom it always says whether your robot code is
+loaded. Move through it with the mouse, the arrow keys and Enter, or a controller (D-pad and A, B goes back). The field appears as soon as
+you pick something to play.
 
 **To come back,** press **Menu** in the top left, or **Esc** when nothing runs. The field stays as you left it. If you'd rather start on
 the field, untick **Start with this menu** in the menu's **Settings**.

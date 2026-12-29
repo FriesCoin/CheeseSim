@@ -96,22 +96,27 @@ function makeStars(heaven: Heaven, amount: number) {
         varying float vSpikes;
         ${HEAVEN_GLSL}
         void main() {
-          vec3 eye = viewer, v = normalize(position);
+          // Out in space they are all around, not only over the horizon
+          vec3 at = position;
+          if (afloat > 0.5) {
+            float z = clamp((position.z / length(position) + 0.1) / 1.1, 0.0, 1.0) * 2.0 - 1.0;
+            at = vec3(normalize(position.xy) * sqrt(1.0 - z * z), z) * length(position);
+          }
+          vec3 eye = viewer, v = normalize(at);
           // None in front of the planet, its rings or the hills
-          float free_ = 1.0, ahead = dot(v, planetDirection);
-          if (ahead > 0.8) {
-            vec3 right = normalize(cross(planetDirection, vec3(0.0, 0.0, 1.0))), over = cross(right, planetDirection);
-            vec2 p = vec2(dot(v, right), dot(v, over)) / ahead * 6.0 / vec2(2.36, 1.3275) * 0.5 + 0.5;
+          float free_ = 1.0;
+          if (dot(v, planetDirection) > 0.8) {
+            vec2 p = onPlanet(v) / vec2(2.36, 1.3275) * 0.5 + 0.5;
             if (all(greaterThan(p, vec2(0.0))) && all(lessThan(p, vec2(1.0)))) free_ -= textureLod(planetPicture, p, 2.0).a;
           }
           vec3 hit = eye + v * 130.0 / max(length(v.xy), 0.01);
           float high = ((hit.z - 1.8) / 130.0 + 0.12) / 0.442;
-          if (high < 1.0) free_ *= 1.0 - textureLod(landPicture, vec2(atan(hit.y, hit.x) / AROUND, max(high, 0.0)), 1.0).a;
+          if (high < 1.0 && afloat < 0.5) free_ *= 1.0 - textureLod(landPicture, vec2(atan(hit.y, hit.x) / AROUND, max(high, 0.0)), 1.0).a;
           float twinkle = 0.78 + 0.22 * sin(time * (1.2 + 3.0 * look.z) + look.z * 60.0) * sin(time * 0.7 + look.y * 40.0);
           vec3 tint = look.y < 0.5 ? mix(vec3(0.55, 0.70, 1.0), vec3(1.0), look.y * 2.0) : mix(vec3(1.0), vec3(1.0, 0.66, 0.38), look.y * 2.0 - 1.0);
-          vColor = tint * look.x * twinkle * max(free_, 0.0) * smoothstep(-0.07, 0.09, v.z);
+          vColor = tint * look.x * twinkle * max(free_, 0.0) * max(afloat, smoothstep(-0.07, 0.09, v.z));
           vSpikes = smoothstep(0.9, 2.2, look.x);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
           gl_Position.z = gl_Position.w * 0.99999;
           gl_PointSize = pixels * (1.6 + 1.1 * min(look.x, 1.2) + 9.0 * vSpikes);
         }`,
@@ -121,7 +126,8 @@ function makeStars(heaven: Heaven, amount: number) {
         void main() {
           vec2 p = gl_PointCoord * 2.0 - 1.0;
           float r = length(p);
-          float dot_ = mix(1.0 - smoothstep(0.35, 1.0, r), exp(-r * r * 60.0) * 2.4, vSpikes);
+          // (Rays make the point bigger, not the star in it)
+          float dot_ = mix(1.0 - smoothstep(0.35, 1.0, r * (1.0 + 3.1 * vSpikes)), exp(-r * r * 60.0) * 2.4, vSpikes);
           // The brightest ones have rays
           vec2 a = abs(p);
           float rays = exp(-min(a.x, a.y) * 34.0) * exp(-max(a.x, a.y) * 5.5) * (1.0 - smoothstep(0.7, 1.0, r));

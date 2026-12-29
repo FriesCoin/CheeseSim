@@ -71,9 +71,11 @@ page, 3D field, sound                        files, dialogs, menus              
   a pickup (`BallCues`, `ballSounds.ts`). The team had every other sound taken out, so don't add any unasked. The clock's (`MatchCues`) are cut by `matchRecording.ts` out of
   `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`). Don't commit FIRST's own recordings. A team's own go in
   `<userData>/matchSounds` (dropped on the window). In `www/hub.html` an element with `data-el="x"` is `this.el.x` in DriveSim.
-- **The main menu** (`MainMenu.ts`, `#menu` in `hub.html`, `www/menu.css`) lies over the field and decides nothing: its choices are copies of the panel's own controls
-  (`data-like` = whose), its buttons press the panel's. `field3d/MenuCamera.ts` is what the camera does behind it, and the flight to yours when it closes. Until it was closed once, the
-  other robots play behind it (`DriveSim.show`). `www/boot/name.svg` is the name in melted cheese (letters: Bagel Fat One).
+- **The main menu** (`MainMenu.ts`, `#menu` in `hub.html`, `www/menu.css`) decides nothing: its choices are copies of the panel's own controls
+  (`data-like` = whose), its buttons press the panel's. The team wanted it to be another place than the sim, so the field and the moon aren't there: while it is open
+  `FieldView` sends the renderer a command with a `stage` (`drawStage`), and `Field3dRendererImpl.changeScene` fades from one to the other. There your robot stands on a wheel of
+  cheese (`field3d/MenuStage.ts`) in front of the planet (`World.leave`), and every page has its own place to look from (`MenuCamera.ts`).
+  `www/boot/name.svg` is the name in melted cheese (letters: Bagel Fat One).
 - **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `MatchHud` (scoreboard) and `field3d/`: the field, robots, balls and cameras.
   - **A frame:** `look/Shadows` draws the shadows, then `look/Picture` the scene with its full range of light, darkens corners,
     makes bright things glow and develops it (`look/film.ts` = the tone curve, soft shadows and fog, patched into Three's own shaders before anything is drawn).

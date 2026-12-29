@@ -212,10 +212,6 @@ const botStance = ({ pose }: { pose: [number, number, number] }) => ({
   heading: pose[2] - Math.PI / 2
 });
 
-/** Behind the first main menu they play by themselves, and never have to park. */
-const SHOW: BotPlan = { count: "all", skill: "medium" };
-const SHOW_SECONDS = 1e6;
-
 const COLORS_OF = { ready: "ok", error: "warn", building: "busy", starting: "busy", off: "" } as const;
 
 export default class DriveSim {
@@ -287,8 +283,6 @@ export default class DriveSim {
   /** The match being played counts for the event. */
   private eventMatch = false;
   private atMenu = false;
-  /** Until somebody wants the field, the other robots play on it behind the main menu. */
-  private show: "next" | "on" | "over" = "next";
   /** START follows on INIT by itself. */
   private goOn = false;
 
@@ -379,20 +373,6 @@ export default class DriveSim {
     this.atMenu = open;
     this.gamepads.pause(open);
     this.extras.setMenu(open);
-    if (open && this.show === "next") {
-      this.show = "on";
-      this.post({ t: "others", me: this.alliance(), plan: SHOW });
-      this.rest(false);
-    } else if (!open && this.show === "on") {
-      this.show = "over";
-      this.sendOthers();
-      this.resetField(this.config.playing === "match" ? this.config.from : "auto");
-    }
-  }
-
-  /** Nobody is at the menu: the robots behind it wait too. */
-  rest(on: boolean) {
-    if (this.show === "on") this.post({ t: "phase", phase: on ? "idle" : "teleop", left: SHOW_SECONDS });
   }
 
   isBusy(): boolean {
@@ -666,7 +646,6 @@ export default class DriveSim {
     if (v.t < this.lastViewT) {
       if (this.match.isOn() && !this.newRobot) this.stopOpMode();
       this.newRobot = false;
-      this.rest(false);
       this.runScore.newMatch();
       this.referee = new Referee(this.config.setup);
       this.humans.forEach((human) => human.newMatch());
@@ -679,7 +658,6 @@ export default class DriveSim {
     this.match.update(this.clock);
     this.recordEvent();
     this.keepLoaded(v);
-    if (this.show === "on") return;
     if (this.repeat.isOn()) {
       const still = Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2;
       const resting = still && !swung && v.shots.every((shot) => shot.result !== "air");
@@ -740,7 +718,6 @@ export default class DriveSim {
     });
     const score = this.runScore.toLiveScore(null);
     const period = score?.period ?? "PRE-MATCH";
-    if (this.show === "on") return;
     this.tellOthers(score);
     const touched = this.pads.some((pad) => pad.status.active);
     this.referee.update(this.clock, period, now, v, touched, score?.clock);
@@ -1437,7 +1414,7 @@ export default class DriveSim {
     const score = this.runScore.toLiveScore(next?.auto ?? null, this.match.secondsLeft() ?? waiting);
     const shown = this.extras.shown(this.smooth.at(time / 1000));
     const ghost = this.extras.ghostNow(this.clock);
-    this.field.hold(this.busy());
+    this.field.hold(this.busy() || this.atMenu); // (The menu's scene says nothing about how fast the field is)
     this.field.render(
       shown,
       this.model(),

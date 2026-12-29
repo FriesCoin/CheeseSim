@@ -364,197 +364,6 @@
         <div class="field-3d-alert" hidden></div>
         <div class="field-3d-loading"></div>
         <div class="hud"></div>
-        <div id="menu" class="night" role="region" aria-label="Main menu" hidden>
-          <div class="menu-sky"></div>
-          <div class="menu-shade"></div>
-          <div class="menu-drag"></div>
-          <div class="menu-column">
-            <img class="menu-name" src="boot/name.svg" alt="CheeseSim" draggable="false" />
-            <div class="menu-team">FTC Team 11997 Chopped Cheese in Space</div>
-
-            <nav class="menu-page" data-menu="main" aria-label="Main menu">
-              <button type="button" class="menu-item" data-go="match">
-                <b>Play a match</b><i></i><span data-text="match"></span>
-              </button>
-              <button type="button" class="menu-item" data-go="practice">
-                <b>Practice</b><i></i><span>One OpMode, no clock</span>
-              </button>
-              <button type="button" class="menu-item" data-go="event">
-                <b>Play an event</b><i></i><span data-text="event"></span>
-              </button>
-              <button type="button" class="menu-item" data-go="robot">
-                <b>Robot</b><i></i><span>Motors, servos and sensors</span>
-              </button>
-              <button type="button" class="menu-item" data-go="tools">
-                <b>Tools</b><i></i><span>Autonomous and shooter</span>
-              </button>
-              <button type="button" class="menu-item" data-go="settings">
-                <b>Settings</b><i></i><span>Graphics, sound and CAD</span>
-              </button>
-              <div class="menu-foot">
-                <button type="button" class="quiet" data-go="guide">How it works</button>
-                <button type="button" class="quiet" data-go="quit">Quit</button>
-              </div>
-            </nav>
-
-            <div class="menu-page" data-menu="match" hidden>
-              <h1>Play a match</h1>
-              <div class="menu-row">
-                <span>Alliance</span>
-                <div class="segmented" role="group" aria-label="Alliance">
-                  <button type="button" data-like="[data-start=red]">Red</button>
-                  <button type="button" data-like="[data-start=blue]">Blue</button>
-                  <button
-                    type="button"
-                    data-like="[data-start=custom]"
-                    title="Your own start spot, set in the side panel"
-                  >
-                    My spot
-                  </button>
-                </div>
-              </div>
-              <label class="menu-row"
-                ><span>Autonomous</span
-                ><select data-like="[data-el=matchAuto]"></select
-              ></label>
-              <label class="menu-row"
-                ><span>TeleOp</span
-                ><select data-like="[data-el=matchTeleOp]"></select
-              ></label>
-              <label class="menu-row"
-                ><span>Start at</span
-                ><select data-like="[data-el=beginAt]"></select
-              ></label>
-              <label class="menu-row"
-                ><span>Other robots</span
-                ><select data-like="[data-el=othersCount]"></select
-              ></label>
-              <label class="menu-row"
-                ><span>They play</span
-                ><select data-like="[data-el=othersSkill]"></select
-              ></label>
-              <div class="menu-do">
-                <button type="button" class="primary" data-go="play">▶ Play</button>
-                <button type="button" data-go="main">Back</button>
-              </div>
-              <div class="menu-why" data-text="play"></div>
-            </div>
-
-            <div class="menu-page" data-menu="practice" hidden>
-              <h1>Practice</h1>
-              <label class="menu-row"
-                ><span>OpMode</span
-                ><select data-like="[data-el=ops]"></select
-              ></label>
-              <div class="menu-row">
-                <span>Start spot</span>
-                <div class="segmented" role="group" aria-label="Start spot">
-                  <button type="button" data-like="[data-start=red]">Red</button>
-                  <button type="button" data-like="[data-start=blue]">Blue</button>
-                  <button
-                    type="button"
-                    data-like="[data-start=custom]"
-                    title="Your own start spot, set in the side panel"
-                  >
-                    My spot
-                  </button>
-                </div>
-              </div>
-              <label class="menu-row"
-                ><span>Other robots</span
-                ><select data-like="[data-el=othersCount]"></select
-              ></label>
-              <label class="menu-row"
-                ><span>They play</span
-                ><select data-like="[data-el=othersSkill]"></select
-              ></label>
-              <div class="menu-do">
-                <button type="button" class="primary" data-go="practiceNow" title="INIT and START in one go">
-                  ▶ Drive
-                </button>
-                <button type="button" data-go="main">Back</button>
-              </div>
-              <div class="menu-why" data-text="practiceNow"></div>
-            </div>
-
-            <nav class="menu-page" data-menu="tools" aria-label="Tools" hidden>
-              <h1>Tools</h1>
-              <button type="button" class="menu-item two" data-go="repeat">
-                <b>Test an autonomous</b><span>Runs it many times and says how often it works</span>
-              </button>
-              <button type="button" class="menu-item two" data-go="spots">
-                <b>Mark spots</b><span>Drive there, press M, copy the poses into your code</span>
-              </button>
-              <button type="button" class="menu-item two" data-go="shots">
-                <b>Find shots</b><span>Flywheel speed and hood for every distance</span>
-              </button>
-              <button type="button" class="menu-item two" data-go="angles">
-                <b>Live angles</b><span>Where every part of the robot is right now</span>
-              </button>
-              <div class="menu-do"><button type="button" data-go="main">Back</button></div>
-            </nav>
-
-            <div class="menu-page" data-menu="settings" hidden>
-              <h1>Settings</h1>
-              <div class="menu-row">
-                <span>Graphics</span>
-                <div class="segmented" role="group" aria-label="Graphics">
-                  <button
-                    type="button"
-                    data-set="graphics"
-                    data-value="low-power"
-                    title="For a slow computer: no shadows"
-                  >
-                    Low power
-                  </button>
-                  <button type="button" data-set="graphics" data-value="standard">Standard</button>
-                  <button type="button" data-set="graphics" data-value="cinematic" title="Needs a good graphics card">
-                    Cinematic
-                  </button>
-                </div>
-              </div>
-              <div class="menu-row">
-                <span>Theme</span>
-                <div class="segmented" role="group" aria-label="Theme">
-                  <button type="button" data-set="theme" data-value="dark">Dark</button>
-                  <button type="button" data-set="theme" data-value="light">Light</button>
-                </div>
-              </div>
-              <label class="menu-row"
-                ><span>Sound</span><input type="range" min="0" max="100" step="5" data-is="volume"
-              /></label>
-              <label class="menu-check"><input type="checkbox" data-is="fullScreen" /><span>Full screen</span></label>
-              <label class="menu-check"
-                ><input type="checkbox" data-is="frameRate" /><span>Always show the frame rate</span></label
-              >
-              <label class="menu-check"
-                ><input type="checkbox" data-is="menuAtStart" /><span>Start with this menu</span></label
-              >
-              <div class="menu-do small">
-                <button type="button" data-do="robot-cad" title="How your robot looks: a .glb file">Robot CAD…</button>
-                <button
-                  type="button"
-                  data-do="field-cad"
-                  title="FIRST's own model of the field, if you have it: choose config.json and all its .glb files"
-                >
-                  Field CAD…
-                </button>
-                <button type="button" data-go="main">Back</button>
-              </div>
-              <div class="menu-about">
-                CheeseSim <span data-text="version"></span> by FTC Team 11997 Chopped Cheese in Space. Based on
-                SolversScope by FTC Team 23511 Seattle Solvers, which is based on AdvantageScope by Littleton Robotics.
-              </div>
-            </div>
-
-            <div class="menu-code">
-              <div class="menu-code-text"><b data-text="project"></b><span data-text="status"></span></div>
-              <button type="button" class="primary" data-code="pick" data-go="pick">Choose project…</button>
-              <button type="button" data-code="error" data-go="drive">See why</button>
-              <button type="button" class="primary" data-code="build" data-go="build">Build</button>
-            </div>
-          </div>
-        </div>
       </section>
 
       <section id="dashboards" aria-label="Dashboard" hidden>
@@ -569,5 +378,184 @@
         <div class="frames"></div>
       </section>
     </main>
+
+    <div id="menu" class="night" role="region" aria-label="Main menu" hidden>
+      <div class="menu-sky"></div>
+      <div class="menu-shade"></div>
+      <div class="menu-drag"></div>
+      <div class="menu-column">
+        <img class="menu-name" src="boot/name.svg" alt="CheeseSim" draggable="false" />
+        <div class="menu-team">FTC Team 11997 Chopped Cheese in Space</div>
+
+        <nav class="menu-page" data-menu="main" aria-label="Main menu">
+          <button type="button" class="menu-item" data-go="match">
+            <b>Play a match</b><i></i><span data-text="match"></span>
+          </button>
+          <button type="button" class="menu-item" data-go="practice">
+            <b>Practice</b><i></i><span>One OpMode, no clock</span>
+          </button>
+          <button type="button" class="menu-item" data-go="event">
+            <b>Play an event</b><i></i><span data-text="event"></span>
+          </button>
+          <button type="button" class="menu-item" data-go="robot">
+            <b>Robot</b><i></i><span>Motors, servos and sensors</span>
+          </button>
+          <button type="button" class="menu-item" data-go="tools">
+            <b>Tools</b><i></i><span>Autonomous and shooter</span>
+          </button>
+          <button type="button" class="menu-item" data-go="settings">
+            <b>Settings</b><i></i><span>Graphics, sound and CAD</span>
+          </button>
+          <div class="menu-foot">
+            <button type="button" class="quiet" data-go="guide">How it works</button>
+            <button type="button" class="quiet" data-go="quit">Quit</button>
+          </div>
+        </nav>
+
+        <div class="menu-page" data-menu="match" hidden>
+          <h1>Play a match</h1>
+          <div class="menu-row">
+            <span>Alliance</span>
+            <div class="segmented" role="group" aria-label="Alliance">
+              <button type="button" data-like="[data-start=red]">Red</button>
+              <button type="button" data-like="[data-start=blue]">Blue</button>
+              <button type="button" data-like="[data-start=custom]" title="Your own start spot, set in the side panel">
+                My spot
+              </button>
+            </div>
+          </div>
+          <label class="menu-row"
+            ><span>Autonomous</span
+            ><select data-like="[data-el=matchAuto]"></select
+          ></label>
+          <label class="menu-row"
+            ><span>TeleOp</span
+            ><select data-like="[data-el=matchTeleOp]"></select
+          ></label>
+          <label class="menu-row"
+            ><span>Start at</span
+            ><select data-like="[data-el=beginAt]"></select
+          ></label>
+          <label class="menu-row"
+            ><span>Other robots</span
+            ><select data-like="[data-el=othersCount]"></select
+          ></label>
+          <label class="menu-row"
+            ><span>They play</span
+            ><select data-like="[data-el=othersSkill]"></select
+          ></label>
+          <div class="menu-do">
+            <button type="button" class="primary" data-go="play">▶ Play</button>
+            <button type="button" data-go="main">Back</button>
+          </div>
+          <div class="menu-why" data-text="play"></div>
+        </div>
+
+        <div class="menu-page" data-menu="practice" hidden>
+          <h1>Practice</h1>
+          <label class="menu-row"
+            ><span>OpMode</span
+            ><select data-like="[data-el=ops]"></select
+          ></label>
+          <div class="menu-row">
+            <span>Start spot</span>
+            <div class="segmented" role="group" aria-label="Start spot">
+              <button type="button" data-like="[data-start=red]">Red</button>
+              <button type="button" data-like="[data-start=blue]">Blue</button>
+              <button type="button" data-like="[data-start=custom]" title="Your own start spot, set in the side panel">
+                My spot
+              </button>
+            </div>
+          </div>
+          <label class="menu-row"
+            ><span>Other robots</span
+            ><select data-like="[data-el=othersCount]"></select
+          ></label>
+          <label class="menu-row"
+            ><span>They play</span
+            ><select data-like="[data-el=othersSkill]"></select
+          ></label>
+          <div class="menu-do">
+            <button type="button" class="primary" data-go="practiceNow" title="INIT and START in one go">
+              ▶ Drive
+            </button>
+            <button type="button" data-go="main">Back</button>
+          </div>
+          <div class="menu-why" data-text="practiceNow"></div>
+        </div>
+
+        <nav class="menu-page" data-menu="tools" aria-label="Tools" hidden>
+          <h1>Tools</h1>
+          <button type="button" class="menu-item two" data-go="repeat">
+            <b>Test an autonomous</b><span>Runs it many times and says how often it works</span>
+          </button>
+          <button type="button" class="menu-item two" data-go="spots">
+            <b>Mark spots</b><span>Drive there, press M, copy the poses into your code</span>
+          </button>
+          <button type="button" class="menu-item two" data-go="shots">
+            <b>Find shots</b><span>Flywheel speed and hood for every distance</span>
+          </button>
+          <button type="button" class="menu-item two" data-go="angles">
+            <b>Live angles</b><span>Where every part of the robot is right now</span>
+          </button>
+          <div class="menu-do"><button type="button" data-go="main">Back</button></div>
+        </nav>
+
+        <div class="menu-page" data-menu="settings" hidden>
+          <h1>Settings</h1>
+          <div class="menu-row">
+            <span>Graphics</span>
+            <div class="segmented" role="group" aria-label="Graphics">
+              <button type="button" data-set="graphics" data-value="low-power" title="For a slow computer: no shadows">
+                Low power
+              </button>
+              <button type="button" data-set="graphics" data-value="standard">Standard</button>
+              <button type="button" data-set="graphics" data-value="cinematic" title="Needs a good graphics card">
+                Cinematic
+              </button>
+            </div>
+          </div>
+          <div class="menu-row">
+            <span>Theme</span>
+            <div class="segmented" role="group" aria-label="Theme">
+              <button type="button" data-set="theme" data-value="dark">Dark</button>
+              <button type="button" data-set="theme" data-value="light">Light</button>
+            </div>
+          </div>
+          <label class="menu-row"
+            ><span>Sound</span><input type="range" min="0" max="100" step="5" data-is="volume"
+          /></label>
+          <label class="menu-check"><input type="checkbox" data-is="fullScreen" /><span>Full screen</span></label>
+          <label class="menu-check"
+            ><input type="checkbox" data-is="frameRate" /><span>Always show the frame rate</span></label
+          >
+          <label class="menu-check"
+            ><input type="checkbox" data-is="menuAtStart" /><span>Start with this menu</span></label
+          >
+          <div class="menu-do small">
+            <button type="button" data-do="robot-cad" title="How your robot looks: a .glb file">Robot CAD…</button>
+            <button
+              type="button"
+              data-do="field-cad"
+              title="FIRST's own model of the field, if you have it: choose config.json and all its .glb files"
+            >
+              Field CAD…
+            </button>
+            <button type="button" data-go="main">Back</button>
+          </div>
+          <div class="menu-about">
+            CheeseSim <span data-text="version"></span> by FTC Team 11997 Chopped Cheese in Space. Based on SolversScope
+            by FTC Team 23511 Seattle Solvers, which is based on AdvantageScope by Littleton Robotics.
+          </div>
+        </div>
+
+        <div class="menu-code">
+          <div class="menu-code-text"><b data-text="project"></b><span data-text="status"></span></div>
+          <button type="button" class="primary" data-code="pick" data-go="pick">Choose project…</button>
+          <button type="button" data-code="error" data-go="drive">See why</button>
+          <button type="button" class="primary" data-code="build" data-go="build">Build</button>
+        </div>
+      </div>
+    </div>
   </body>
 </html>

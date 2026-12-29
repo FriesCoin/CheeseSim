@@ -12,11 +12,11 @@ import type { LiveScore } from "../shared/physics/FieldScore";
 import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import type { Spot } from "../shared/physics/robotsim/spots";
-import Field3dRenderer from "../shared/renderers/Field3dRenderer";
+import Field3dRenderer, { Field3dCommand } from "../shared/renderers/Field3dRenderer";
 import type CodeDrawing from "./CodeDrawing";
 import { padIconSvg, padMessage } from "./gamepadLight";
 import type { Pad } from "./gamepads";
-import { drawField } from "./simField";
+import { drawField, drawStage } from "./simField";
 
 export type Hud = {
   pads: Pad[];
@@ -33,6 +33,9 @@ const TOO_SLOW = 40;
 const FAST_ENOUGH = 50;
 const LASTS_MS = 3000;
 const SPEED_KEY = "cheesescope.frameRate";
+/** On the main menu the robot turns once in this time (ms). At first it looks past you, at the menu (rad). */
+const TURN_MS = 48000;
+const FACING = -0.62;
 /** (The 2: the world around the field is new, so everyone starts from the new spot once.) */
 const CAMERA_KEY = "cheesescope.camera2";
 
@@ -53,7 +56,12 @@ export default class FieldView {
   private hudAt = 0;
   private lastNews = "";
   private hidden = false;
-  private menu = false;
+  /** The main menu's page, while it is open. */
+  private menu: { page: string; aside: number } | null = null;
+  private resting = false;
+  /** How far the robot has turned on its wheel (rad). */
+  private turned = 0;
+  private turnedAt = 0;
   /** The frame rate: always there if you asked for it, else only when it is too slow. */
   private showSpeed = localStorage.getItem(SPEED_KEY) === "on";
   private isSlow = false;
@@ -62,7 +70,8 @@ export default class FieldView {
   /** How long the page itself works on a frame (ms). */
   private pageMs = 0;
   /** What the last frame was drawn from: an unchanged robot isn't worked out again. */
-  private last: { inputs: unknown[]; command: ReturnType<typeof drawField> } | null = null;
+  private last: { inputs: unknown[]; command: Field3dCommand } | null = null;
+  private lastStage: { inputs: unknown[]; command: Field3dCommand } | null = null;
 
   constructor(
     private root: HTMLElement,
@@ -114,18 +123,21 @@ export default class FieldView {
     this.field.setFov(fov);
   }
 
-  /** The main menu is over the field. */
-  setMenu(open: boolean) {
-    this.menu = open;
-    this.field.setMenu(open);
+  /**
+   * Shows the main menu's own scene instead of the field (null = the field again).
+   * @param aside How much of it the menu covers, from the left (0 to 1).
+   */
+  setMenu(page: string | null, aside = 0) {
+    if (page !== null && this.menu === null) this.turned = 0;
+    this.menu = page === null ? null : { page, aside };
   }
 
   /** Nobody is at the menu: nothing moves until somebody is. */
   rest(on: boolean) {
-    this.field.rest(on);
+    this.resting = on;
   }
 
-  /** The field and the robot are there to be seen. */
+  /** There is a picture of the field or the menu's scene, with the robot in it. */
   isReady(): boolean {
     return this.field.isReady();
   }
@@ -178,16 +190,41 @@ export default class FieldView {
     hud: Hud,
     ghost: [number, number, number] | null = null
   ) {
+    if (this.menu !== null) {
+      this.field.setFloor(null, 0);
+      this.field.render(this.stage(view, robot, setup, this.menu));
+      return;
+    }
     const inputs = [view, robot, setup, window.assets, ghost?.join(), JSON.stringify(this.spots)];
     if (this.last === null || inputs.some((input, i) => input !== this.last!.inputs[i])) {
       this.last = { inputs, command: drawField(view, robot, setup, score, ghost, this.spots) };
     }
-    this.last.command.score = this.menu ? null : score;
+    this.last.command.score = score;
     // Behind a dashboard, or minimized: nobody sees it
     if (this.hidden || this.root.clientWidth === 0) return;
     this.field.setFloor(this.drawing.get(), this.drawing.version);
     this.field.render(this.last.command);
-    if (!this.menu) this.showHud(hud);
+    this.showHud(hud);
+  }
+
+  /** What the main menu's scene shows now. */
+  private stage(
+    view: RobotSimView | null,
+    robot: Config3dRobot | undefined,
+    setup: RobotSetup,
+    { page, aside }: { page: string; aside: number }
+  ): Field3dCommand {
+    const now = performance.now();
+    if (!this.resting && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      this.turned = (this.turned + (Math.min(100, now - this.turnedAt) / TURN_MS) * 2 * Math.PI) % (2 * Math.PI);
+    this.turnedAt = now;
+    const inputs = [robot, setup, window.assets, page, aside, this.turned, view === null];
+    if (this.lastStage === null || inputs.some((input, i) => input !== this.lastStage!.inputs[i]))
+      this.lastStage = {
+        inputs,
+        command: drawStage(view, robot, setup, FACING + this.turned, { turn: this.turned, page, aside })
+      };
+    return this.lastStage.command;
   }
 
   private showHud({ pads, opMode, chips, warnings, telemetry }: Hud) {
