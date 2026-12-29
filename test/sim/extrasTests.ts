@@ -664,10 +664,15 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   check("and is still sharp enough far away", Math.min(...slowest) > 0.75);
   let kept = 0;
   run(new Pace(0, (step) => (kept = step)), 0, 60, (share) => 20 + 80 * share * share);
+  check("...and starts there the next time", new Pace(kept).share === 0.77, "step " + kept);
+  const fine = new Pace(99);
+  fine.setFine(true);
+  const least = fine.share;
+  fine.setFine(false);
   check(
-    "...and starts there the next time",
-    new Pace(kept).share === 0.77 && new Pace(99).share === 0.77,
-    "step " + kept
+    "only a Retina screen gets fewer dots than that",
+    least < 0.7 && fine.share === 0.77,
+    least + " and " + fine.share
   );
   const other = run(new Pace(0, (step) => (kept = step)), 0, 200, () => 60);
   check(

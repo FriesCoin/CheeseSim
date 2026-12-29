@@ -12,7 +12,9 @@ const STEPS = [
   { share: 1, corners: true, air: true, samples: 4 },
   { share: 0.88, corners: true, air: true, samples: 4 },
   { share: 0.88, corners: false, air: false, samples: 4 },
-  { share: 0.77, corners: false, air: false, samples: 4 }
+  { share: 0.77, corners: false, air: false, samples: 4 },
+  // Only on a Retina screen, which still gets a dot for each point of the window that way
+  { share: 0.67, corners: false, air: false, samples: 4 }
 ];
 /** Slower than this (ms a frame, about 45 a second) is too slow to drive with, if nobody knows the screen. */
 const SLOW_MS = 22;
@@ -66,6 +68,8 @@ export default class Pace {
   private quickAt = 0;
   private wait = QUICK_AGAIN_MS;
   private slowMs = SLOW_MS;
+  /** The last step there is on this screen. */
+  private end = STEPS.length - 2;
 
   /**
    * @param start The step this computer ended on last time.
@@ -81,6 +85,12 @@ export default class Pace {
   /** @param hertz How many pictures a second the screen shows (0 = nobody knows). */
   setGoal(hertz: number) {
     this.slowMs = hertz < 20 ? SLOW_MS : (1000 / Math.min(GOAL, hertz)) * ALMOST;
+  }
+
+  /** @param isFine A Retina screen: more dots than anyone sees one by one. */
+  setFine(isFine: boolean) {
+    this.end = STEPS.length - (isFine ? 1 : 2);
+    this.step = Math.min(this.step, this.end);
   }
 
   /** How many things it has given up. */
@@ -134,7 +144,7 @@ export default class Pace {
     if (!this.quick && nowMs > this.quickAt) {
       this.quick = true;
       this.late = 0;
-    } else if (this.quick && inARow && (this.step === STEPS.length - 1 || nowMs < this.notDown)) {
+    } else if (this.quick && inARow && (this.step === this.end || nowMs < this.notDown)) {
       // Four good ones make up for a late one
       this.late = Math.max(0, this.late + (gap > LATE_MS ? 1 : -0.25));
       if (this.late > MOST_LATE) {
@@ -173,7 +183,7 @@ export default class Pace {
   private giveUp(nowMs: number, usual: number) {
     if (nowMs - this.triedAt < TRIAL_MS) this.notUp = nowMs + NOT_AGAIN_MS;
     this.home ??= { step: this.step, usual };
-    if (this.step < STEPS.length - 1) return this.change(this.step + 1);
+    if (this.step < this.end) return this.change(this.step + 1);
     // Nothing left to give up. Was it worth it?
     this.notDown = nowMs + NOT_AGAIN_MS;
     if (usual > WORTH_IT * this.home.usual) this.change(this.home.step);

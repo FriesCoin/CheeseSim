@@ -941,6 +941,7 @@ export default class Field3dRendererImpl {
     this.pace.drew(now, this.idleSince === null || now - this.idleSince < IN_A_ROW_MS);
     this.idleSince = null;
     const { clientWidth, clientHeight } = this.canvas;
+    this.pace.setFine(window.devicePixelRatio > 1.6 && this.picture !== null);
     // Sizing the canvas throws its memory away, even to the size it has: only when something changed
     const pixelRatio =
       this.picture === null
