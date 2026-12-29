@@ -969,7 +969,7 @@ export default class Field3dRendererImpl {
     // The lamps are placed around an FTC field
     if (this.world.lamps !== null) this.world.lamps.group.visible = fieldId.startsWith("FTC:");
     const height = dots.y * (this.picture === null ? 1 : share);
-    this.world.update(now / 1000, this.camera, height, this.sun);
+    this.world.update(now / 1000, this.camera, height, this.sun, this.pace.air);
     // Everything is where it is now, for every pass of this frame
     this.scene.updateMatrixWorld();
     const seen = {

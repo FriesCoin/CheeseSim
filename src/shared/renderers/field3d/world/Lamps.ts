@@ -55,6 +55,7 @@ export default class Lamps {
   private ends = { red: [] as THREE.MeshBasicMaterial[], blue: [] as THREE.MeshBasicMaterial[] };
 
   private pixels = { value: 1 };
+  private beams: THREE.Mesh[] = [];
 
   constructor() {
     const metal = new THREE.MeshStandardMaterial({ color: 0x8d8f9c, metalness: 0.9, roughness: 0.38 });
@@ -99,6 +100,10 @@ export default class Lamps {
     for (const { group, normal, reach } of this.sides) {
       group.visible = this.camera.x * normal.x + this.camera.y * normal.y < reach - 1;
     }
+  }
+
+  showBeams(shown: boolean) {
+    for (const beam of this.beams) beam.visible = shown;
   }
 
   private addSide(
@@ -164,7 +169,9 @@ export default class Lamps {
       end
     );
     const lens = head.clone().addScaledVector(aim, 0.13);
-    group.add(this.beam(lens, aim, color), this.flare(lens, aim));
+    const beam = this.beam(lens, aim, color);
+    this.beams.push(beam);
+    group.add(beam, this.flare(lens, aim));
 
     // The string of bulbs
     const wire: THREE.Vector3[] = [];

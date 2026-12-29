@@ -9,10 +9,10 @@
  * behind. The picture is never drawn much smaller than the window, nor with rougher edges: what is far away would look pixelated.
  */
 const STEPS = [
-  { share: 1, corners: true, samples: 4 },
-  { share: 0.88, corners: true, samples: 4 },
-  { share: 0.88, corners: false, samples: 4 },
-  { share: 0.77, corners: false, samples: 4 }
+  { share: 1, corners: true, air: true, samples: 4 },
+  { share: 0.88, corners: true, air: true, samples: 4 },
+  { share: 0.88, corners: false, air: false, samples: 4 },
+  { share: 0.77, corners: false, air: false, samples: 4 }
 ];
 /** Slower than this (ms a frame, about 45 a second) is too slow to drive with, if nobody knows the screen. */
 const SLOW_MS = 22;
@@ -111,6 +111,11 @@ export default class Pace {
   /** How many frames a second it draws (null = it had nothing to do for a while). */
   fps(nowMs: number): number | null {
     return this.gaps.length < FEWEST || nowMs - this.measuredAt > PAUSE_MS ? null : 1000 / this.usual();
+  }
+
+  /** Steam, dust, and the lamps' light in it: large, see-through and on top of each other. */
+  get air(): boolean {
+    return STEPS[this.step].air;
   }
 
   /** Darker corners (Picture.ts). */
