@@ -145,24 +145,10 @@ const DEVELOP = `
   uniform float exposure;
   uniform float cornerAmount;
   uniform float glowAmount;
-  uniform bool enlarged;
   uniform float seed;
   ${DISTANCE_GLSL}
   ${SQUEEZE_GLSL}
   ${FILM_GLSL}
-  vec3 dots(vec2 p) { return textureLod(picture, p, 0.0).rgb; }
-  /** The scene was drawn smaller than the window: a smooth curve through the dots around here (Catmull-Rom), not a line between two. */
-  vec3 enlarge(vec2 p) {
-    vec2 dot_ = p / texel, mid = floor(dot_ - 0.5) + 0.5, f = dot_ - mid;
-    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
-    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), both = 1.0 - w0 - w3;
-    vec2 a = (mid - 1.0) * texel, b = (mid + w2 / both) * texel, d = (mid + 2.0) * texel;
-    vec3 middle = dots(b), up = dots(vec2(b.x, d.y)), down = dots(vec2(b.x, a.y)), left = dots(vec2(a.x, b.y)), right = dots(vec2(d.x, b.y));
-    vec4 sum = vec4(middle, 1.0) * both.x * both.y + vec4(up, 1.0) * both.x * w3.y + vec4(down, 1.0) * both.x * w0.y
-      + vec4(left, 1.0) * w0.x * both.y + vec4(right, 1.0) * w3.x * both.y;
-    vec3 low = min(middle, min(min(up, down), min(left, right))), high = max(middle, max(max(up, down), max(left, right)));
-    return clamp(sum.rgb / sum.a, low, high);
-  }
   float freeAt(vec2 p) {
     // The half-size picture, but only from what is as far away as this
     float z = distanceAt(p);
@@ -179,7 +165,7 @@ const DEVELOP = `
     return sum / all;
   }
   void main() {
-    vec3 c = stretched(enlarged ? enlarge(at) : dots(at));
+    vec3 c = stretched(textureLod(picture, at, 0.0).rgb);
     if (cornerAmount > 0.0) {
       float free_ = mix(1.0, freeAt(at), cornerAmount);
       // Bright things light their own corners
@@ -196,6 +182,29 @@ const DEVELOP = `
     vec3 g = fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233)) + vec3(0.0, 1.7, 3.1)) * 43758.5453);
     vec3 h = fract(sin(dot(gl_FragCoord.xy + seed, vec2(39.3468, 11.135)) + vec3(2.3, 0.4, 5.2)) * 24634.6345);
     gl_FragColor = vec4(c + (g + h - 1.0) / 255.0, 1.0);
+  }
+`;
+
+/**
+ * The scene was drawn smaller than the window: a smooth curve through the dots around here (Catmull-Rom) and not a line between
+ * two, a little sharper than it was.
+ */
+const ENLARGE = `
+  varying vec2 at;
+  uniform sampler2D picture;
+  uniform vec2 texel;
+  vec3 dots(vec2 p) { return textureLod(picture, p, 0.0).rgb; }
+  void main() {
+    vec2 dot_ = at / texel, mid = floor(dot_ - 0.5) + 0.5, f = dot_ - mid;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), both = 1.0 - w0 - w3;
+    vec2 a = (mid - 1.0) * texel, b = (mid + w2 / both) * texel, d = (mid + 2.0) * texel;
+    vec3 middle = dots(b), up = dots(vec2(b.x, d.y)), down = dots(vec2(b.x, a.y)), left = dots(vec2(a.x, b.y)), right = dots(vec2(d.x, b.y));
+    vec4 sum = vec4(middle, 1.0) * both.x * both.y + vec4(up, 1.0) * both.x * w3.y + vec4(down, 1.0) * both.x * w0.y
+      + vec4(left, 1.0) * w0.x * both.y + vec4(right, 1.0) * w3.x * both.y;
+    vec3 c = sum.rgb / sum.a, low = min(middle, min(min(up, down), min(left, right))), high = max(middle, max(max(up, down), max(left, right)));
+    c += (c - 0.25 * (up + down + left + right)) * 0.45;
+    gl_FragColor = vec4(clamp(c, low, high), 1.0);
   }
 `;
 
@@ -218,10 +227,16 @@ export default class Picture {
   private raw: THREE.WebGLRenderTarget;
   private open: THREE.WebGLRenderTarget[] = [];
   private glow: THREE.WebGLRenderTarget[] = [];
+  /** The developed picture, when it is smaller than the window. */
+  private finished = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
+  private isSmaller = false;
   private stage = new THREE.Scene();
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private quad: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private passes: Record<"corners" | "smooth" | "glowing" | "shrink" | "grow" | "develop", THREE.ShaderMaterial>;
+  private passes: Record<
+    "corners" | "smooth" | "glowing" | "shrink" | "grow" | "develop" | "enlarge",
+    THREE.ShaderMaterial
+  >;
   private frame = 0;
 
   constructor(
@@ -283,9 +298,9 @@ export default class Picture {
         exposure,
         cornerAmount: 0,
         glowAmount: 0.38,
-        enlarged: false,
         seed: 0
-      })
+      }),
+      enlarge: pass(ENLARGE, { picture: this.finished.texture, texel: two() })
     };
     // One triangle over everything
     const triangle = new THREE.BufferGeometry();
@@ -301,9 +316,10 @@ export default class Picture {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const width = Math.max(8, Math.round(size.x * share));
     const height = Math.max(8, Math.round(size.y * share));
-    this.passes.develop.uniforms.enlarged.value = share < 0.99;
+    this.isSmaller = share < 0.99;
     if (width === this.raw.width && height === this.raw.height) return;
     this.raw.setSize(width, height);
+    this.finished.setSize(width, height);
     this.open.forEach((target) => target.setSize(Math.ceil(width / 2), Math.ceil(height / 2)));
     this.glow.forEach((target, i) =>
       target.setSize(Math.max(2, Math.ceil(width / 2 ** (i + 2))), Math.max(2, Math.ceil(height / 2 ** (i + 2))))
@@ -384,7 +400,11 @@ export default class Picture {
     passes.develop.uniforms.texel.value.copy(texel(this.raw));
     passes.develop.uniforms.small.value.copy(texel(this.open[0]));
     passes.develop.uniforms.seed.value = (this.frame++ % 64) * 1.37;
-    this.draw(passes.develop, null);
+    this.draw(passes.develop, this.isSmaller ? this.finished : null);
+    if (this.isSmaller) {
+      passes.enlarge.uniforms.texel.value.copy(texel(this.finished));
+      this.draw(passes.enlarge, null);
+    }
     renderer.shadowMap.enabled = shadows;
     renderer.autoClear = clear;
   }

@@ -64,11 +64,13 @@ type PictureLook = {
   most: number;
   /** The same on a Retina screen: dots across for each point of the window. It has 2, four times the work, and nobody sees them all. */
   fine: number;
+  /** No more dots than this for each point of the window, after enlarging. The screen fills in the rest. */
+  sharpest: number;
 };
 /** Low power has none: it draws straight on the canvas. */
 const PICTURE: Record<Exclude<GraphicsMode, "low-power">, PictureLook> = {
-  standard: { samples: 4, corners: [2, 5], most: 2.8, fine: 1.35 },
-  cinematic: { samples: 4, corners: [3, 8], most: 5.5, fine: 1.65 }
+  standard: { samples: 4, corners: [2, 5], most: 2.8, fine: 1.35, sharpest: 1.6 },
+  cinematic: { samples: 4, corners: [3, 8], most: 5.5, fine: 1.65, sharpest: 2 }
 };
 
 export default class Field3dRendererImpl {
@@ -943,7 +945,7 @@ export default class Field3dRendererImpl {
     const pixelRatio =
       this.picture === null
         ? Math.min(window.devicePixelRatio, 1.25) * this.pace.share
-        : Math.min(window.devicePixelRatio, 2);
+        : Math.min(window.devicePixelRatio, PICTURE[this.mode as keyof typeof PICTURE].sharpest);
     const size = [clientWidth, clientHeight, pixelRatio].join();
     if (size !== this.lastCanvasSize) {
       this.lastCanvasSize = size;
