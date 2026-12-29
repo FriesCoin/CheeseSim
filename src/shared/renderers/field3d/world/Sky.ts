@@ -24,10 +24,11 @@ export default class Sky {
         fog: false,
         uniforms: heaven.uniforms,
         vertexShader: `
+          uniform vec3 viewer;
           varying vec3 vWay;
           varying vec3 vEye;
           void main() {
-            vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+            vEye = viewer;
             vWay = position - vEye;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             gl_Position.z = gl_Position.w * 0.999999; // Behind everything
@@ -89,12 +90,13 @@ function makeStars(heaven: Heaven, amount: number) {
       vertexShader: `
         uniform float time;
         uniform float pixels;
+        uniform vec3 viewer;
         attribute vec3 look;
         varying vec3 vColor;
         varying float vSpikes;
         ${HEAVEN_GLSL}
         void main() {
-          vec3 eye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz, v = normalize(position);
+          vec3 eye = viewer, v = normalize(position);
           // None in front of the planet, its rings or the hills
           float free_ = 1.0, ahead = dot(v, planetDirection);
           if (ahead > 0.8) {

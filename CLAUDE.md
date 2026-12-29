@@ -45,7 +45,8 @@ page, 3D field, sound                        files, dialogs, menus              
 - **`simRuntime/java`** plays the Robot Controller app: hubs are emulated at `LynxUsbDevice`, I2C chips at register level. `SimClassLoader` changes
   classes as they load: android.jar's methods do nothing or run their version in `shims/`, and so do a few of the SDK's. `Runner` is the app's event
   loop, `SimOpModeHost` its OpMode manager. Lines on stdin/stdout: in `s` (sensors), `pad`, `init`, `start`, `stop`; out `hello`, `ready`, `out`
-  (motors, servos), `state`, `tel`, `log`, `dash`, `fatal`. Closing stdin ends it.
+  (motors, servos), `state`, `tel`, `log`, `dash`, `fatal`. Closing stdin ends it. Windows only ends a wait 64 times a second, which made robot code eight times too slow:
+  `WireClock` makes up for it, and wakes this app's own clock (`k`).
 - **Dashboards** (`Dashboards.java`, `src/hub/Dashboards.ts`): FTC Dashboard and Panels really run. We call the methods they marked for the
   Robot Controller app (`@OnCreate`, `@OnCreateEventLoop`, `@WebHandlerRegistrar`, `@OpModeRegistrar`; `ClassScan` finds them), serve pages that
   register with the SDK's web server, and show each one in an iframe. `Fakes.apk()` is a dex file holding only class names, because Panels reads
@@ -74,12 +75,13 @@ page, 3D field, sound                        files, dialogs, menus              
   - **A frame:** `look/Shadows` draws the shadows, then `look/Picture` the scene with its full range of light, darkens corners,
     makes bright things glow and develops it (`look/film.ts` = the tone curve, soft shadows and fog, patched into Three's own shaders before anything is drawn).
     Low power skips both (no shadows) and draws straight on the canvas, with the same film. So light is not limited to 1: a lamp's color is 5 or more.
-  - **Models** come from workers (`workers/`) as `PackedMesh`es without materials, twice (`layers.ts`): FINE is what you see, ROUGH (a tenth of the triangles) only casts the
-    shadow. The page gives them materials by name (`surfaces.ts`: metal, clear plastic, paint; `look/Tiles.ts`: the floor).
+  - **Models** come from workers (`workers/`) as `PackedMesh`es without materials, several times (`makeCopies`): in the levels of `levels.ts`, of which each picture shows the
+    coarsest that looks the same from there, and a rough one that only casts the shadow (`layers.ts`). Only the side of a surface that its normals point to is drawn; open sheets
+    get a second one (`closeUp`). The page gives them materials by name (`surfaces.ts`: metal, clear plastic, paint; `look/Tiles.ts`: the floor).
   - **The team robot's CAD** (`bundledAssets/Robot_HT-BIOBUZZ`) is an export dressed by `npm run dress:robot -- <folder with the export>` (`tools/robot/dress.ts`): real
     colors, the logo and the disc art (`logo.svg`, `disc.svg`, and the `.png`s made from them), the sponsors' stickers on the clear sheet at the back (`stickers.png`, where it is
     empty it is cut out), carbon fiber, dark rollers in gold wheels, the turret facing ahead, and the hood and the flywheel's big disc as parts of their own. A robot's materials called `Carbon fiber` or `Metal` look like that, and pictures in a model show. Its parts and what moves them: `RobotModelParts`, `TeamRobot`.
-  - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer: sharpness first, then how often shadows are drawn. They never go
+  - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer (and remembered for the next start): sharpness first, then how often shadows are drawn. They never go
     away (that looked like a glitch), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
   - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky and the molten cheese share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the
     graphics card), `Stones`, `Air` (steam, dust, shooting stars), `Lamps`, `Shop` (the corner store) and `layout.ts` = what is where. Nothing in it is part of the game.

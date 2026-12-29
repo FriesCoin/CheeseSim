@@ -7,9 +7,14 @@
 import * as THREE from "three";
 import type { GraphicsMode } from "../../../Preferences";
 import { TILE_PITCH, TILE_X0, TILE_Y0, makeTileCanvas } from "../FtcFieldDetail";
+import { draw } from "../world/Ground";
 
-/** Scuffs, dust and tire marks over the whole floor, in field meters, so the tiles don't all look the same. */
-const WEAR_GLSL = `
+/** The picture of the wear is this large (m), with room for the walls, and this many dots wide. It holds half of what it says. */
+const WEAR_SIZE = 3.8;
+const WEAR_DOTS = 1024;
+/** Scuffs, dust and tire marks over the whole floor, in field meters, so the tiles don't all look the same. Worked out once. */
+const WEAR = `
+  varying vec2 at;
   float wearHash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
@@ -28,11 +33,13 @@ const WEAR_GLSL = `
     float tile = wearHash(floor((p - vec2(${TILE_X0}, ${TILE_Y0})) / ${TILE_PITCH}));
     return (0.86 + 0.24 * broad + 0.07 * (tile - 0.5)) * (1.0 - 0.3 * marks);
   }
+  void main() { gl_FragColor = vec4(vec3(floorWear((at - 0.5) * ${WEAR_SIZE.toFixed(1)}) * 0.5), 1.0); }
 `;
 
 /** The foam tiles: their grain and seams, and wear. Matte, like the real ones. For any mesh in the field's frame, flat at zero. */
 export default class Tiles {
   private picture: THREE.CanvasTexture;
+  private wear: THREE.WebGLRenderTarget;
   private material: THREE.Material;
 
   /** @param lamps The world's uniforms: the lamps' light falls on the floor (null = there are none). */
@@ -40,7 +47,19 @@ export default class Tiles {
     this.picture = new THREE.CanvasTexture(makeTileCanvas(mode === "low-power" ? 512 : 1024));
     this.picture.wrapS = this.picture.wrapT = THREE.RepeatWrapping;
     this.picture.colorSpace = THREE.SRGBColorSpace;
-    this.picture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    // It is looked at five times for each dot, so not as finely as the card can
+    this.picture.anisotropy = Math.min(mode === "low-power" ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
+    this.wear = draw(
+      renderer,
+      new THREE.WebGLRenderTarget(WEAR_DOTS, WEAR_DOTS, {
+        depthBuffer: false,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        anisotropy: 4
+      }),
+      WEAR,
+      {}
+    );
     this.material =
       mode === "low-power"
         ? new THREE.MeshPhongMaterial({ color: 0x8c8a90, specular: 0, side: THREE.DoubleSide })
@@ -58,11 +77,15 @@ export default class Tiles {
 
   dispose() {
     this.picture.dispose();
+    this.wear.dispose();
     this.material.dispose();
   }
 
   private build(shader: THREE.WebGLProgramParametersWithUniforms, lamps: Record<string, THREE.IUniform> | null) {
-    Object.assign(shader.uniforms, lamps ?? {}, { tilePicture: { value: this.picture } });
+    Object.assign(shader.uniforms, lamps ?? {}, {
+      tilePicture: { value: this.picture },
+      wearPicture: { value: this.wear.texture }
+    });
     const both = "varying vec3 vFloor;\nvarying float vFloorUp;";
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${both}`)
@@ -73,7 +96,7 @@ export default class Tiles {
         `#include <common>
         ${both}
         uniform sampler2D tilePicture;
-        ${WEAR_GLSL}`
+        uniform sampler2D wearPicture;`
       )
       .replace(
         "#include <map_fragment>",
@@ -86,7 +109,7 @@ export default class Tiles {
           texture2D(tilePicture, tileAt + vec2(TILE_DOT, 0.0)).g - texture2D(tilePicture, tileAt - vec2(TILE_DOT, 0.0)).g,
           texture2D(tilePicture, tileAt + vec2(0.0, TILE_DOT)).g - texture2D(tilePicture, tileAt - vec2(0.0, TILE_DOT)).g
         ) * tileFlat;
-        diffuseColor.rgb *= tileLook * floorWear(vFloor.xy);`
+        diffuseColor.rgb *= tileLook * texture2D(wearPicture, vFloor.xy / ${WEAR_SIZE.toFixed(1)} + 0.5).r * 2.0;`
       );
     if (lamps === null) return;
     shader.fragmentShader = shader.fragmentShader

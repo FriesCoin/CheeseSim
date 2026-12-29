@@ -150,6 +150,10 @@ export default class Stones {
     const random = makeRandom(20262027);
     const big = Array.from({ length: 5 }, () => makeLump(random, 9));
     const small = Array.from({ length: 3 }, () => makeLump(random, 3));
+    // Most crumbs are smaller than an egg, and the pieces in the sky are 60 m away and more
+    const own = makeRandom(5);
+    const tiny = Array.from({ length: 3 }, () => makeLump(own, 1));
+    const distant = Array.from({ length: 5 }, () => makeLump(own, 5));
     const turned = () => new THREE.Euler(random() * 0.7 - 0.35, random() * 0.7 - 0.35, random() * 6.283);
 
     const boulders = BOULDERS.map(([x, y, size], i): Placed => {
@@ -182,7 +186,8 @@ export default class Stones {
         kind: loose.length % small.length
       });
     }
-    this.add(small, loose, uniforms, "GROUND", true);
+    this.add(small, loose, uniforms, "GROUND", true, ({ size }) => size.z >= 0.055);
+    this.add(tiny, loose, uniforms, "GROUND", true, ({ size }) => size.z < 0.055);
 
     // Pieces in the sky, most of them the way the planet is
     const sky: Placed[] = [];
@@ -199,7 +204,7 @@ export default class Stones {
         kind: i % big.length
       });
     }
-    this.add(big, sky, uniforms, "DRIFT", false);
+    this.add(distant, sky, uniforms, "DRIFT", false);
   }
 
   private add(
@@ -207,7 +212,8 @@ export default class Stones {
     placed: Placed[],
     uniforms: Record<string, THREE.IUniform>,
     where: "GROUND" | "DRIFT",
-    shaded: boolean
+    shaded: boolean,
+    which: (placed: Placed) => boolean = () => true
   ) {
     const material = new THREE.ShaderMaterial({
       fog: false,
@@ -219,6 +225,7 @@ export default class Stones {
         uniform sampler2D farFacing;
         uniform sampler2D nearLight;
         uniform sampler2D farLight;
+        uniform vec3 viewer;
         attribute float deep;
         varying vec3 vPlace;
         varying vec3 vEye;
@@ -259,7 +266,7 @@ export default class Stones {
           #endif
           vNormal_ = n;
           vPlace = at;
-          vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+          vEye = viewer;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
         }`,
       fragmentShader: FRAGMENT
@@ -267,7 +274,7 @@ export default class Stones {
     this.materials.push(material);
     const matrix = new THREE.Matrix4();
     kinds.forEach((geometry, kind) => {
-      const mine = placed.filter((p) => p.kind === kind);
+      const mine = placed.filter((p) => p.kind === kind && which(p));
       if (mine.length === 0) return;
       const mesh = new THREE.InstancedMesh(geometry, material, mine.length);
       mine.forEach(({ x, y, z, size, turn }, i) =>

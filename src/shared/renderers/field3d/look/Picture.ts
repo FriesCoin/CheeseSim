@@ -326,8 +326,14 @@ export default class Picture {
     return ready;
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, share: number, withCorners: boolean) {
+  /** @param samples Fewer than the quality's: a slow computer. */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, share: number, withCorners: boolean, samples: number) {
     const { renderer, passes } = this;
+    const smooth = Math.min(samples, this.quality.samples);
+    if (smooth !== this.raw.samples) {
+      this.raw.samples = smooth;
+      this.raw.dispose(); // Made again with the next picture
+    }
     this.setSize(share);
     renderer.setRenderTarget(this.raw);
     renderer.render(scene, camera);

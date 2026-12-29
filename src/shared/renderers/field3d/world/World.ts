@@ -90,7 +90,7 @@ export default class World {
     this.ground = new Ground(renderer, this.heaven, quality.ground, Stones.shadows);
     const stones = new Stones(this.ground.uniforms, quality.crumbs, quality.drifting);
     this.shop = new Shop(mode);
-    this.backdrop.add(this.sky.group, this.ground.mesh, stones.group);
+    this.backdrop.add(this.sky.group, this.ground.group, stones.group);
     this.group.add(this.backdrop, this.shop.group);
     if (quality.air !== null) {
       this.air = new Air(this.ground.uniforms, ...quality.air);
@@ -108,6 +108,7 @@ export default class World {
   update(seconds: number, camera: THREE.PerspectiveCamera, height: number, sun: THREE.DirectionalLight | null) {
     const perMeter = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
     this.now = seconds;
+    this.group.worldToLocal(camera.getWorldPosition(this.uniforms.viewer.value));
     const show = { red: this.strength("red"), blue: this.strength("blue") };
     this.uniforms.show.value.set(show.red, show.blue);
     this.sky.update(seconds, Math.max(1, height / 900));

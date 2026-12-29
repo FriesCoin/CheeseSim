@@ -26,6 +26,8 @@ export type Hud = {
   telemetry: string;
 };
 
+/** How often the readouts are written again (ms). */
+const HUD_MS = 66;
 /** (The 2: the world around the field is new, so everyone starts from the new spot once.) */
 const CAMERA_KEY = "cheesescope.camera2";
 
@@ -43,6 +45,8 @@ export default class FieldView {
   private field: Field3dRenderer;
   private hud: HTMLElement;
   private lastHud = "";
+  private hudAt = 0;
+  private lastNews = "";
   private hidden = false;
   /** What the last frame was drawn from: an unchanged robot isn't worked out again. */
   private last: { inputs: unknown[]; command: ReturnType<typeof drawField> } | null = null;
@@ -126,6 +130,12 @@ export default class FieldView {
         : opMode.state === "running"
         ? "Running " + clock(opMode.seconds)
         : "Stopped";
+    // The numbers change all the time: as often as one can read them is enough. News comes at once
+    const news = [state, opMode?.name, pads.length, ...warnings].join();
+    const now = performance.now();
+    if (now - this.hudAt < HUD_MS && news === this.lastNews) return;
+    this.hudAt = now;
+    this.lastNews = news;
     const html =
       '<div class="pads">' +
       pads

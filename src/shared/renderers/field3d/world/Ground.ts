@@ -361,7 +361,8 @@ export type GroundQuality = {
 };
 
 export default class Ground {
-  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  readonly group = new THREE.Group();
+  private material: THREE.ShaderMaterial;
   /** For whatever else is made of cheese, or stands on it. */
   readonly uniforms: Record<string, THREE.IUniform>;
   private kept: THREE.WebGLRenderTarget[] = [];
@@ -382,14 +383,13 @@ export default class Ground {
       fieldShadowMatrix: { value: new THREE.Matrix4() },
       fieldShadowOn: { value: 0 }
     };
-    this.mesh = new THREE.Mesh(
-      makeRings(quality.around, quality.rings),
-      new THREE.ShaderMaterial({
-        fog: false,
-        uniforms: this.uniforms,
-        vertexShader: `
+    this.material = new THREE.ShaderMaterial({
+      fog: false,
+      uniforms: this.uniforms,
+      vertexShader: `
           uniform sampler2D nearFacing;
           uniform sampler2D farFacing;
+          uniform vec3 viewer;
           varying vec3 vPlace;
           varying vec3 vWorld;
           varying vec3 vEye;
@@ -403,17 +403,19 @@ export default class Ground {
               textureLod(farFacing, position.xy / ${number(2 * FAR)} + 0.5, 0.0).r,
               far_
             );
-            vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+            vEye = viewer;
             vec4 world = modelMatrix * vec4(vPlace, 1.0);
             vWorld = world.xyz;
             gl_Position = projectionMatrix * viewMatrix * world;
           }`,
-        fragmentShader: GROUND_FRAGMENT
-      })
-    );
-    // After everything that may hide it, before the sky
-    this.mesh.renderOrder = 900;
-    this.mesh.frustumCulled = false;
+      fragmentShader: GROUND_FRAGMENT
+    });
+    for (const slice of makeRings(quality.around, quality.rings)) {
+      const mesh = new THREE.Mesh(slice, this.material);
+      // After everything that may hide it, before the sky
+      mesh.renderOrder = 900;
+      this.group.add(mesh);
+    }
   }
 
   /** @param sun The light over the field, whose shadows reach past its walls. */
@@ -427,8 +429,8 @@ export default class Ground {
 
   dispose() {
     this.kept.forEach((target) => target.dispose());
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
+    for (const mesh of this.group.children) (mesh as THREE.Mesh).geometry.dispose();
+    this.material.dispose();
   }
 
   /** Works out the shape of a square of ground, and the light on it. */
@@ -478,7 +480,7 @@ export default class Ground {
 }
 
 /** Runs a shader over a picture, in strips: one long job could make a slow graphics card give up. */
-function draw(
+export function draw(
   renderer: THREE.WebGLRenderer,
   target: THREE.WebGLRenderTarget,
   fragmentShader: string,
@@ -517,24 +519,39 @@ function draw(
   return target;
 }
 
+/** The ground is cut into this many slices, like a cake, and each once across (m from the middle). Those behind the camera aren't drawn. */
+const SLICES = 8;
+const CUT = 9;
+/** The deepest and the highest place there is (m). */
+const [LOWEST, HIGHEST] = [-16, 8];
+
 /** Rings of corners around the field, wider apart the farther out: near things need more of them. */
-function makeRings(around: number, rings: number): THREE.BufferGeometry {
+function makeRings(around: number, rings: number): THREE.BufferGeometry[] {
   const FROM = 1.3;
   const position = new Float32Array((rings + 1) * around * 3);
-  const index: number[] = [];
+  const slices: number[][] = Array.from({ length: 2 * SLICES }, () => []);
   for (let i = 0; i <= rings; i++) {
     const r = FROM * Math.pow((FAR - 1) / FROM, i / rings);
     for (let j = 0; j < around; j++) {
       const a = ((j + (i % 2) / 2) / around) * Math.PI * 2;
       position.set([r * Math.cos(a), r * Math.sin(a), 0], (i * around + j) * 3);
       if (i === rings) continue;
+      const index = slices[Math.floor((j / around) * SLICES) + (r < CUT ? 0 : SLICES)];
       const [here, next] = [i * around + j, i * around + ((j + 1) % around)];
       if (i % 2 === 0) index.push(here, here + around, next, next, here + around, next + around);
       else index.push(here, here + around, next + around, here, next + around, next);
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
-  geometry.setIndex(index);
-  return geometry;
+  const corners = new THREE.BufferAttribute(position, 3);
+  return slices.map((index) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", corners);
+    geometry.setIndex(index);
+    const box = new THREE.Box3();
+    for (const k of index) box.expandByPoint(new THREE.Vector3().fromBufferAttribute(corners, k));
+    box.min.z = LOWEST;
+    box.max.z = HIGHEST;
+    geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    return geometry;
+  });
 }

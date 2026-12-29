@@ -594,7 +594,14 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   const slow = run(new Pace(), 0, 60, (share) => 6 + 40 * share * share);
   check("a slow one gives up just enough", slow[slow.length - 1] === 0.62, slow.join(" "));
   const slowest = run(new Pace(), 0, 60, () => 700);
-  check("the slowest ends at the last step", slowest[slowest.length - 1] === 0.52, slowest.join(" "));
+  check("the slowest ends at the last step", slowest[slowest.length - 1] === 0.42, slowest.join(" "));
+  let kept = 0;
+  run(new Pace(0, (step) => (kept = step)), 0, 60, () => 60);
+  check(
+    "...and starts there the next time",
+    new Pace(kept).share === 0.42 && new Pace(99).share === 0.42,
+    "step " + kept
+  );
   // Near the limit it must not keep switching: that is worse to look at than a soft picture
   const edge = run(new Pace(), 0, 1200, (share) => 6 + 40 * share * share);
   check("it doesn't keep switching", edge.length < 14, edge.length + " changes in 20 min");

@@ -115,7 +115,11 @@ function addGrain(shader: Shader) {
     .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;" + GRAIN_GLSL)
     .replace(
       "#include <roughnessmap_fragment>",
-      "#include <roughnessmap_fragment>\nroughnessFactor *= 0.85 + 0.16 * grain(vPlace * 40.0) + 0.14 * grain(vPlace * 420.0);"
+      `#include <roughnessmap_fragment>
+      // The finest grain is smaller than a dot from a little farther away
+      float grainDot = length(fwidth(vPlace)) * 420.0;
+      float fineGrain = grainDot < 1.6 ? mix(grain(vPlace * 420.0), 0.5, smoothstep(0.8, 1.6, grainDot)) : 0.5;
+      roughnessFactor *= 0.85 + 0.16 * grain(vPlace * 40.0) + 0.14 * fineGrain;`
     );
 }
 

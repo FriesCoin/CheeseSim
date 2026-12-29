@@ -46,6 +46,9 @@ const WIDE_VIEW = 1.4;
 
 /** The world moves a little even when nothing happens (steam, stars): this often a second, and this long after the last change. */
 const IDLE_FPS = 30;
+const IDLE_FPS_STRUGGLING = 12;
+/** Where the browser keeps how much this computer can draw (Pace.ts), for each quality. */
+const PACE_KEY = "cheesescope.pace.";
 /** No two frames closer together than this (ms). A 90 Hz screen gets all of them, a 120 Hz one half. */
 const SHORTEST_MS = 9.5;
 const IDLE_FOR_MS = 90000;
@@ -64,7 +67,6 @@ const PICTURE: Record<Exclude<GraphicsMode, "low-power">, PictureLook> = {
 };
 
 export default class Field3dRendererImpl {
-  private LOWER_POWER_MAX_FPS = 30;
   private MAX_ORBIT_FOV = 160;
   private MIN_ORBIT_FOV = 10;
   /** Lowest the orbit camera and its target may go (meters above the floor): no looking from under the ground. */
@@ -149,7 +151,7 @@ export default class Field3dRendererImpl {
   private lastFrameTime = 0;
   private followCamera = new FollowCamera();
   private followTime = 0;
-  private pace = new Pace();
+  private pace: Pace;
   /** Times the page asked for a frame: two in a row means the first took no longer than it had to. */
   private asked = 0;
   private drawnAt = 0;
@@ -192,6 +194,8 @@ export default class Field3dRendererImpl {
     spinner: HTMLElement
   ) {
     this.mode = mode;
+    const kept = PACE_KEY + mode;
+    this.pace = new Pace(Number(localStorage.getItem(kept)), (step) => localStorage.setItem(kept, String(step)));
     this.canvas = canvas;
     this.canvasContainer = canvasContainer;
     this.alert = alert;
@@ -595,11 +599,6 @@ export default class Field3dRendererImpl {
     if (this.shouldRender) this.lastChange = now;
     else if (this.isIdling(now)) this.shouldRender = true;
 
-    // Limit FPS in low power mode
-    if (this.mode === "low-power" && now - this.lastFrameTime < 1000 / this.LOWER_POWER_MAX_FPS) {
-      return; // Continue trying to render
-    }
-
     // Check if rendering should continue
     if (!this.shouldRender || !this.worldIsReady) {
       return;
@@ -952,14 +951,14 @@ export default class Field3dRendererImpl {
     }
     // Nothing on the field moves while the world idles: its shadows are still good
     if (!still && this.frame++ % this.pace.every === 0) this.shadows?.draw(this.world.backdrop);
-    this.picture.render(this.scene, this.camera, share, this.pace.corners);
+    this.picture.render(this.scene, this.camera, share, this.pace.corners, this.pace.samples);
   }
 
   /** Is it time to draw a frame just because the world is alive? */
   private isIdling(now: number): boolean {
     return (
       this.mode !== "low-power" &&
-      now - this.lastFrameTime > 1000 / IDLE_FPS - 5 &&
+      now - this.lastFrameTime > 1000 / (this.pace.isStruggling ? IDLE_FPS_STRUGGLING : IDLE_FPS) - 5 &&
       now - this.lastChange < IDLE_FOR_MS &&
       document.hasFocus() &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches

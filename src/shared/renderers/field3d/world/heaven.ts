@@ -67,6 +67,8 @@ export function loadHeaven(renderer: THREE.WebGLRenderer): Heaven {
     },
     planetDirection: { value: PLANET },
     sunDirection: { value: SUN },
+    /** Where the picture is taken from, in the field's frame (World.update). Until then: where shiny things mirror from (surfaces.ts). */
+    viewer: { value: new THREE.Vector3(0, 0, 1.2) },
     show: { value: new THREE.Vector2(0, 0) }
   };
   return {
