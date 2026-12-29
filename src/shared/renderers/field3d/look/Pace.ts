@@ -4,14 +4,14 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-/** What is given up on a computer that can't keep up, one step at a time. Shadows never go away. */
+/** What is given up on a computer that can't keep up, one step at a time. Shadows never go away, and never wait: they would lag behind. */
 const STEPS = [
-  { share: 1, every: 1, corners: true, samples: 4 },
-  { share: 0.85, every: 1, corners: true, samples: 4 },
-  { share: 0.72, every: 2, corners: true, samples: 4 },
-  { share: 0.62, every: 2, corners: false, samples: 2 },
-  { share: 0.52, every: 3, corners: false, samples: 2 },
-  { share: 0.42, every: 3, corners: false, samples: 2 }
+  { share: 1, corners: true, samples: 4 },
+  { share: 0.85, corners: true, samples: 4 },
+  { share: 0.72, corners: true, samples: 4 },
+  { share: 0.62, corners: false, samples: 2 },
+  { share: 0.52, corners: false, samples: 2 },
+  { share: 0.42, corners: false, samples: 2 }
 ];
 /** Slower than this (ms a frame, about 45 a second) is too slow to drive with. */
 const SLOW_MS = 22;
@@ -52,11 +52,6 @@ export default class Pace {
   /** How much smaller than the window the picture is drawn. */
   get share(): number {
     return STEPS[this.step].share;
-  }
-
-  /** The shadows are drawn anew every this many frames. */
-  get every(): number {
-    return STEPS[this.step].every;
   }
 
   /** Samples for smooth edges (Picture.ts). */

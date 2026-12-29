@@ -156,7 +156,6 @@ export default class Field3dRendererImpl {
   private asked = 0;
   private drawnAt = 0;
   private lastChange = 0;
-  private frame = 0;
   /** The moon of cheese the field is on, its sky, and the lamps around the field. */
   private world: World;
   private worldIsReady = false;
@@ -950,7 +949,7 @@ export default class Field3dRendererImpl {
       return;
     }
     // Nothing on the field moves while the world idles: its shadows are still good
-    if (!still && this.frame++ % this.pace.every === 0) this.shadows?.draw(this.world.backdrop);
+    if (!still) this.shadows?.draw(this.world.backdrop);
     this.picture.render(this.scene, this.camera, share, this.pace.corners, this.pace.samples);
   }
 

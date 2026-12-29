@@ -424,7 +424,8 @@ export default class Ground {
     const map = sun?.shadow.map?.texture ?? null;
     this.uniforms.fieldShadow.value = map;
     this.uniforms.fieldShadowOn.value = map === null ? 0 : 1;
-    if (sun !== null) this.uniforms.fieldShadowMatrix.value.copy(sun.shadow.matrix);
+    // (Not a copy: the shadows are drawn after this)
+    if (sun !== null) this.uniforms.fieldShadowMatrix.value = sun.shadow.matrix;
   }
 
   dispose() {

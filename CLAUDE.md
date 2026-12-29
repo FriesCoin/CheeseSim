@@ -81,8 +81,8 @@ page, 3D field, sound                        files, dialogs, menus              
   - **The team robot's CAD** (`bundledAssets/Robot_HT-BIOBUZZ`) is an export dressed by `npm run dress:robot -- <folder with the export>` (`tools/robot/dress.ts`): real
     colors, the logo and the disc art (`logo.svg`, `disc.svg`, and the `.png`s made from them), the sponsors' stickers on the clear sheet at the back (`stickers.png`, where it is
     empty it is cut out), carbon fiber, dark rollers in gold wheels, the turret facing ahead, and the hood and the flywheel's big disc as parts of their own. A robot's materials called `Carbon fiber` or `Metal` look like that, and pictures in a model show. Its parts and what moves them: `RobotModelParts`, `TeamRobot`.
-  - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer (and remembered for the next start): sharpness first, then how often shadows are drawn. They never go
-    away (that looked like a glitch), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
+  - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer (and remembered for the next start): sharpness first, then darker corners and smooth edges. Shadows never
+    go away (that looked like a glitch) and are drawn with every frame (or they lag behind), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
   - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky and the molten cheese share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the
     graphics card), `Stones`, `Air` (steam, dust, shooting stars), `Lamps`, `Shop` (the corner store) and `layout.ts` = what is where. Nothing in it is part of the game.
     It reacts to it, with light only: `World.hiveTipped` (`HiveManager` sees it) and `World.matchOver`.
