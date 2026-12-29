@@ -76,7 +76,7 @@ export default class RunExtras {
   private stats: RunStats | null = null;
   private runStarted = 0;
   private running = false;
-  private lastRun: { summary: RunSummary; from: number; to: number; me: Alliance } | null = null;
+  private lastRun: { summary: RunSummary; from: number; to: number; me: Alliance; offset: number } | null = null;
 
   /** A full match: when its autonomous started, and whether its report is still to come. */
   private matchStarted: number | null = null;
@@ -217,7 +217,9 @@ export default class RunExtras {
 
   private endRun(now: RunNow) {
     if (this.stats === null || this.stats.getSeconds() < SHORTEST_RUN) return;
-    this.lastRun = { summary: this.stats.summary(), from: this.runStarted, to: now.clock, me: now.me };
+    const { runStarted: from, offset } = this;
+    this.lastRun = { summary: this.stats.summary(), from, to: now.clock, me: now.me, offset };
+    this.matchPoints = null; // Those of a match before
   }
 
   private finishMatch(now: RunNow) {
@@ -294,14 +296,14 @@ export default class RunExtras {
     const end = run === null ? this.recorder.end() : Math.min(this.recorder.end(), run.to + 1);
     const start = Math.max(this.recorder.start(), run === null ? end - INSTANT_REPLAY : run.from);
     const summary = run?.summary ?? this.stats?.summary();
+    const offset = run?.offset ?? this.offset; // A new robot since then has a new clock
     const marks: ReplayMark[] = [];
     for (const shot of summary?.shots ?? []) {
       const made = shot.result === (run?.me ?? this.cuesFor) || shot.result === "flower";
-      marks.push({ t: shot.t + this.offset, kind: made ? "made" : "missed", text: made ? "Scored" : "Missed" });
+      marks.push({ t: shot.t + offset, kind: made ? "made" : "missed", text: made ? "Scored" : "Missed" });
     }
     if (summary !== undefined)
-      for (const t of summary.tipTimes)
-        marks.push({ t: summary.start + t + this.offset, kind: "tip", text: "HIVE tipped" });
+      for (const t of summary.tipTimes) marks.push({ t: summary.start + t + offset, kind: "tip", text: "HIVE tipped" });
     this.replay.open(start, end, marks);
   }
 
