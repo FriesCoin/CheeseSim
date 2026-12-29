@@ -509,8 +509,12 @@ export function mergeSetup(saved: any): RobotSetup {
       ...base.balls,
       ...balls,
       points: Array.isArray(balls.points) && balls.points.length >= 2 ? balls.points : base.balls.points,
+      pace: balls.pace > 0 ? balls.pace : base.balls.pace,
       // Nothing pushes a ball faster than its own surface moves
-      rollers: list(balls.rollers).map((r: { grip: number }) => ({ ...r, grip: Math.max(0, Math.min(1, r.grip)) })),
+      rollers: list(balls.rollers).map((r: { grip?: number }) => ({
+        ...r,
+        grip: Math.max(0, Math.min(1, r.grip ?? 1))
+      })),
       gates: list(balls.gates),
       flower: { ...base.balls.flower, ...balls.flower },
       shooter: { ...base.balls.shooter, ...balls.shooter }

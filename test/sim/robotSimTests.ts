@@ -917,6 +917,20 @@ export function robotSimTests(check: Check) {
     check("and runs well faster than real time", took < 0.35, (took * 100).toFixed(0) + "% of real time");
   }
   {
+    // From an older version, or a file somebody changed
+    const saved = JSON.parse(JSON.stringify(teamRobot()));
+    saved.balls.pace = null;
+    for (const roller of saved.balls.rollers) delete roller.grip;
+    const sim = new RobotSim(mergeSetup(saved), START);
+    sim.advance(0.05);
+    const { held } = sim.view();
+    check(
+      "a saved robot without the newer numbers keeps its balls",
+      held.length === 4 && held.flat().every(isFinite),
+      ""
+    );
+  }
+  {
     // A timer never comes after a whole number of steps
     const sim = new RobotSim(teamRobot(), START);
     for (let i = 0; i < 1000; i++) sim.advance(0.0021);
