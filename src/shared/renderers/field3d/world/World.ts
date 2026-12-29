@@ -9,7 +9,8 @@
  * rises behind it, with a ring of lettuce and one of red onion.
  *
  *  - far away: pictures on a dome (heaven.ts, Sky.ts), painted ahead of time by tools/world
- *  - up to 66 m: real ground, with holes and pools of molten cheese (Ground.ts), and what lies on it (Stones.ts, Shop.ts)
+ *  - up to 66 m: real ground, with holes and pools of molten cheese (Ground.ts), what lies on it (Stones.ts, Shop.ts, Pit.ts), and
+ *    who has walked there (Marks.ts)
  *  - in the air: steam, dust, shooting stars (Air.ts)
  *  - around the field: lamps (Lamps.ts)
  *
@@ -21,6 +22,8 @@ import type { GraphicsMode } from "../../../Preferences";
 import Air from "./Air";
 import Ground, { GroundQuality } from "./Ground";
 import Lamps from "./Lamps";
+import Marks from "./Marks";
+import { makePit } from "./Pit";
 import Shop from "./Shop";
 import Sky from "./Sky";
 import Stones from "./Stones";
@@ -85,13 +88,13 @@ export default class World {
     const quality = QUALITY[mode];
     this.heaven = loadHeaven(renderer);
     this.uniforms = this.heaven.uniforms;
-    this.ready = this.heaven.ready;
     this.sky = new Sky(this.heaven, quality.stars);
     this.ground = new Ground(renderer, this.heaven, quality.ground, Stones.shadows);
     const stones = new Stones(this.ground.uniforms, quality.crumbs, quality.drifting);
     this.shop = new Shop(mode);
-    this.backdrop.add(this.sky.group, this.ground.group, stones.group);
-    this.group.add(this.backdrop, this.shop.group);
+    this.ready = Promise.all([this.heaven.ready, this.shop.ready]).then(() => {});
+    this.backdrop.add(this.sky.group, this.ground.group, stones.group, new Marks(this.ground.uniforms).mesh);
+    this.group.add(this.backdrop, this.shop.group, makePit(this.shop.painted, this.shop.lit));
     if (quality.air !== null) {
       this.air = new Air(this.ground.uniforms, ...quality.air);
       this.backdrop.add(this.air.group);

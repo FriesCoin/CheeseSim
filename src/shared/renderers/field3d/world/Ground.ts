@@ -14,8 +14,9 @@
 
 import * as THREE from "three";
 import { HEAVEN_GLSL, Heaven, SUN } from "./heaven";
-import { FAR, GROUND_Z, LEVEL, NEAR, POOLS, RIVER, SHOP } from "./layout";
+import { BLOCKS, FAR, FLAT, GROUND_Z, LEVEL, NEAR, PIT, POOLS, RIVER, SHOP } from "./layout";
 import { NOISE_GLSL } from "./noise";
+import { STORE_LIGHT_GLSL } from "./storeLight";
 
 /** Most stones that cast a shadow. */
 export const MOST_STONES = 48;
@@ -28,6 +29,7 @@ const SHAPE_GLSL = `
   const vec3 POOLS[${POOLS.length}] = vec3[${POOLS.length}](${vectors(POOLS)});
   const vec3 RIVER[${RIVER.length}] = vec3[${RIVER.length}](${vectors(RIVER)});
   const vec2 SHOP = vec2(${number(SHOP.x)}, ${number(SHOP.y)});
+  const vec3 FLAT[${FLAT.length}] = vec3[${FLAT.length}](${vectors(FLAT)});
 
   float poolAt(vec2 p) {
     vec2 q = p + (vec2(noise(p * 0.42), noise(p * 0.42 + 31.0)) - 0.5) * 1.5 + (vec2(noise(p * 1.7 + 5.0), noise(p * 1.7 + 9.0)) - 0.5) * 0.30;
@@ -55,6 +57,7 @@ const SHAPE_GLSL = `
     // None by the field, the pools or the store
     vec2 clear = abs(middle) - vec2(${number(LEVEL[0] - 0.4)}, ${number(LEVEL[1] - 0.4)});
     if (max(clear.x, clear.y) < radius * 1.2 || poolAt(middle) < radius + 1.0 || length(middle - SHOP) < radius + 3.9) return;
+    for (int i = 0; i < ${FLAT.length}; i++) if (length(middle - FLAT[i].xy) < radius + FLAT[i].z + 0.2) return;
     float r = length(p - middle) / radius;
     if (r > 1.16) return;
     // (Round, but never upright: a wall straight down can't be drawn from above)
@@ -78,6 +81,7 @@ const SHAPE = `
     // Level by the field, the pools and the store, lumpy elsewhere, and falling away like a small moon
     float calm = smoothstep(0.2, 4.5, length(max(abs(p) - vec2(${LEVEL.map(number).join(", ")}), 0.0)));
     calm *= smoothstep(-0.2, 3.5, pool) * smoothstep(3.6, 6.4, length(p - SHOP));
+    for (int i = 0; i < ${FLAT.length}; i++) calm *= smoothstep(FLAT[i].z, FLAT[i].z + 2.4, length(p - FLAT[i].xy));
     // (Past the horizon it goes on straight, and ends at the foot of the painted hills)
     float h = ${number(GROUND_Z)} - (beyond < 28.5 ? beyond * beyond / 800.0 : 1.0153 + (beyond - 28.5) * 0.07125);
     h += calm * ((fbm(p * 0.11 + 3.0) - 0.5) * 1.7 + (noise(p * 0.55) - 0.5) * 0.26 + (noise(p * 1.9 + 4.0) - 0.5) * 0.05);
@@ -94,11 +98,14 @@ const SHAPE = `
       float d = length(p - stones[i].xy) / max(stones[i].z, 0.001);
       if (d < 1.0) tall = max(tall, h + stones[i].w * sqrt(1.0 - d * d));
     }
-    float turn = ${number(SHOP.turn)};
-    vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * (p - SHOP);
-    if (abs(q.x) < ${number(SHOP.depth / 2)} && abs(q.y) < ${number(SHOP.width / 2)}) tall = max(tall, ${number(
-      SHOP.height
-    )});
+    ${BLOCKS.map(
+      ([x, y, turn, deep, wide, high]) => `{
+      vec2 q = abs(mat2(${number(Math.cos(turn))}, ${number(-Math.sin(turn))}, ${number(Math.sin(turn))}, ${number(
+        Math.cos(turn)
+      )}) * (p - vec2(${number(x)}, ${number(y)})));
+      if (q.x < ${number(deep)} && q.y < ${number(wide)}) tall = max(tall, h + ${number(high)});
+    }`
+    ).join("\n    ")}
     gl_FragColor = vec4(h, pool, deep, tall);
   }
 `;
@@ -223,19 +230,46 @@ export const CHEESE_GLSL = `
     return c;
   }
 
-  /** The lamps on the masts, and strips of light along the field's walls in the colors of each end. */
+  uniform sampler2D lampLight;
+  /** What the lamps on the masts, the strips along the field's walls, the store and the pit throw on the ground. */
   vec3 fieldLight(vec2 p) {
+    vec3 c = textureLod(lampLight, p / ${number(2 * NEAR)} + 0.5, 0.0).rgb;
+    c *= c * 2.0;
+    if (show.x + show.y > 0.0) {
+      // The ends flash after a match, and the lamps on the masts with them
+      vec2 far_ = max(abs(p) - vec2(2.6, 2.2), 0.0), off = abs(p) - vec2(1.86);
+      float from = length(max(off, 0.0));
+      vec3 end = p.x < 0.0 ? vec3(1.0, 0.055, 0.045) * show.x : vec3(0.04, 0.20, 1.0) * show.y;
+      c += (vec3(1.0, 0.07, 0.05) * show.x + vec3(0.05, 0.22, 1.0) * show.y) * 0.22 * exp(-dot(far_, far_) / 9.0);
+      c += 0.011 / (0.016 + from * from) * end * smoothstep(-0.25, 0.25, off.x - off.y) * exp(-from * 0.9);
+    }
+    return c;
+  }
+`;
+
+/** The same light, worked out once for each spot of ground near the field. */
+const LAMPS = `
+  varying vec2 at;
+  ${STORE_LIGHT_GLSL}
+  void main() {
+    vec2 p = (at * 2.0 - 1.0) * ${number(NEAR)};
     vec2 far_ = max(abs(p) - vec2(2.6, 2.2), 0.0);
     vec3 c = vec3(1.0, 0.74, 0.46) * 0.32 * exp(-dot(far_, far_) / 7.0);
     vec2 off = abs(p) - vec2(1.86);
     float from = length(max(off, 0.0));
-    vec3 end = p.x < 0.0 ? vec3(1.0, 0.055, 0.045) * (1.0 + show.x) : vec3(0.04, 0.20, 1.0) * (1.0 + show.y);
-    // At a show the lamps on the masts take that color too
-    c += (vec3(1.0, 0.07, 0.05) * show.x + vec3(0.05, 0.22, 1.0) * show.y) * 0.22 * exp(-dot(far_, far_) / 9.0);
-    // And what falls out of the store's windows
-    vec2 shop = p - vec2(${number(SHOP.x + 2.9 * Math.cos(SHOP.turn))}, ${number(SHOP.y + 2.9 * Math.sin(SHOP.turn))});
-    c += vec3(1.0, 0.60, 0.30) * 0.75 * exp(-dot(shop, shop) / 5.0);
-    return c + 0.011 / (0.016 + from * from) * mix(vec3(0.55, 0.30, 0.08), end, smoothstep(-0.25, 0.25, off.x - off.y)) * exp(-from * 0.9);
+    vec3 end = p.x < 0.0 ? vec3(1.0, 0.055, 0.045) : vec3(0.04, 0.20, 1.0);
+    c += 0.011 / (0.016 + from * from) * mix(vec3(0.55, 0.30, 0.08), end, smoothstep(-0.25, 0.25, off.x - off.y)) * exp(-from * 0.9);
+    // What falls out of the store
+    vec2 shop = p - vec2(${number(SHOP.x)}, ${number(SHOP.y)}), front = vec2(${number(Math.cos(SHOP.turn))}, ${number(
+      Math.sin(SHOP.turn)
+    )});
+    vec2 street = vec2(dot(shop, vec2(-front.y, front.x)), dot(shop, front) - ${number(SHOP.depth / 2)});
+    vec2 near_ = street - vec2(0.0, 1.1);
+    c += vec3(1.0, 0.60, 0.30) * (1.05 * storeLight(street) + 0.30 * exp(-dot(near_, near_) / 6.0)) * smoothstep(-0.1, 0.2, street.y);
+    // And the work light in the pit
+    vec2 pit = p - vec2(${number(PIT.x + 0.7 * Math.cos(PIT.turn))}, ${number(PIT.y + 0.7 * Math.sin(PIT.turn))});
+    c += vec3(1.0, 0.80, 0.56) * 0.55 * exp(-dot(pit, pit) / 1.9);
+    gl_FragColor = vec4(sqrt(c * 0.5), 1.0);
   }
 `;
 
@@ -361,6 +395,26 @@ const GROUND_FRAGMENT = `
   }
 `;
 
+/** For a vertex shader: how high the ground is (the middle of what is around a corner, as the ground itself is drawn). */
+export const HIGH_GLSL = `
+  uniform sampler2D nearFacing;
+  uniform sampler2D farFacing;
+  uniform float spread;
+  float highAt(vec2 p) {
+    float far_ = smoothstep(${number(NEAR - 2.5)}, ${number(NEAR - 0.6)}, max(abs(p.x), abs(p.y)));
+    return mix(
+      textureLod(nearFacing, p / ${number(2 * NEAR)} + 0.5, 0.0).r,
+      textureLod(farFacing, p / ${number(2 * FAR)} + 0.5, 0.0).r,
+      far_
+    );
+  }
+  float groundAt(vec2 p) {
+    // (A hole's side is steeper than the corners are close, and would get teeth)
+    vec2 out_ = p * spread, side = vec2(-out_.y, out_.x) * 0.6;
+    return 0.2 * (highAt(p) + highAt(p + out_) + highAt(p - out_) + highAt(p + side) + highAt(p - side));
+  }
+`;
+
 export type GroundQuality = {
   /** Dots across the picture of what is near, and of the rest. */
   near: number;
@@ -389,6 +443,7 @@ export default class Ground {
       farFacing: { value: far.facing.texture },
       farLight: { value: far.light.texture },
       detail: { value: this.detail(renderer).texture },
+      lampLight: { value: this.keep(draw(renderer, flatPicture(quality.near), LAMPS, {})).texture },
       fieldShadow: { value: null },
       fieldShadowMatrix: { value: new THREE.Matrix4() },
       fieldShadowOn: { value: 0 },
@@ -400,27 +455,13 @@ export default class Ground {
       fog: false,
       uniforms: this.uniforms,
       vertexShader: `
-          uniform sampler2D nearFacing;
-          uniform sampler2D farFacing;
           uniform vec3 viewer;
           varying vec3 vPlace;
           varying vec3 vWorld;
           varying vec3 vEye;
-          uniform float spread;
-          float highAt(vec2 p) {
-            float far_ = smoothstep(${number(NEAR - 2.5)}, ${number(NEAR - 0.6)}, max(abs(p.x), abs(p.y)));
-            return mix(
-              textureLod(nearFacing, p / ${number(2 * NEAR)} + 0.5, 0.0).r,
-              textureLod(farFacing, p / ${number(2 * FAR)} + 0.5, 0.0).r,
-              far_
-            );
-          }
+          ${HIGH_GLSL}
           void main() {
-            vPlace = position;
-            // The middle of what is around this corner: a hole's side is steeper than the corners are close, and would get teeth
-            vec2 out_ = position.xy * spread, side = vec2(-out_.y, out_.x) * 0.6;
-            vPlace.z = 0.2 * (highAt(position.xy) + highAt(position.xy + out_) + highAt(position.xy - out_)
-              + highAt(position.xy + side) + highAt(position.xy - side));
+            vPlace = vec3(position.xy, groundAt(position.xy));
             vEye = viewer;
             vec4 world = modelMatrix * vec4(vPlace, 1.0);
             vWorld = world.xyz;
@@ -450,6 +491,11 @@ export default class Ground {
     this.kept.forEach((target) => target.dispose());
     for (const mesh of this.group.children) (mesh as THREE.Mesh).geometry.dispose();
     this.material.dispose();
+  }
+
+  private keep(target: THREE.WebGLRenderTarget): THREE.WebGLRenderTarget {
+    this.kept.push(target);
+    return target;
   }
 
   /** Works out the shape of a square of ground, and the light on it. */
@@ -497,6 +543,8 @@ export default class Ground {
     return target;
   }
 }
+
+const flatPicture = (size: number) => new THREE.WebGLRenderTarget(size, size, { depthBuffer: false });
 
 /** Runs a shader over a picture, in strips: one long job could make a slow graphics card give up. */
 export function draw(

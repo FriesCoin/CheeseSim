@@ -88,7 +88,8 @@ page, 3D field, sound                        files, dialogs, menus              
   - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer (and remembered for the next start): sharpness first, then darker corners and smooth edges. Shadows never
     go away (that looked like a glitch) and are drawn with every frame (or they lag behind), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
   - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky and the molten cheese share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the
-    graphics card), `Stones`, `Air` (steam, dust, shooting stars), `Lamps`, `Shop` (the corner store) and `layout.ts` = what is where. Nothing in it is part of the game.
+    graphics card), `Stones`, `Air` (steam, dust, shooting stars), `Lamps`, `Shop` (the corner store and its rover), `Pit` (what the team left there), `Marks` (boot prints, tracks, cables), `sheet.ts` = every sign and label on
+    one picture, `Parts` = many things in one mesh, and `layout.ts` = what is where. Nothing in it is part of the game.
     It reacts to it, with light only: `World.hiveTipped` (`HiveManager` sees it) and `World.matchOver`.
 
 ## Conventions

@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CHEESE_GLSL, MOST_STONES } from "./Ground";
 import { HEAVEN_GLSL } from "./heaven";
-import { FAR, LEVEL, NEAR, SHOP, makeRandom, toPool } from "./layout";
+import { FAR, FLAT, LEVEL, NEAR, SHOP, makeRandom, toPool } from "./layout";
 
 type Random = () => number;
 
@@ -186,6 +186,7 @@ export default class Stones {
       const [x, y] = near ? [bx + r * Math.cos(a), by + r * Math.sin(a)] : [r * Math.cos(a), r * Math.sin(a)];
       if (Math.abs(x) < LEVEL[0] - 0.4 && Math.abs(y) < LEVEL[1] - 0.4) continue;
       if (toPool(x, y) < 0.5 || Math.hypot(x - SHOP.x, y - SHOP.y) < 3.7) continue;
+      if (FLAT.some(([fx, fy, r]) => Math.hypot(x - fx, y - fy) < r)) continue;
       const s = 0.025 + 0.13 * random() ** 3 * (near ? 1.5 : 1);
       loose.push({
         x,

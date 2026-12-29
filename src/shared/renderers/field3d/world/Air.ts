@@ -5,11 +5,11 @@
 // at the root directory of this project.
 
 /**
- * What moves in the air: steam over the molten cheese, dust in the light over the field, and now and then a shooting star.
+ * What moves in the air: steam over the molten cheese and the store's grill, dust in the light over the field, and now and then a shooting star.
  */
 
 import * as THREE from "three";
-import { FAR, POOLS, RIVER, makeRandom } from "./layout";
+import { FAR, POOLS, RIVER, VENT, makeRandom } from "./layout";
 
 export default class Air {
   readonly group = new THREE.Group();
@@ -98,8 +98,9 @@ export default class Air {
     const random = makeRandom(77);
     const corners: number[] = [];
     for (let i = 0; i < amount; i++) {
-      // Over the pools, and along the first bends of the river
-      if (i % 4 !== 3) {
+      // Over the pools, along the first bends of the river, and out of the store's vent (whole numbers = how high up, in 0.1 m)
+      if (i % 8 === 5) corners.push(VENT[0], VENT[1], Math.round(VENT[2] * 10) + 0.05 + 0.9 * random());
+      else if (i % 4 !== 3) {
         const [x, y, r] = POOLS[i % POOLS.length];
         const a = random() * Math.PI * 2;
         const from = r * 0.8 * Math.sqrt(random());
@@ -121,16 +122,19 @@ export default class Air {
         varying float vShow;
         varying float vOwn;
         void main() {
-          vOwn = position.z;
+          vOwn = fract(position.z);
           vAge = fract(time * (0.045 + 0.02 * vOwn) + vOwn * 7.0);
-          float ground = textureLod(farFacing, position.xy / ${(2 * FAR).toFixed(1)} + 0.5, 0.0).r;
-          vec3 p = vec3(position.xy, ground + 0.15 + 2.3 * vAge);
-          p.xy += vec2(0.55, 0.30) * vAge * vAge * 1.8 + 0.22 * sin(time * 0.4 + vOwn * 30.0 + vec2(0.0, 1.7));
+          float vent = floor(position.z) * 0.1, small = vent > 0.0 ? 0.45 : 1.0;
+          float ground = vent > 0.0 ? vent : textureLod(farFacing, position.xy / ${(2 * FAR).toFixed(
+            1
+          )} + 0.5, 0.0).r + 0.15;
+          vec3 p = vec3(position.xy, ground + 2.3 * small * vAge);
+          p.xy += (vec2(0.55, 0.30) * vAge * vAge * 1.8 + 0.22 * sin(time * 0.4 + vOwn * 30.0 + vec2(0.0, 1.7))) * small;
           vec4 seen = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * seen;
           vShow = much * smoothstep(0.0, 0.2, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge)) * smoothstep(2.0, 5.0, -seen.z);
           // (What can't be seen isn't drawn: it is large, and see-through things are all worked out, one behind the other)
-          gl_PointSize = vShow < 0.04 ? 0.0 : min((0.8 + 2.4 * vAge) * pixels / -seen.z, 420.0);
+          gl_PointSize = vShow < 0.04 ? 0.0 : min((0.8 + 2.4 * vAge) * small * pixels / -seen.z, 420.0);
           if (vShow < 0.04) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       `
