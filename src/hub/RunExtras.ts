@@ -111,6 +111,8 @@ export default class RunExtras {
       setVolume();
       remember(SOUND_KEY, volume.value);
     });
+    // With the slider still in hand, the keys wouldn't drive
+    volume.addEventListener("pointerup", () => this.field.focus());
     this.tool("mute").addEventListener("click", () => {
       const off = volume.value === "0";
       if (!off) this.volumeBefore = volume.value;
