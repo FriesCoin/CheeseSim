@@ -14,6 +14,8 @@
 - **Helps you improve.** Replay in slow motion, race the ghost of your best match, read a report with a shot map, and see how steady an autonomous is.
 - **Uses a controller or the keyboard,** also in the menu, and your own robot's CAD.
 
+![A match with four robots on the BIOBUZZ field, on a moon made of cheese next to the team's corner store](.github/match.webp)
+
 ## Get it running
 
 You need [Node.js](https://nodejs.org) (LTS), [Git](https://git-scm.com), and Android Studio with your robot project.
