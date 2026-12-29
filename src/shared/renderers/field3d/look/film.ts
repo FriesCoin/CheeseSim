@@ -49,8 +49,11 @@ export function squeezeInto(target: THREE.WebGLRenderTarget) {
   target.texture.colorSpace = THREE.LinearSRGBColorSpace;
 }
 
-/** Nothing but a lamp is brighter than this: a glint a thousand times brighter than white would flash and leave jagged edges. */
-const BRIGHTEST = 4.0;
+/**
+ * Nothing but a lamp is brighter than this: a glint a thousand times brighter than white would flash and leave jagged edges. And
+ * with much more than white (1), a whole aluminum bar in the sun glows like a lamp.
+ */
+const BRIGHTEST = 1.7;
 
 /**
  * Shadows that are sharp where something touches the floor and soften the higher it is. `radius` = how quickly.
@@ -76,8 +79,8 @@ const softShadow = (find: number, look: number) => `
     shadow = 0.0; // In the middle of a shadow there is nothing to soften
   } else if (found.x > 0.1) {
     float soft = clamp((shadowCoord.z - found.y / found.x) * shadowRadius, max(1.2 / shadowMapSize.x, 0.75 * pixel), reach);
-    shadowShare = smoothstep(2.5, 6.0, soft / pixel);
-    mine = mix(0.5, mine, shadowShare);
+    shadowShare = step(6.0, soft / pixel);
+    if (shadowShare < 0.5) mine = 0.5;
     shadow = 0.0;
     for (int i = 0; i < ${look}; i++) {
       float k = float(i) + mine, a = k * 4.0 * 2.3999632;
@@ -125,8 +128,10 @@ export function loadFilm(mode: GraphicsMode) {
   const start = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )");
   const end = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_VSM )", start);
   chunks.shadowmap_pars_fragment =
-    "float shadowShare = 1.0;\n" +
-    original.shadowmap_pars_fragment.slice(0, start) +
+    // (Not outside the function: a Mac's graphics chip is slow with variables there)
+    original.shadowmap_pars_fragment
+      .slice(0, start)
+      .replaceAll("float shadow = 1.0;", "float shadow = 1.0, shadowShare = 1.0;") +
     "#elif defined( SHADOWMAP_TYPE_PCF_SOFT )\n" +
     (mode === "cinematic" ? softShadow(10, 16) : softShadow(7, 9)) +
     original.shadowmap_pars_fragment

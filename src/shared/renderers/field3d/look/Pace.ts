@@ -4,8 +4,10 @@
 // license that can be found in the LICENSE file
 // at the root directory of this project.
 
-/** What is given up on a computer that can't keep up, one step at a time. Shadows never go away, and never wait: they would lag behind.
- * The picture is never drawn much smaller than the window, nor with rougher edges: what is far away would look pixelated. */
+/**
+ * What is given up on a computer that can't keep up, one step at a time. Shadows never go away, and never wait: they would lag
+ * behind. The picture is never drawn much smaller than the window, nor with rougher edges: what is far away would look pixelated.
+ */
 const STEPS = [
   { share: 1, corners: true, samples: 4 },
   { share: 0.88, corners: true, samples: 4 },
@@ -16,10 +18,13 @@ const STEPS = [
 const SLOW_MS = 22;
 /** This much of it in a row (ms) before giving something up. */
 const PATIENCE_MS = 1200;
-/** A fast frame makes up for this much of its own time in slow ones. */
-const CREDIT = 1.2;
-/** A frame doesn't count for more than this (ms): a few very long ones are something being loaded, not a slow computer. */
-const MOST_MS = 100;
+/** It judges by the last frames: at least and at most this many. */
+const FEWEST = 12;
+const MOST = 40;
+/** And without the slowest fifth: now and then a frame waits for something else (on a Mac, for whatever is drawn for the first time). */
+const COUNTS = 0.8;
+/** Giving everything up has to make frames at least this much shorter. If not, the picture isn't what takes so long, and it gets sharp again. */
+const WORTH_IT = 0.9;
 /** A gap longer than this (ms) is a pause: the window was hidden, or nothing moved. */
 const PAUSE_MS = 1500;
 /** After this long without trouble (ms) it tries the step before: maybe the computer was only busy, building the robot code. */
@@ -43,10 +48,15 @@ const QUICK_AGAIN_MS = 20000;
 export default class Pace {
   private step: number;
   private last = 0;
+  private gaps: number[] = [];
   private slowFor = 0;
   private fastFor = 0;
   private triedAt = -Infinity;
-  private notBefore = 0;
+  /** Not up again before this, and not down again before that (ms). */
+  private notUp = 0;
+  private notDown = 0;
+  /** Where it started giving things up, and how long a frame took there (ms). */
+  private home: { step: number; usual: number } | null = null;
   private quick = true;
   private late = 0;
   private quickAt = 0;
@@ -95,10 +105,7 @@ export default class Pace {
   drew(nowMs: number, inARow: boolean) {
     const gap = nowMs - this.last;
     this.last = nowMs;
-    if (gap > PAUSE_MS) {
-      this.slowFor = 0;
-      return;
-    }
+    if (gap > PAUSE_MS) return this.startOver();
     if (!this.quick && nowMs > this.quickAt) {
       this.quick = true;
       this.late = 0;
@@ -111,25 +118,50 @@ export default class Pace {
         this.wait *= 2;
       }
     }
-    if (inARow && gap > SLOW_MS) {
-      this.slowFor += Math.min(gap, MOST_MS);
-      this.fastFor = Math.max(0, this.fastFor - 2000);
+    if (!inARow) return; // It had nothing to do: that says nothing
+    this.gaps.push(gap);
+    if (this.gaps.length < FEWEST) return;
+    if (this.gaps.length > MOST) this.gaps.shift();
+    const usual = this.usual();
+    if (usual > SLOW_MS) {
+      this.slowFor += gap;
+      this.fastFor = 0;
     } else {
-      this.slowFor = Math.max(0, this.slowFor - gap * CREDIT);
-      if (inARow) this.fastFor += gap;
+      this.slowFor = 0;
+      this.fastFor += gap;
     }
-    if (this.slowFor > PATIENCE_MS && this.step < STEPS.length - 1) {
-      const failed = nowMs - this.triedAt < TRIAL_MS;
-      if (failed) this.notBefore = nowMs + NOT_AGAIN_MS;
-      // Far too slow: no small steps
-      this.step = Math.min(STEPS.length - 1, this.step + (!failed && gap > 2 * SLOW_MS ? 2 : 1));
-      this.slowFor = this.fastFor = 0;
-      this.keep(this.step);
-    } else if (this.fastFor > RETRY_MS && this.step > 0 && nowMs > this.notBefore) {
-      this.keep(this.step); // The step before was fine
+    if (this.slowFor > PATIENCE_MS && nowMs > this.notDown) this.giveUp(nowMs, usual);
+    else if (this.fastFor > RETRY_MS && this.step > 0 && nowMs > this.notUp) {
       this.triedAt = nowMs;
-      this.step--;
-      this.slowFor = this.fastFor = 0;
+      this.home = null;
+      this.change(this.step - 1);
     }
+  }
+
+  /** How long a frame takes, most of the time (ms). */
+  private usual(): number {
+    const most = [...this.gaps].sort((a, b) => a - b).slice(0, Math.ceil(this.gaps.length * COUNTS));
+    return most.reduce((sum, gap) => sum + gap, 0) / most.length;
+  }
+
+  private giveUp(nowMs: number, usual: number) {
+    if (nowMs - this.triedAt < TRIAL_MS) this.notUp = nowMs + NOT_AGAIN_MS;
+    this.home ??= { step: this.step, usual };
+    if (this.step < STEPS.length - 1) return this.change(this.step + 1);
+    // Nothing left to give up. Was it worth it?
+    this.notDown = nowMs + NOT_AGAIN_MS;
+    if (usual > WORTH_IT * this.home.usual) this.change(this.home.step);
+    this.home = null;
+  }
+
+  private change(step: number) {
+    this.step = step;
+    this.startOver();
+    this.keep(step);
+  }
+
+  private startOver() {
+    this.gaps = [];
+    this.slowFor = this.fastFor = 0;
   }
 }

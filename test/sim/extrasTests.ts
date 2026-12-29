@@ -652,20 +652,29 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   );
   const slow = run(new Pace(), 0, 60, (share) => 6 + 20 * share * share);
   check("a slow one gives up just enough", slow[slow.length - 1] === 0.88, slow.join(" "));
-  const slowest = run(new Pace(), 0, 60, () => 700);
+  const slowest = run(new Pace(), 0, 60, (share) => 20 + 80 * share * share);
   check("the slowest ends at the last step", slowest[slowest.length - 1] === 0.77, slowest.join(" "));
   check("and is still sharp enough far away", Math.min(...slowest) > 0.75);
   let kept = 0;
-  run(new Pace(0, (step) => (kept = step)), 0, 60, () => 60);
+  run(new Pace(0, (step) => (kept = step)), 0, 60, (share) => 20 + 80 * share * share);
   check(
     "...and starts there the next time",
     new Pace(kept).share === 0.77 && new Pace(99).share === 0.77,
     "step " + kept
   );
+  const other = run(new Pace(0, (step) => (kept = step)), 0, 200, () => 60);
+  check(
+    "it stays sharp when that isn't what makes it slow",
+    other[other.length - 1] === 1 && other.length < 6 && kept === 0,
+    other.join(" ")
+  );
+  let frame = 0;
+  const jerky = run(new Pace(), 0, 60, () => (frame++ % 7 === 0 ? 120 : 12));
+  check("nor for a frame that waits now and then", jerky.join() === "1", jerky.join(" "));
   // Near the limit it must not keep switching: that is worse to look at than a soft picture
   const edge = run(new Pace(), 0, 1200, (share) => 6 + 20 * share * share);
   check("it doesn't keep switching", edge.length < 14, edge.length + " changes in 20 min");
-  const busy = run(new Pace(), 0, 240, (_, t) => (t < 30 ? 60 : 10));
+  const busy = run(new Pace(), 0, 240, (share, t) => (t < 30 ? 60 * share * share : 10));
   check("after a build it gets sharp again", busy.includes(0.77) && busy[busy.length - 1] === 1, busy.join(" "));
   const still = new Pace();
   for (let i = 1; i < 3000; i++) still.drew(i * 33, false);
