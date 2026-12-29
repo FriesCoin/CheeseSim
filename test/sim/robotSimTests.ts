@@ -6,7 +6,7 @@
 
 /** Checks of the Drive Sim's robot (src/shared/physics/robotsim) against hand-worked numbers. Run by simTests.ts. */
 
-import { partNow } from "../../src/hub/anglesPanel";
+import { partNow, shotNow } from "../../src/hub/anglesPanel";
 import { cellMouth } from "../../src/shared/physics/GamePresets";
 import { EMULATOR } from "../../src/shared/physics/RobotConstants";
 import { MOTORS, SERVOS } from "../../src/shared/physics/robotsim/MotorCatalog";
@@ -204,12 +204,13 @@ export function robotSimTests(check: Check) {
       s.balls.shooter.launchDeg = 78;
       Object.assign(hoodOf(s), { min: -1, max: 18, start: 0, loadAngleDeg: 0 });
       Object.assign(hoodOf(s).cad, { reverse: false, restDeg: 0 });
-      for (const d of hoodOf(s).drives) Object.assign(d, { flip: !d.flip, atPos: 0 });
+      for (const d of hoodOf(s).drives) d.atPos = 0;
     });
     const second = saved((s) => {
       Object.assign(hoodOf(s), { min: 60, max: 79, start: 78, loadAngleDeg: 12 });
       hoodOf(s).cad.restDeg = 78;
-      for (const d of hoodOf(s).drives) d.atPos = 78;
+      hoodOf(s).cad.reverse = true;
+      for (const d of hoodOf(s).drives) Object.assign(d, { flip: !d.flip, atPos: 78 });
     });
     const same = (s: any) => JSON.stringify(sorted(mergeSetup(s))) === JSON.stringify(sorted(now));
     const before = JSON.stringify(first);
@@ -231,15 +232,17 @@ export function robotSimTests(check: Check) {
       sim.jog("rightHoodServo", us);
       sim.jog("leftHoodServo", 3000 - us);
       sim.advance(1);
-      return partNow(hoodOf(now), sim.view());
+      const v = sim.view();
+      return { ...partNow(hoodOf(now), v), shot: shotNow(now, v)! };
     };
     const [high, low] = [at(0.61), at(0.41)];
     check(
       "the Angles page shows the hood's tilt and the angle the ball leaves at",
-      near(parseFloat(high.angle), -12, 0.3) &&
-        near(parseFloat(low.angle), -29, 0.3) &&
-        /at 6[01]\.\d°/.test(low.shot!),
-      high.angle + " and " + low.angle + ": " + low.shot + ", " + low.drives
+      near(parseFloat(high.angle), 12, 0.3) &&
+        near(parseFloat(low.angle), 29, 0.3) &&
+        /^6[01]\.\d°$/.test(low.shot.angle) &&
+        low.shot.toward === "front",
+      high.angle + " and " + low.angle + ": " + low.shot.angle + ", " + low.drives
     );
     const shown = (m: Mechanism, at: number, speed: number) => {
       const { angle, speed: moves } = partNow(m, { mech: { [m.id]: [at, speed] }, motors: {}, servos: {} });
@@ -253,13 +256,13 @@ export function robotSimTests(check: Check) {
       angles
     );
   }
-  // A flat hood shoots straight up, and tilted 25 deg at 90 - 25 = 65: up and forward, however the team counts
+  // A flat hood shoots straight up, and tilted 25 deg at 90 - 25 = 65, to the side its sign says
   {
     const setup = teamRobot();
     const hood = setup.mechanisms.find((m) => m.kind === "hood")!;
     const roller = setup.mechanisms.find((m) => m.kind === "roller")!;
     const shoot = (tilt: number, intake = 0) => {
-      Object.assign(hood, { min: -180, max: 180, start: tilt, drives: [] });
+      Object.assign(hood, { min: -400, max: 400, start: tilt, drives: [] });
       const sim = new RobotSim(setup, { x: 0, y: -1.2, headingDeg: 0 }, 3) as any;
       sim.world.free = [];
       sim.path = [];
@@ -273,14 +276,24 @@ export function robotSimTests(check: Check) {
       const up = (Math.atan2(vz, vx) * 180) / Math.PI;
       return { up, vy, x: ball?.x ?? 0, y: ball?.y ?? 0, holds: sim.path.length };
     };
-    const [flat, minus, plus] = [shoot(0), shoot(-25), shoot(25)];
+    const [flat, plus, minus, around] = [shoot(0), shoot(25), shoot(-25), shoot(335)];
     check(
-      "a hood at -25 deg shoots 65 deg up and forward, and so does one at 25; a flat one straight up",
-      near(minus.up, 65, 2) && near(plus.up, 65, 2) && near(flat.up, 90, 2) && Math.abs(minus.vy) < 0.1,
-      [flat, minus, plus].map((s) => s.up.toFixed(1)).join(", ")
+      "a hood at 25 deg shoots 65 deg up to the front, at -25 (or 335) to the back, and a flat one straight up",
+      near(plus.up, 65, 2) && near(minus.up, 115, 2) && near(around.up, 115, 2) && near(flat.up, 90, 2),
+      [flat, plus, minus, around].map((s) => s.up.toFixed(1)).join(", ") + " from the front"
+    );
+    const says = () => shotNow(setup, { mech: { [hood.id]: [-25, 0] }, motors: {}, servos: {} })!;
+    const before = says();
+    setup.balls.shooter.back = true;
+    const [other, after] = [shoot(-25), says()];
+    setup.balls.shooter.back = false;
+    check(
+      "the other way round -25 shoots to the front, and the Angles page says so",
+      near(other.up, 65, 2) && before.toward === "back" && after.toward === "front" && after.angle === "65.0°",
+      other.up.toFixed(1) + ", from " + before.toward + " to " + after.toward
     );
     // Tilted past level it shoots down, and the ball comes down under the robot's own front
-    const down = [shoot(-115), shoot(-115, 1)];
+    const down = [shoot(115), shoot(115, 1)];
     check(
       "a ball shot down goes on in front of the robot: its own frame and intake don't take it",
       down.every((s) => near(s.up, -25, 2) && s.x > 1 && near(s.y, -1.2, 0.2) && s.holds === 0),
@@ -512,7 +525,7 @@ export function robotSimTests(check: Check) {
       const y = mouth[1] - (back + g.turretX * Math.sin(aim)) * 0.0254;
       const sim = new RobotSim(team, { x, y, headingDeg: (aim * 180) / Math.PI }) as any;
       sim.byId.get(g.turret).q = 0;
-      sim.byId.get(g.hood).q = ((-12 - (0.61 - hood) * 85) * Math.PI) / 180;
+      sim.byId.get(g.hood).q = ((12 + (0.61 - hood) * 85) * Math.PI) / 180;
       sim.byId.get(g.flywheel).w = ((ticks / 28) * 2 * Math.PI) / 0.769;
       sim.launch();
       for (let i = 0; i < 2500 && sim.flights.length > 0; i++) sim.fly(0.001);

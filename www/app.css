@@ -350,8 +350,20 @@ main {
   text-align: right;
 }
 
-.angle-shot {
-  grid-column: 1 / -1;
+/* Where the next ball goes, above the parts */
+.angle.shot {
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 12px 14px;
+  background-color: var(--cs-surface-2);
+  border-radius: var(--cs-r-card);
+}
+
+.angle.shot[hidden] {
+  display: none;
+}
+
+.angle-toward {
   font-size: 13px;
   color: var(--cs-pick-ink);
 }

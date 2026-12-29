@@ -45,7 +45,7 @@ import {
 } from "../TeleopWorld";
 import { Random } from "../vector";
 import Bots, { BOT_MASS, BotPhase, BotPlan, OtherRobot, crewOf, squareCorners, touch } from "./Bots";
-import { launchAngle } from "./hoodAngles";
+import { launchAngle, shootsBack } from "./hoodAngles";
 import { MotorSpec, ROTOR_INERTIA, ServoSpec } from "./MotorCatalog";
 import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, servoSpec } from "./RobotSetup";
 import { Placed, SeenTag, limelightResults, looking, seenFrom, seenTags } from "./TagVision";
@@ -1193,15 +1193,17 @@ export class RobotSim {
     const speed = (surface / 2) * g.efficiency * (1 + this.rng.gaussian(0, EMULATOR.shotSpeedSpreadPct / 100));
     const hood = this.byId.get(g.hood);
     const up = (hood === undefined ? g.fixedDeg : launchAngle(hood.q / DEG)) * DEG + this.rng.gaussian(0, spread);
-    const yaw = this.heading + turret + this.rng.gaussian(0, spread);
+    const toward = turret + (shootsBack(hood === undefined ? 0 : hood.q / DEG, g.back) ? Math.PI : 0);
+    const yaw = this.heading + toward + this.rng.gaussian(0, spread);
     // The ball sits against the wheel, square to the way it leaves
     const radius = nectar === undefined ? POLLEN_RADIUS : NECTAR_RADIUS;
     const reach = wheel.radius + radius;
     const side = g.passes === "front" ? 1 : -1;
-    const ahead = g.axleAhead * IN + side * reach * Math.sin(up);
+    const axle = g.axleAhead * IN;
+    const ahead = side * reach * Math.sin(up);
     const height = g.axleHeight * IN - side * reach * Math.cos(up);
-    const lx = g.turretX * IN + ahead * Math.cos(turret);
-    const ly = ahead * Math.sin(turret);
+    const lx = g.turretX * IN + axle * Math.cos(turret) + ahead * Math.cos(toward);
+    const ly = axle * Math.sin(turret) + ahead * Math.sin(toward);
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const [vx, vy] = this.velocityAt(lx, ly);

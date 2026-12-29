@@ -130,15 +130,16 @@ function isReadyMade(setup: RobotSetup): boolean {
 /** The part links for other CADs. A hood's are read like the rest of the robot they were saved with. */
 function mergeRigs(saved: any): Config["rigs"] {
   if (typeof saved.rigs !== "object" || saved.rigs === null) return {};
-  const reader = hoodReader(saved.setup);
-  if (reader === null) return saved.rigs;
-  const isHood = (id: string) => mergeSetup(saved.setup).mechanisms.some((m) => m.id === id && m.kind === "hood");
+  const parts: any[] = Array.isArray(saved.setup?.mechanisms) ? saved.setup.mechanisms : [];
+  const read = (id: string, link: Mechanism["cad"]): Mechanism["cad"] => {
+    const hood = parts.find((m) => m?.id === id && m.kind === "hood");
+    const reader = hood === undefined ? null : hoodReader(saved.setup, hood);
+    return reader === null ? link : { ...link, ...readHoodCad(link, saved.setup, reader) };
+  };
   return Object.fromEntries(
     Object.entries<Config["rigs"][string]>(saved.rigs).map(([cad, rig]) => [
       cad,
-      Object.fromEntries(
-        Object.entries(rig).map(([id, link]) => [id, isHood(id) ? { ...link, ...readHoodCad(link, reader) } : link])
-      )
+      Object.fromEntries(Object.entries(rig).map(([id, link]) => [id, read(id, link)]))
     ])
   );
 }
@@ -305,7 +306,12 @@ export default class DriveSim {
       this.sendOthers();
       this.refreshSide();
     });
-    this.angles = new AnglesPanel(this.el.angles);
+    this.angles = new AnglesPanel(this.el.angles, () => {
+      const { shooter } = this.config.setup.balls;
+      shooter.back = !shooter.back;
+      this.edited();
+      this.hardware.build();
+    });
     this.spotsPanel = new SpotsPanel(this.el.spots, ({ x, y, headingDeg }) => {
       this.post({ t: "place", start: { x, y, headingDeg } });
       this.field.focus();
@@ -1271,7 +1277,7 @@ export default class DriveSim {
 
   render() {
     const now = Date.now();
-    if (this.page === "angles") this.angles.update(this.config.setup, this.view);
+    if (this.page === "angles") this.angles.update(this.config.setup, this.view, this.busy());
     if (now - this.lastSlowMs > SLOW_MS) {
       this.lastSlowMs = now;
       if (this.view !== null && this.page === "hardware") this.hardware.update(this.view);

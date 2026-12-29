@@ -23,7 +23,7 @@ export const MECHANISM_KINDS: Record<MechanismKind, { label: string; positive: s
   flywheel: { label: "Flywheel", positive: "shoots the ball out", unit: "deg" },
   roller: { label: "Intake / feed roller", positive: "moves balls in, toward the shooter", unit: "deg" },
   turret: { label: "Turret", positive: "turns left (counter-clockwise from above)", unit: "deg" },
-  hood: { label: "Hood", positive: "makes its angle bigger (-25 toward 0)", unit: "deg" },
+  hood: { label: "Hood", positive: "makes its angle bigger", unit: "deg" },
   arm: { label: "Arm", positive: "raises it", unit: "deg" },
   gate: { label: "Gate / stopper", positive: "either way (you say which angles are open)", unit: "deg" },
   slide: { label: "Linear slide", positive: "extends", unit: "in" },
@@ -53,8 +53,8 @@ export interface Mechanism {
   /** Friction in its bearings and gears (N m at the mechanism). */
   frictionNm: number;
   /**
-   * Hard stops (null = keeps turning) and where it sits when the robot is switched on. A hood is flat at 0 and tilted at -25 or 25
-   * (hoodAngles.ts: the ball then leaves at 65 deg).
+   * Hard stops (null = keeps turning) and where it sits when the robot is switched on. A hood is flat at 0. At 25 the
+   * ball leaves at 65 deg toward the front, at -25 toward the back (hoodAngles.ts).
    */
   min: number | null;
   max: number | null;
@@ -187,6 +187,8 @@ export interface BallPath {
     fixedDeg: number;
     /** The ball passes in front of (below) the wheel or over it: decides its spin. */
     passes: "front" | "over";
+    /** The other way round: a hood's positive tilt (or a shooter without a hood) shoots toward the robot's back. */
+    back: boolean;
     /** Exit speed as a share of a perfect grip (half of the wheel's surface speed). */
     efficiency: number;
     turretX: number;
@@ -333,7 +335,7 @@ const KIND_DEFAULTS: Record<MechanismKind, Partial<Mechanism>> = {
   flywheel: { inertiaKgCm2: 2, frictionNm: 0.01, diameterIn: 2.83 },
   roller: { inertiaKgCm2: 0.5, frictionNm: 0.05, diameterIn: 2 },
   turret: { inertiaKgCm2: 150, frictionNm: 0.05, min: -170, max: 170 },
-  hood: { inertiaKgCm2: 5, frictionNm: 0.02, min: -45, max: 0, loadAngleDeg: 90 },
+  hood: { inertiaKgCm2: 5, frictionNm: 0.02, min: 0, max: 45, loadAngleDeg: 90 },
   arm: { inertiaKgCm2: 200, frictionNm: 0.05, min: 0, max: 120, loadLb: 1, loadArmIn: 6 },
   gate: { inertiaKgCm2: 0.3, frictionNm: 0.01, min: -90, max: 90 },
   slide: { frictionNm: 0.05, min: 0, max: 24, diameterIn: 1.5, loadLb: 2, loadAngleDeg: 90 },
@@ -366,7 +368,7 @@ export function makeMechanism(kind: MechanismKind, name: string, more: Partial<M
       part: -1,
       pivot: [0, 0, 0],
       axis,
-      reverse: kind === "arm" || kind === "hood",
+      reverse: kind === "arm",
       restDeg: 0,
       on: "",
       ...more.cad
@@ -468,6 +470,7 @@ export function emptySetup(): RobotSetup {
         axleHeight: 10,
         fixedDeg: 60,
         passes: "over",
+        back: false,
         efficiency: 0.8,
         turretX: 0
       }

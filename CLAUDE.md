@@ -76,8 +76,8 @@ page, 3D field, sound                        files, dialogs, menus              
 - **Frames:** field frame = origin in the center, +X toward the blue wall, +Y away from the audience. Drawing frame = FTC's traditional one,
   (x, y) → (-y, x), heading + 90° (`simToLogTranslation`). `RobotSimView` is in the drawing frame.
 - **Directions:** `flip` false = the shaft turning counter-clockwise, looking at it, moves the mechanism its positive way (`MECHANISM_KINDS`). Servos: the part is at
-  `atPos` when the pulse is `atUs`. A hood is flat at 0 and tilted at -25 or 25: the ball leaves at 90 - tilt
-  (`hoodAngles.ts`, which also reads older saved robots). A CAD part turns about `cad.pivot` and is carried by `cad.on`.
+  `atPos` when the pulse is `atUs`. A hood is flat at 0; the ball leaves at 90 - tilt, to the front
+  for a positive tilt and to the back for a negative one, unless `shooter.back` swaps them (`hoodAngles.ts`, which also reads older saved robots). A CAD part turns about `cad.pivot` and is carried by `cad.on`.
 - **Measured, so don't "fix" them:** drive motors are 312 RPM 1:1 (65.3 in/s on the real robot; the CAD notes' 12.2:1 is wrong). the ready-made robot's hood
   (tilted 12 to 29 deg) and `efficiency` 0.62 fit the code's own SHOT_MAP. HIVE: 8 POLLEN tip it, 7 don't, 3 NECTAR + 3 POLLEN do. `test:sim` checks all of these.
 - **CELLs count only through their mouth,** and balls bounce off the trays (`hiveSolids`). Test shots from in front of a mouth.

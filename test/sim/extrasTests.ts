@@ -97,7 +97,7 @@ check(
   const good = new RobotSim(setup, spot, 3);
   const inside = good as any;
   inside.byId.get(setup.balls.shooter.turret).q = 0;
-  inside.byId.get(setup.balls.shooter.hood).q = ((-12 - (0.61 - 0.452) * 85) * Math.PI) / 180;
+  inside.byId.get(setup.balls.shooter.hood).q = ((12 + (0.61 - 0.452) * 85) * Math.PI) / 180;
   inside.byId.get(setup.balls.shooter.flywheel).w = ((1975 / 28) * 2 * Math.PI) / 0.769;
   inside.launch();
   for (let i = 0; i < 2500 && inside.flights.length > 0; i++) inside.fly(0.001);

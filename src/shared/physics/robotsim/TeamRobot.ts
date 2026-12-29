@@ -79,12 +79,12 @@ export function teamRobot(): RobotSetup {
   // Tilted 12 deg with the right servo at 0.61 and 29 deg with it at 0.41 (600 to 2400 us range): the hood turns 17 deg while its
   // servos turn 54, and the ball leaves at 78 to 61 deg
   const hood = makeMechanism("hood", "Hood", {
-    drives: [drive("rightHoodServo", 3.176, false, 1698, -12), drive("leftHoodServo", 3.176, true, 1302, -12)],
-    min: -30,
-    max: -11,
-    start: -12,
-    loadAngleDeg: 102,
-    cad: { part: 1, pivot: [-0.063, 0, 12.599], axis: "y", reverse: true, restDeg: -12, on: turret.id }
+    drives: [drive("rightHoodServo", 3.176, true, 1698, 12), drive("leftHoodServo", 3.176, false, 1302, 12)],
+    min: 11,
+    max: 30,
+    start: 12,
+    loadAngleDeg: 78,
+    cad: { part: 1, pivot: [-0.063, 0, 12.599], axis: "y", reverse: false, restDeg: 12, on: turret.id }
   });
   const flywheel = makeMechanism("flywheel", "Flywheel", {
     // 26T on the motor, 20T on the wheel. launchMotor launches turning clockwise; launchMotor2 faces it
@@ -178,6 +178,7 @@ export function teamRobot(): RobotSetup {
     axleHeight: 9.717,
     fixedDeg: 78,
     passes: "front",
+    back: false,
     // Both fitted to the shots measured on the robot (the robot code's SHOT_MAP and PRESET_HOOD_TABLE): 12 of 13 go in
     efficiency: 0.62,
     turretX: -2.11

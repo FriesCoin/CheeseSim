@@ -813,7 +813,8 @@ export default class RobotHardwarePanel {
     if (hood)
       this.note(
         box,
-        "At 0° the hood is flat and the ball goes straight up. Tilted 25° (-25 or 25, as you count) it leaves at 65°."
+        "At 0° the hood is flat and the ball goes straight up. At 25° it leaves at 65° toward the " +
+          (setup.balls.shooter.back ? "back, at -25° toward the front." : "front, at -25° toward the back.")
       );
     const devices: Option[] = [["", "choose…"], ...this.names("motor"), ...this.names("servo")];
     m.drives.forEach((drive, i) => {
@@ -1271,6 +1272,17 @@ export default class RobotHardwarePanel {
     this.num(shooter, "Flywheel, up", s, "axleHeight", "in");
     if (s.hood === "") this.num(shooter, "Launch angle", s, "fixedDeg", "deg", "Above level (90 = straight up)");
     else this.note(shooter, "The launch angle comes from the hood: 90° minus its tilt.");
+    this.select(
+      shooter,
+      s.hood === "" ? "Shoots toward" : "At a positive tilt, toward",
+      s,
+      "back",
+      [
+        [false, "the robot's front"],
+        [true, "the robot's back"]
+      ],
+      s.turret === "" ? "" : "With the turret at 0"
+    );
     this.select(shooter, "Ball passes", s, "passes", [
       ["front", "under or in front of the wheel (topspin)"],
       ["over", "over the wheel (backspin)"]
