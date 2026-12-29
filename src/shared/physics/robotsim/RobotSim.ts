@@ -129,6 +129,8 @@ export interface RobotSimView {
   nectarBlue: Vector3[];
   hives: { translation: Vector3; quaternion: Quaternion }[];
   tips: [number, number];
+  /** Balls in the air or rolling, everybody's. */
+  moving: number;
   fired: number;
   scored: number;
   lost: number;
@@ -1782,6 +1784,7 @@ export class RobotSim {
       nectarBlue: [...this.world.nectarLog("blue"), ...inAir("blue"), ...nectarHeld.blue],
       hives: [this.world.hivePose("red"), this.world.hivePose("blue")],
       tips: [this.world.hives[0].tips, this.world.hives[1].tips],
+      moving: this.flights.length + this.world.movingBalls(),
       fired: this.fired,
       scored: this.scored,
       lost: this.lost,

@@ -156,6 +156,44 @@ console.log("\nScoreboard");
   check("points add up", totalPoints({ ...NO_POINTS, hive: 40, foul: 5 }) === 45);
 }
 
+{
+  // Your last shot is in the air at 0:00, your robot rolls out of its LOADING ZONE, and the shot tips the HIVE (manual, section 10.5)
+  const field = (cell: number, toTip: number, swinging = false): FieldMoment["balls"] => ({
+    red: { cell: 0, garden: 0, flower: 0, toTip: 8, swinging: false },
+    blue: { cell, garden: 0, flower: 0, toTip, swinging }
+  });
+  const run = new RunScore();
+  const see = (time: number, change: Partial<FieldMoment> = {}) => {
+    const usual = { tips: { red: 0, blue: 0 }, balls: field(7, 1), offWall: true, parked: true, still: true };
+    run.update({ time, me: "blue", ...usual, ...change });
+    const { period, blue } = run.toLiveScore(null)!;
+    return `${period} ${totalPoints(blue.made)}+${totalPoints(blue.pending)}`;
+  };
+  see(0);
+  run.start(false);
+  see(119, { moving: true });
+  const atZero = see(120, { moving: true });
+  run.stop();
+  const said = [
+    atZero,
+    see(120.4, { moving: true, parked: false }),
+    see(120.8, { balls: field(8, 0), parked: false }),
+    see(121.2, { balls: field(3, 0, true), moving: true, parked: false }),
+    see(122, { tips: { red: 0, blue: 1 }, balls: field(0, 8), moving: true, parked: false }),
+    see(123, { tips: { red: 0, blue: 1 }, balls: field(0, 8), parked: false })
+  ];
+  check(
+    "a shot in the air at 0:00 still counts, and PARK as it was then",
+    said.join(", ") === "TELEOP 0+19, TELEOP 0+19, TELEOP 0+21, TELEOP 0+11, TELEOP 20+5, FINAL 25+0" &&
+      run.matchEnd()?.parked === true,
+    said.join(", ")
+  );
+  run.newMatch();
+  run.start(false);
+  see(300, { moving: true });
+  check("code that runs on doesn't score after 0:00", see(300.6, { moving: true }).startsWith("FINAL"));
+}
+
 // ---------------------------------------------------------------- Full match: two OpModes on the match clock
 console.log("\nFull match (Drive Sim)");
 {

@@ -9,8 +9,9 @@
  *
  *  - START begins a match at 0 points. A TeleOp started after an autonomous carries on from its points instead, as on a
  *    real field.
- *  - STOP holds the clock. LEAVE and PARK are judged once an autonomous is over and the robot stands still; what lies on the
- *    field and the final PARK are judged when TELEOP's two minutes are up.
+ *  - STOP holds the clock. LEAVE and PARK are judged once an autonomous is over and the robot stands still.
+ *  - When TELEOP's two minutes are up the final PARK is judged at once, and what lies on the field when it has come to rest (manual,
+ *    section 10.5): a ball that is in the air by then can still score, and tip a HIVE.
  *  - Restocking the field starts over, with the clock too if an OpMode is running.
  */
 
@@ -42,9 +43,15 @@ export type FieldMoment = {
   offWall: boolean;
   parked: boolean;
   still: boolean;
+  /** Balls are in the air or rolling. */
+  moving?: boolean;
   /** The other robots on the field: their LEAVE and PARK count for their alliance too. */
   others?: { name: string; alliance: Alliance; offWall: boolean; parked: boolean }[];
 };
+
+/** Balls get this long to come to rest after 0:00 (s), and this long if your OpMode runs on: it could still score with them. */
+const LONGEST_REST = 8;
+const RUNS_ON = 0.5;
 
 export default class RunScore {
   private now: FieldMoment | null = null;
@@ -63,6 +70,8 @@ export default class RunScore {
   /** Your robot when AUTO ended (null = this match had none), and when the match did. */
   private autoEnd: { left: boolean; parked: boolean } | null = null;
   private end: MatchEnd | null = null;
+  /** PARK at 0:00: its points, and whether your robot was in its zone. */
+  private lastPark: { red: number; blue: number; parked: boolean } | null = null;
 
   /** INIT was pressed. */
   init(auto: boolean) {
@@ -97,6 +106,7 @@ export default class RunScore {
     this.final = null;
     this.autoEnd = null;
     this.end = null;
+    this.lastPark = null;
     this.tipsBefore = { ...(this.now?.tips ?? { red: 0, blue: 0 }) };
     if (this.running) this.play();
   }
@@ -111,8 +121,14 @@ export default class RunScore {
     if (this.period === "AUTONOMOUS" && this.autoPoints === null && (timeUp || (!this.running && now.still))) {
       this.judgeAuto();
     }
-    // A HIVE already on its way over still counts
-    if (this.period === "TELEOP" && timeUp && !now.balls.red.swinging && !now.balls.blue.swinging) this.finish();
+    if (this.period !== "TELEOP" || !timeUp) return;
+    this.lastPark ??= { red: this.parkPoints("red"), blue: this.parkPoints("blue"), parked: now.parked };
+    const waited = now.time - this.startedAt - this.seconds;
+    const waits = waited < (this.running ? RUNS_ON : LONGEST_REST);
+    const { red, blue } = now.balls;
+    // A HIVE that is heavy enough takes a moment to begin to swing
+    if (waits && (now.moving === true || red.toTip === 0 || blue.toTip === 0)) return;
+    if (!red.swinging && !blue.swinging) this.finish();
   }
 
   /**
@@ -187,11 +203,11 @@ export default class RunScore {
       };
     };
     if (this.now !== null) {
-      const { me, parked, balls } = this.now;
+      const { me, balls } = this.now;
       this.end = {
         left: this.autoEnd?.left ?? true,
         autoParked: this.autoEnd?.parked ?? true,
-        parked,
+        parked: this.lastPark?.parked ?? this.now.parked,
         cellPoints: ballPoints(balls[me]).hive,
         toTip: balls[me].toTip
       };
@@ -207,7 +223,7 @@ export default class RunScore {
     if (this.period === "AUTONOMOUS" && this.autoPoints === null) {
       pendingPark = this.leavePoints(alliance) + this.parkPoints(alliance);
     } else if (this.period === "TELEOP" && this.secondsLeft() <= ENDGAME_SECONDS) {
-      pendingPark = this.parkPoints(alliance);
+      pendingPark = this.lastPark?.[alliance] ?? this.parkPoints(alliance);
     }
     const made = tips[alliance] - this.tipsBefore[alliance];
     return {

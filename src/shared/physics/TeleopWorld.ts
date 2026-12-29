@@ -336,6 +336,12 @@ export class TeleopWorld {
     });
   }
 
+  /** Loose balls that roll or fly, and scored ones that aren't in their place yet. */
+  movingBalls(): number {
+    const loose = this.free.filter((p) => p.vx !== 0 || p.vy !== 0 || p.vz !== 0).length;
+    return loose + this.hives.reduce((n, hive) => n + hive.pieces.filter((p) => !settled(p)).length, 0);
+  }
+
   hive(alliance: Alliance): Hive {
     return this.hives[alliance === "red" ? 0 : 1];
   }

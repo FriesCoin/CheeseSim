@@ -282,6 +282,8 @@ export default class DriveSim {
   private angles: AnglesPanel;
   /** The match being played counts for the event. */
   private eventMatch = false;
+  /** The clock is at 0:00, and the last balls and HIVEs are still moving: what they score counts too. */
+  private settling = false;
   private atMenu = false;
   /** START follows on INIT by itself. */
   private goOn = false;
@@ -656,7 +658,13 @@ export default class DriveSim {
     this.smooth.add(v, performance.now() / 1000);
     this.updateScore(v);
     this.match.update(this.clock);
+    const score = this.runScore.toLiveScore(null);
+    const settling = score?.period === "TELEOP" && score.clock === 0;
     this.recordEvent();
+    if (settling !== this.settling) {
+      this.settling = settling;
+      this.refreshSide();
+    }
     this.keepLoaded(v);
     if (this.repeat.isOn()) {
       const still = Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2;
@@ -705,6 +713,7 @@ export default class DriveSim {
       balls: countBalls({ red: v.hives[0], blue: v.hives[1] }, v.pollen, { red: v.nectarRed, blue: v.nectarBlue }),
       offWall: !touchingWall(robot, frame),
       parked: this.parked,
+      moving: v.moving > 0,
       still: Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2,
       others: v.others.map(({ name, alliance, pose }) => {
         const at = botStance({ pose });
@@ -921,8 +930,7 @@ export default class DriveSim {
   /** The code was saved: build it, unless an OpMode is running. Building restocks the field, so a match's last points come first. */
   private buildIfDue() {
     if (!this.buildDue || this.busy() || this.status.s === "building") return;
-    const score = this.runScore.toLiveScore(null);
-    if (score?.period === "TELEOP" && score.clock === 0) return; // A HIVE is still on its way over
+    if (this.settling) return;
     this.build();
   }
 
@@ -1195,6 +1203,7 @@ export default class DriveSim {
           ? "TeleOp is running: drive!"
           : "Your TeleOp has ended. The clock runs on; press STOP to end the match.";
       case "over":
+        if (this.settling) return "Match over. The last balls come to rest…";
         return this.opActive() || this.config.playing === "event" ? "" : "Match over. Play match starts a new one.";
       default:
         return "";
@@ -1268,7 +1277,7 @@ export default class DriveSim {
     side.othersRow.hidden = event;
     const why = event && !this.eventPanel.isReady() ? "" : this.blocked();
     const set = (name: string, on: boolean) => ((side[name] as HTMLButtonElement).disabled = !on);
-    set("play", why === null && !active && (!event || this.eventPanel.isReady()));
+    set("play", why === null && !active && !this.settling && (!event || this.eventPanel.isReady()));
     set("init", why === null && !active);
     set("start", this.opState?.state === "init");
     set("stop", active);

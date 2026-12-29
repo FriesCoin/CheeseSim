@@ -48,6 +48,7 @@ export default class HumanPlayer {
    */
   update(time: number, score: LiveScore | null, blocked: boolean) {
     if (score === null || !["AUTONOMOUS", "TRANSITION", "TELEOP"].includes(score.period)) return;
+    if (score.period === "TELEOP" && score.clock === 0) return; // Over, though the last balls still roll
     const lastMinute = score.period === "TELEOP" && score.clock <= ALL_OPEN;
     const allowed = lastMinute ? NECTAR_WAITING : Math.min(NECTAR_WAITING, score[this.alliance].tips);
     if (allowed > this.allowed) {
