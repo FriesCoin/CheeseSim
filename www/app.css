@@ -107,6 +107,7 @@ main {
   flex: 0 0 344px;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   background-color: var(--cs-surface);
   user-select: text;
@@ -141,35 +142,258 @@ main {
   border: none;
 }
 
-#side fieldset:disabled {
-  opacity: 0.55;
+/* While an OpMode runs nothing here can be changed, but everything can still be read */
+#side fieldset:disabled :is(input, select) {
+  opacity: 0.7;
 }
 
 #side details {
   margin-bottom: 4px;
 }
 
-#side details details {
-  margin-left: 10px;
-}
-
+/* What folds: a triangle, a name, and beside it what is inside */
 #side summary {
-  padding: 9px 0 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
   font-size: 14px;
   font-weight: 600;
   border-radius: var(--cs-r-small);
   cursor: pointer;
 }
 
-#side summary::marker {
+#side summary::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 9px;
+  background-color: var(--cs-text-dim);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+#side details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+#side summary:hover::before {
+  background-color: var(--cs-pick);
+}
+
+/* The Hardware page. Its search field and the names of the open groups stay in view: --top-of is how far down the next one is. */
+[data-body="hardware"] {
+  --top-of: 47px;
+  scroll-padding: 118px 0 24px;
+}
+
+[data-body="hardware"]:has([data-el="locked"]:not([hidden])) {
+  --top-of: 91px;
+}
+
+.finder {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: grid;
+  gap: 8px;
+  margin: 0 -4px;
+  padding: 7px 4px;
+  background-color: var(--cs-surface);
+}
+
+#side .page > .finder {
+  margin-top: 0;
+}
+
+.finder input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 33px;
+  padding-inline: 11px;
+  border-radius: var(--cs-r);
+}
+
+.finder input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+#side .finder + fieldset {
+  margin-top: 0;
+}
+
+.finding .setup-top,
+.finding .problems,
+.setup-form .out {
+  display: none;
+}
+
+#side .setup-form details details {
+  margin: 0 0 0 15px;
+}
+
+.setup-form summary .name,
+.setup-form summary .detail {
+  overflow-wrap: anywhere;
+}
+
+.setup-form summary .detail {
+  font-size: 12px;
+  font-weight: 400;
   color: var(--cs-text-dim);
 }
 
-/* Names from the code */
-#side details details summary {
+.setup-form summary .detail.todo {
+  color: var(--cs-warn);
+}
+
+.setup-form summary:hover {
+  background-color: color-mix(in srgb, var(--cs-pick) 9%, var(--cs-surface));
+}
+
+/* The six parts of the page: what is in one stands under its name while it is closed */
+#side .setup-form > details {
+  margin: 0;
+  border-top: 1px solid var(--cs-surface-3);
+}
+
+.setup-form > details[open] {
+  padding-bottom: 14px;
+}
+
+#side .setup-form > details > summary {
+  flex-wrap: wrap;
+  row-gap: 1px;
+  padding: 9px 0 10px;
+}
+
+.setup-form > details > summary .name {
+  flex: 1;
+}
+
+.setup-form > details > summary .detail {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  padding-left: 15px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#side .setup-form > details[open] > summary {
+  position: sticky;
+  z-index: 3;
+  top: var(--top-of);
+  background-color: var(--cs-surface);
+  border-radius: 0;
+}
+
+.setup-form > details[open] > summary .detail {
+  display: none;
+}
+
+/* In them: a device or part, and at the right what it is */
+#side .setup-form details details > summary {
+  padding: 5px 0 6px;
   font-size: 13px;
   font-weight: 400;
-  overflow-wrap: anywhere;
+}
+
+.setup-form details details > summary .detail {
+  flex: 1 1 0;
+  text-align: right;
+}
+
+.setup-form details details > summary .name {
+  flex: 0 1 auto;
+  min-width: 30%;
+  max-width: 75%;
+}
+
+.setup-form details details[open] > summary .name {
+  font-weight: 600;
+}
+
+#side .setup-form details details[open] {
+  margin-bottom: 10px;
+}
+
+#side .setup-form > details > details[open] > summary,
+#side .setup-form > details > .list > details[open] > summary {
+  position: sticky;
+  z-index: 2;
+  top: calc(var(--top-of) + 36px);
+  background-color: var(--cs-surface);
+  border-radius: 0;
+}
+
+/* A hub, over what is plugged into it */
+#side .setup-form .hub,
+.subhead {
+  margin: 8px 0 0;
+}
+
+.setup-form .hub > summary .name,
+.subhead {
+  font-weight: 600;
+}
+
+.subhead {
+  padding: 6px 0;
+}
+
+/* Several numbers on a line */
+.number-grid .form-row {
+  grid-template-columns: minmax(0, 1fr) 66px 66px 56px;
+}
+
+.number-grid.of-3 .form-row {
+  grid-template-columns: minmax(0, 1fr) 62px 62px 62px 18px;
+}
+
+.number-grid .head {
+  padding-block: 4px 0;
+  font-size: 12px;
+  color: var(--cs-text-dim);
+}
+
+.number-grid input {
+  padding-inline: 7px;
+}
+
+.refused {
+  margin: 0 0 4px 4px;
+  font-size: 12px;
+  color: var(--cs-warn);
+}
+
+.removed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 4px 6px 4px 13px;
+  font-size: 12px;
+  background-color: var(--cs-surface-2);
+  border-radius: var(--cs-r);
+}
+
+.problem {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.problem .quiet {
+  flex: none;
+  min-height: 22px;
+  padding: 1px 7px 2px;
+  font-size: 12px;
+  color: var(--cs-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 #side input[type="text"],

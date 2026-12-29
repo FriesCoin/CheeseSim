@@ -13,8 +13,10 @@ import { ENCODERS, MOTORS, MotorSpec, ODOMETRY_PODS, SERVOS, ServoSpec } from ".
 import {
   DEVICE_TAGS,
   DevicePort,
+  EncoderWire,
   MECHANISM_KINDS,
   Mechanism,
+  MechanismDrive,
   MechanismKind,
   RobotSetup,
   Sensor,
@@ -48,6 +50,19 @@ const SENSOR_LABELS: Record<SensorKind, string> = {
   camera: "Camera"
 };
 
+/** ...in a few words, for the closed row. */
+const SENSOR_NAMES: Record<SensorKind, string> = {
+  absoluteEncoder: "absolute encoder",
+  limit: "switch",
+  beam: "beam break",
+  distance: "distance sensor",
+  color: "color sensor",
+  imu: "IMU",
+  odometry: "odometry",
+  otos: "odometry (OTOS)",
+  camera: "camera"
+};
+
 const AXES: Option[] = [
   ["x", "x (forward)"],
   ["y", "y (left)"],
@@ -61,6 +76,8 @@ const FACES: Option[] = ["UP", "DOWN", "FORWARD", "BACKWARD", "LEFT", "RIGHT"].m
 
 export interface HardwareHost {
   setup(): RobotSetup;
+  /** Another robot takes this one's place. */
+  use(setup: RobotSetup): void;
   /** A value changed (saved, and sent to the sim a moment later). */
   changed(): void;
   jog(device: string, value: number | null): void;
@@ -69,18 +86,80 @@ export interface HardwareHost {
   editParts(): void;
 }
 
+/** Mechanisms to choose from: one that is gone has only its id left, which says nothing. */
+type PartOptions = Option[] & { ofParts?: true };
+type GroupOptions = {
+  note?: string;
+  /** What the closed row says beside or under the name. */
+  detail?: string | (() => string);
+  /** It is still to be filled in. */
+  todo?: boolean;
+  /** More words it is found by. */
+  words?: string;
+};
+
+/** The way back after "Remove". */
+const UNDO = "undo";
+/** A press that lasts longer than this isn't waited for (ms). */
+const LONGEST_PRESS = 2000;
+
 export default class RobotHardwarePanel {
   /** Groups left open, so a rebuild doesn't close what you're working on. */
   private open = new Set<string>();
   private readouts: { element: HTMLElement; read: (v: RobotSimView) => string }[] = [];
-  private problems: HTMLElement | null = null;
   /** Lines worked out from the numbers on the page. */
   private results: (() => void)[] = [];
+
+  /** The page that scrolls, its search field, and what is under it. Only what is in the last two is built anew. */
+  private page: HTMLElement;
+  private finder: HTMLInputElement;
+  private nothing = document.createElement("div");
+  private problems = document.createElement("div");
+  private form = document.createElement("div");
+
+  /** Every device, part... has a name of its own here, whatever it is called on the page. */
+  private ids = new WeakMap<object, string>();
+  private lastId = 0;
+  private keys = new Set<string>();
+  /** What to go to once the page is built (a control's key), and what was used last. */
+  private goTo = "";
+  private used = "";
+
+  /** The robot the page is about, and the one whose place it took. */
+  private shown: RobotSetup | null = null;
+  private before: RobotSetup | null = null;
+  private removed: { list: unknown[]; item: unknown; at: number; name: string } | null = null;
+
+  /** What the mouse is pressed on. */
+  private pressed: EventTarget | null = null;
+  private due: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private root: HTMLElement,
     private host: HardwareHost
-  ) {}
+  ) {
+    this.page = root.closest<HTMLElement>(".page")!;
+    this.finder = this.page.querySelector<HTMLInputElement>('[data-el="finder"]')!;
+    this.nothing.className = "note";
+    this.problems.className = "problems";
+    this.form.className = "setup-form";
+    root.append(this.problems, this.nothing, this.form);
+
+    this.finder.addEventListener("input", () => this.search());
+    this.finder.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") this.openFirst();
+      else if (event.key === "Escape" && this.finder.value !== "") {
+        this.finder.value = "";
+        this.search();
+      } else return;
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    this.form.addEventListener("focusin", (event) => (this.used = (event.target as HTMLElement).dataset.key ?? ""));
+    window.addEventListener("pointerdown", (event) => (this.pressed = event.target), true);
+    for (const type of ["pointerup", "pointercancel"])
+      window.addEventListener(type, () => setTimeout(() => (this.pressed = null)), true);
+  }
 
   /** Live positions, speeds and currents beside each part. */
   update(view: RobotSimView) {
@@ -92,15 +171,29 @@ export default class RobotHardwarePanel {
 
   private changed(rebuild = false) {
     this.host.changed();
-    if (rebuild) this.build();
-    else {
+    this.before = null;
+    if (rebuild) return this.buildSoon(Date.now());
+    this.keepPlace(() => {
       this.showProblems();
       for (const show of this.results) show();
-    }
+    });
+  }
+
+  /** Builds the page anew once the key or the click that ended your typing has reached what it was meant for. */
+  private buildSoon(since: number) {
+    if (this.due !== null) clearTimeout(this.due);
+    this.due = setTimeout(
+      () => {
+        this.due = null;
+        const held = this.pressed !== null && !(this.pressed instanceof HTMLSelectElement);
+        if (held && Date.now() - since < LONGEST_PRESS) this.buildSoon(since);
+        else this.build();
+      },
+      Math.min(30, Date.now() - since)
+    );
   }
 
   private showProblems() {
-    if (this.problems === null) return;
     const setup = this.host.setup();
     const list = setupProblems(setup, true);
     const { turnedBy, models, sensors } = setupQuestions(setup);
@@ -111,17 +204,32 @@ export default class RobotHardwarePanel {
     title.textContent = count === 0 ? "✓ Everything is connected" : "Still to do (" + count + ")";
     box.appendChild(title);
     box.classList.toggle("ok", count === 0);
+    let asked = 0;
     /** A list to choose an answer from. */
     const ask = (label: string, options: Option[], help: string, answered: (answer: string) => void) => {
       const on = { answer: "" };
-      this.select(box, label, on, "answer", [["", "choose…"], ...options], help);
-      box.lastElementChild!.addEventListener("change", () => {
+      const input = this.select(box, label, on, "answer", [["", "choose…"], ...options], help);
+      input.dataset.key = "ask" + asked++; // The next question takes this one's place
+      input.addEventListener("change", () => {
         if (on.answer === "") return;
         answered(on.answer);
         this.changed(true);
       });
     };
 
+    if (this.before !== null) {
+      const old = this.before;
+      this.note(box, "This robot took the place of the one you had.");
+      this.buttons(box, [
+        "Bring the old one back",
+        "With everything that was set up on it",
+        () => {
+          this.host.use(old);
+          this.before = null;
+          this.showProblems();
+        }
+      ]);
+    }
     if (turnedBy.length > 0) {
       this.note(box, "What turns these on your robot?");
       const free = unusedDevices(setup).map((d) => [d.name, d.name] as Option);
@@ -163,25 +271,196 @@ export default class RobotHardwarePanel {
     }
     for (const text of list) {
       const line = document.createElement("div");
-      line.textContent = "• " + text;
+      line.className = "problem";
+      const words = document.createElement("span");
+      words.textContent = text;
+      const show = document.createElement("button");
+      show.type = "button";
+      show.className = "quiet";
+      show.textContent = "Show";
+      show.title = "Go to where you can change it";
+      show.addEventListener("click", () => {
+        const groups = this.about(text, setup);
+        groups.forEach((key) => this.open.add(key));
+        this.finder.value = "";
+        this.goTo = groups[groups.length - 1];
+        this.build();
+      });
+      line.append(words, show);
       box.appendChild(line);
     }
   }
 
+  /** The groups to open for something that is still to do. */
+  private about(problem: string, setup: RobotSetup): string[] {
+    const names = [...problem.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+    const wire = setup.encoders.find((e) => problem.includes("under Encoders") && names.includes(e.port));
+    if (wire !== undefined) return ["encoders", this.idOf(wire)];
+    const part = setup.mechanisms.find((m) => m.name === names[0]);
+    if (part !== undefined) return ["mechanisms", this.idOf(part)];
+    const device = setup.devices.find((d) => d.name === names[0]);
+    if (device !== undefined) return ["devices", this.idOf(device)];
+    if (problem.startsWith("Ball path")) return ["balls", "ballsOut"];
+    return [setup.devices.length === 0 ? "devices" : "mechanisms"];
+  }
+
+  // ------------------------------------------------------------------------------------------------ Staying in place
+
+  private idOf(item: object): string {
+    let id = this.ids.get(item);
+    if (id === undefined) this.ids.set(item, (id = "#" + ++this.lastId));
+    return id;
+  }
+
+  /** Names a control after its group and label, so that it is found again after the page was built anew. */
+  private keyed(control: HTMLElement, parent: HTMLElement, label: string) {
+    const base = (parent.closest<HTMLElement>("details")?.dataset.key ?? "") + "/" + label;
+    let key = base;
+    for (let n = 2; this.keys.has(key); n++) key = base + n;
+    this.keys.add(key);
+    control.dataset.key = key;
+  }
+
+  private byKey(key: string): HTMLElement | null {
+    for (const element of this.root.querySelectorAll<HTMLElement>("summary, input, select, button"))
+      if (element.dataset.key === key) return element;
+    return null;
+  }
+
+  /** The first control you can see under the names that stay at the top. */
+  private firstInView(): HTMLElement | null {
+    const top = this.page.getBoundingClientRect().top + 100;
+    for (const element of this.form.querySelectorAll<HTMLElement>(
+      "input, select, button, details:not([open]) > summary"
+    ))
+      if (element.checkVisibility() && element.getBoundingClientRect().top >= top) return element;
+    return null;
+  }
+
+  /** Changes the page, and leaves what you are working on where it is on the screen, with the cursor in it. */
+  private keepPlace(change: () => void) {
+    if (this.page.hidden) return change();
+    const active = document.activeElement as HTMLElement | null;
+    const focused = active !== null && active.dataset.key !== undefined && this.root.contains(active);
+    const anchor = focused ? active : this.firstInView();
+    const key = anchor?.dataset.key;
+    const from = anchor?.getBoundingClientRect().top ?? 0;
+    change();
+    const now = key === undefined ? null : this.byKey(key);
+    if (now === null || !now.checkVisibility()) return;
+    if (focused && now !== document.activeElement) this.focus(now);
+    this.page.scrollTop += now.getBoundingClientRect().top - from;
+  }
+
+  private focus(control: HTMLElement) {
+    control.focus({ preventScroll: true });
+    // As if you had come there with Tab
+    if (control instanceof HTMLInputElement && ["text", "number"].includes(control.type)) control.select();
+  }
+
+  // ------------------------------------------------------------------------------------------------ Search
+
+  private words(): string[] {
+    return this.finder.value.toLowerCase().split(/\s+/).filter(Boolean);
+  }
+
+  private search() {
+    const on = this.words().length > 0;
+    if (on && !this.page.classList.contains("finding")) this.used = "";
+    // Afterwards you are at what you changed while searching
+    const last = on ? null : this.byKey(this.used);
+    for (let box = last?.closest("details"); box; box = box.parentElement!.closest("details"))
+      if (box !== last?.parentElement) this.open.add(box.dataset.key!);
+    this.showFound();
+    if (last === null) this.page.scrollTop = 0;
+    else last.scrollIntoView({ block: "center" });
+  }
+
+  /** Shows only what the search is about: whole devices and parts, or single settings in them. */
+  private showFound() {
+    const words = this.words();
+    const on = words.length > 0;
+    this.page.classList.toggle("finding", on);
+    const says = (row: HTMLElement): string => {
+      const values = [...row.querySelectorAll<HTMLInputElement | HTMLSelectElement>("select, input[type=text]")].map(
+        (c) => (c instanceof HTMLSelectElement ? c.selectedOptions[0]?.text ?? "" : c.value)
+      );
+      return [row.dataset.row, ...values].join(" ").toLowerCase();
+    };
+    /** Whether anything in it is shown. `left` are the words that no name around it has. */
+    const look = (parent: HTMLElement, left: string[]): boolean => {
+      let any = false;
+      for (const child of [...parent.children] as HTMLElement[]) {
+        if (child.localName === "summary") continue;
+        let shown = left.length === 0;
+        if (child instanceof HTMLDetailsElement) {
+          const name = child.dataset.words ?? "";
+          const still = left.filter((word) => !name.includes(word));
+          const inside = look(child, still);
+          shown = still.length === 0 || inside;
+          const key = child.dataset.key!;
+          child.open = this.open.has(key) || (on && (still.length > 0 ? inside : child.parentElement === this.form));
+        } else if (child.classList.contains("list")) shown = look(child, left);
+        else if (left.length > 0 && child.dataset.row !== undefined) {
+          const text = says(child);
+          shown = left.every((word) => text.includes(word));
+        }
+        child.classList.toggle("out", !shown);
+        any ||= shown;
+      }
+      return any;
+    };
+    const found = look(this.form, words);
+    this.nothing.textContent = found ? "" : 'Nothing here is called "' + this.finder.value.trim() + '".';
+    this.nothing.hidden = found;
+  }
+
+  /** Enter in the search field: on to the first thing it found. */
+  private openFirst() {
+    const first = [...this.form.querySelectorAll<HTMLElement>("summary, input, select")].find(
+      (e) => e.checkVisibility() && e.parentElement?.parentElement !== this.form
+    );
+    if (first === undefined) return;
+    if (first.localName === "summary" && !(first.parentElement as HTMLDetailsElement).open) first.click();
+    this.focus(first);
+    first.scrollIntoView({ block: "nearest" });
+  }
+
   // ------------------------------------------------------------------------------------------------ Form pieces
 
-  private group(parent: HTMLElement, key: string, title: string, note = ""): HTMLElement {
+  private group(parent: HTMLElement, key: string, title: string, options: GroupOptions = {}): HTMLElement {
     const details = document.createElement("details");
+    details.dataset.key = key;
     details.open = this.open.has(key);
-    details.addEventListener("toggle", () => {
-      if (!details.isConnected) return;
+    const summary = document.createElement("summary");
+    summary.dataset.key = key;
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = title;
+    const detail = document.createElement("span");
+    detail.className = "detail";
+    detail.classList.toggle("todo", options.todo === true);
+    summary.append(name, detail);
+    const show = () => {
+      detail.textContent = typeof options.detail === "function" ? options.detail() : options.detail ?? "";
+      detail.title = detail.textContent;
+      // What a whole part of the page has in it is found there, not by its name
+      const inside = parent === this.form ? "" : detail.textContent;
+      details.dataset.words = [title, options.words ?? "", inside].join(" ").toLowerCase();
+    };
+    show();
+    if (typeof options.detail === "function") this.results.push(show);
+    summary.addEventListener("click", (event) => {
+      event.preventDefault();
+      const from = summary.getBoundingClientRect().top;
+      details.open = !details.open;
       if (details.open) this.open.add(key);
       else this.open.delete(key);
+      // A long group is closed from its name at the top of the page: that stays under the pointer
+      this.page.scrollTop += summary.getBoundingClientRect().top - from;
     });
-    const summary = document.createElement("summary");
-    summary.textContent = title;
     details.appendChild(summary);
-    if (note !== "") this.note(details, note);
+    if (options.note !== undefined) this.note(details, options.note);
     parent.appendChild(details);
     return details;
   }
@@ -196,7 +475,9 @@ export default class RobotHardwarePanel {
   private row(parent: HTMLElement, label: string, input: HTMLElement, unit: string | null, help: string, kind = "") {
     const row = document.createElement("label");
     row.className = "form-row " + kind;
+    row.dataset.row = label;
     row.title = help;
+    this.keyed(input, parent, label);
     const text = document.createElement("span");
     text.textContent = label;
     if (kind === "checkbox") row.append(input, text);
@@ -210,6 +491,44 @@ export default class RobotHardwarePanel {
     parent.appendChild(row);
   }
 
+  /** A field for one number. */
+  private numberInput(on: any, key: string | number, least: number): HTMLInputElement {
+    const input = document.createElement("input");
+    input.type = "number";
+    input.step = "any";
+    const show = () => (input.value = (Math.round(on[key] * 1e5) / 1e5).toString());
+    show();
+    input.addEventListener("change", () => {
+      const value = Number(input.value);
+      const typed = input.value.trim() !== "" && isFinite(value);
+      if (typed && value >= least) {
+        on[key] = value;
+        this.changed();
+        return;
+      }
+      show();
+      const why = !typed
+        ? "Type a number."
+        : least > 0 && least < 0.001
+        ? "Has to be more than 0."
+        : `At least ${least}.`;
+      this.refuse(input, why + " It stays " + input.value + ".");
+    });
+    return input;
+  }
+
+  /** Says under a row why what was typed there isn't used. */
+  private refuse(input: HTMLElement, text: string) {
+    const row = input.closest<HTMLElement>(".form-row")!;
+    if (row.nextElementSibling?.className === "refused") row.nextElementSibling.remove();
+    const line = document.createElement("div");
+    line.className = "refused";
+    line.setAttribute("role", "status");
+    line.textContent = text;
+    row.after(line);
+    input.addEventListener("input", () => line.remove(), { once: true });
+  }
+
   private num(
     parent: HTMLElement,
     label: string,
@@ -218,19 +537,50 @@ export default class RobotHardwarePanel {
     unit = "",
     help = "",
     least = -Infinity
-  ) {
-    const input = document.createElement("input");
-    input.type = "number";
-    input.step = "any";
-    const show = () => (input.value = (Math.round(on[key] * 1e5) / 1e5).toString());
-    show();
-    input.addEventListener("change", () => {
-      const value = Number(input.value);
-      if (input.value.trim() === "" || !isFinite(value) || value < least) return void show();
-      on[key] = value;
-      this.changed();
-    });
+  ): HTMLInputElement {
+    const input = this.numberInput(on, key, least);
     this.row(parent, label, input, unit, help);
+    return input;
+  }
+
+  /** Numbers that belong together on one line each, with a name over every column. */
+  private grid(
+    parent: HTMLElement,
+    columns: string[],
+    unit: string,
+    rows: { label: string; on: any; keys: (string | number)[]; help?: string }[]
+  ) {
+    const box = document.createElement("div");
+    box.className = "number-grid";
+    box.dataset.row = [...rows.map((r) => r.label), ...columns].join(" ");
+    box.classList.add("of-" + columns.length);
+    const head = document.createElement("div");
+    head.className = "form-row head";
+    head.append(
+      document.createElement("span"),
+      ...columns.map((name) => Object.assign(document.createElement("span"), { textContent: name }))
+    );
+    box.appendChild(head);
+    parent.appendChild(box);
+    for (const { label, on, keys, help } of rows) {
+      const row = document.createElement("div");
+      row.className = "form-row";
+      row.title = help ?? "";
+      const name = document.createElement("span");
+      name.textContent = label;
+      row.appendChild(name);
+      keys.forEach((key, i) => {
+        const input = this.numberInput(on, key, -Infinity);
+        input.setAttribute("aria-label", label + ", " + columns[i]);
+        this.keyed(input, parent, label + " " + columns[i]);
+        row.appendChild(input);
+      });
+      const u = document.createElement("span");
+      u.className = "unit";
+      u.textContent = unit;
+      row.appendChild(u);
+      box.appendChild(row);
+    }
   }
 
   private text(
@@ -261,14 +611,16 @@ export default class RobotHardwarePanel {
     label: string,
     on: any,
     key: string,
-    options: Option[],
+    options: PartOptions,
     help = "",
     rebuild = false
-  ) {
+  ): HTMLSelectElement {
     const input = document.createElement("select");
     const current = on[key];
     const known = options.some(([value]) => value === current);
-    for (const [value, name] of known ? options : [[current, current + " (missing)"] as Option, ...options]) {
+    const part = this.host.setup().mechanisms.find((m) => m.id === current)?.name ?? "a part you removed";
+    const missing: Option = [current, options.ofParts ? part : current + " (missing)"];
+    for (const [value, name] of known ? options : [missing, ...options]) {
       const option = document.createElement("option");
       option.value = String(value);
       option.textContent = name;
@@ -282,6 +634,7 @@ export default class RobotHardwarePanel {
       this.changed(rebuild);
     });
     this.row(parent, label, input, null, help, "select");
+    return input;
   }
 
   private check(parent: HTMLElement, label: string, on: any, key: string, help = "", rebuild = false) {
@@ -295,29 +648,69 @@ export default class RobotHardwarePanel {
     this.row(parent, label, input, null, help, "checkbox");
   }
 
-  private buttons(parent: HTMLElement, ...items: [label: string, title: string, click: () => void][]) {
+  private buttons(parent: HTMLElement, ...items: [label: string, title: string, click: () => void, kind?: string][]) {
     const row = document.createElement("div");
     row.className = "buttons";
-    for (const [label, title, click] of items) {
+    row.dataset.row = "";
+    for (const [label, title, click, kind] of items) {
       const button = document.createElement("button");
       button.type = "button";
+      button.className = kind ?? "";
       button.textContent = label;
       button.title = title;
+      this.keyed(button, parent, label);
       button.addEventListener("click", click);
       row.appendChild(button);
     }
     parent.appendChild(row);
   }
 
-  private remove(parent: HTMLElement, what: string, list: unknown[], item: unknown) {
+  /** @param name What it is called, for the line that brings it back. */
+  private remove(parent: HTMLElement, what: string, list: unknown[], item: unknown, name: string) {
     this.buttons(parent, [
       "Remove " + what,
-      "",
+      "You can bring it back until you remove something else",
       () => {
-        list.splice(list.indexOf(item), 1);
+        const at = list.indexOf(item);
+        list.splice(at, 1);
+        this.removed = { list, item, at, name };
+        this.goTo = UNDO;
         this.changed(true);
-      }
+      },
+      "quiet"
     ]);
+  }
+
+  /** Everything in a list, and in the place of what was just removed the way back. */
+  private each<T>(
+    list: T[],
+    where: (item: T) => HTMLElement,
+    draw: (item: T, parent: HTMLElement, at: number) => void
+  ) {
+    for (let at = 0; at <= list.length; at++) {
+      if (this.removed?.list === list && this.removed.at === at) this.undoRow(where(this.removed.item as T));
+      if (at < list.length) draw(list[at], where(list[at]), at);
+    }
+  }
+
+  private undoRow(parent: HTMLElement) {
+    const { list, item, at, name } = this.removed!;
+    const row = document.createElement("div");
+    row.className = "removed";
+    const text = document.createElement("span");
+    text.textContent = name + " is removed.";
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.textContent = "Undo";
+    undo.dataset.key = UNDO;
+    undo.addEventListener("click", () => {
+      list.splice(at, 0, item);
+      this.removed = null;
+      this.goTo = this.idOf(item as object);
+      this.changed(true);
+    });
+    row.append(text, undo);
+    parent.appendChild(row);
   }
 
   /** A line worked out from the setup, kept up to date as numbers change. */
@@ -344,21 +737,33 @@ export default class RobotHardwarePanel {
 
   build() {
     const setup = this.host.setup();
-    const scroll = this.root.parentElement?.scrollTop ?? 0;
-    this.root.replaceChildren();
-    this.readouts = [];
-    this.results = [];
-    this.problems = document.createElement("div");
-    this.problems.className = "problems";
-    this.root.appendChild(this.problems);
-    this.showProblems();
-    this.devices(setup);
-    this.mechanisms(setup);
-    this.encoders(setup);
-    this.sensors(setup);
-    this.balls(setup);
-    this.body(setup);
-    if (this.root.parentElement !== null) this.root.parentElement.scrollTop = scroll;
+    if (this.shown !== null && this.shown !== setup) {
+      this.before = this.shown;
+      this.removed = null;
+      this.page.scrollTop = 0;
+    }
+    this.shown = setup;
+    this.keepPlace(() => {
+      this.readouts = [];
+      this.results = [];
+      this.keys.clear();
+      this.showProblems();
+      this.form.replaceChildren();
+      this.devices(setup);
+      this.mechanisms(setup);
+      this.encoders(setup);
+      this.sensors(setup);
+      this.balls(setup);
+      this.body(setup);
+      this.showFound();
+    });
+    if (this.goTo === "") return;
+    const target = this.byKey(this.goTo);
+    this.goTo = "";
+    if (target === null || this.page.hidden) return;
+    this.focus(target);
+    (target.closest("details") ?? target).scrollIntoView({ block: "nearest" });
+    target.scrollIntoView({ block: "nearest" });
   }
 
   private names(cls: string): Option[] {
@@ -368,14 +773,11 @@ export default class RobotHardwarePanel {
       .map((d) => [d.name, d.name]);
   }
 
-  private mechanismOptions(none: string, kinds?: MechanismKind[]): Option[] {
-    return [
-      ["", none],
-      ...this.host
-        .setup()
-        .mechanisms.filter((m) => kinds === undefined || kinds.includes(m.kind))
-        .map((m) => [m.id, m.name] as Option)
-    ];
+  private mechanismOptions(none: string, kinds?: MechanismKind[]): PartOptions {
+    const parts = this.host.setup().mechanisms.filter((m) => kinds === undefined || kinds.includes(m.kind));
+    const options: PartOptions = [["", none], ...parts.map((m) => [m.id, m.name] as Option)];
+    options.ofParts = true;
+    return options;
   }
 
   /** A device's new name follows it everywhere it is used. */
@@ -390,38 +792,37 @@ export default class RobotHardwarePanel {
   }
 
   private devices(setup: RobotSetup) {
-    const section = this.group(
-      this.root,
-      "devices",
-      "1 · Ports (" + setup.devices.length + ")",
-      "What is plugged in where. Names must match your code's hardwareMap names. Import your robot's configuration file to fill this in, then say which motor or servo each one is: the file doesn't."
-    );
-    const hubs: Option[] = setup.hubs.map((h) => [h.address, h.name]);
+    const count = setup.devices.length;
+    const section = this.group(this.form, "devices", "1 · Ports", {
+      note: "What is plugged in where. Names must match your code's hardwareMap names. Import your robot's configuration file to fill this in, then say which motor or servo each one is: the file doesn't.",
+      detail:
+        (count === 1 ? "1 device" : count + " devices") +
+        (setup.hubs.length === 1 ? " on 1 hub" : " on " + setup.hubs.length + " hubs")
+    });
+    const list = () => {
+      const box = document.createElement("div");
+      box.className = "list";
+      section.appendChild(box);
+      return box;
+    };
+    const lists = new Map<number, HTMLElement>();
     for (const hub of setup.hubs) {
-      const box = this.group(section, "hub" + hub.address, "Hub: " + hub.name);
-      this.text(box, "Name", hub, "name");
-      const holder = { address: hub.address };
-      this.select(
-        box,
-        "Address",
-        holder,
-        "address",
-        [
-          [173, "173 (Control Hub)"] as Option,
-          ...Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)] as Option)
-        ].filter(([a]) => a === hub.address || !setup.hubs.some((h) => h.address === a)),
-        "",
-        true
-      );
-      box.addEventListener("change", () => {
-        if (holder.address === hub.address) return;
-        for (const d of setup.devices) if (d.hub === hub.address) d.hub = holder.address;
-        hub.address = holder.address;
-        this.changed(true);
-      });
-      if (setup.hubs.length > 1) this.remove(box, "hub", setup.hubs, hub);
+      this.hub(section, setup, hub);
+      lists.set(hub.address, list());
     }
-    for (const device of setup.devices) this.device(section, setup, device, hubs);
+    const elsewhere = list();
+    if (setup.devices.some((d) => !lists.has(d.hub))) {
+      const head = document.createElement("div");
+      head.className = "subhead";
+      head.textContent = "Not on a hub";
+      elsewhere.appendChild(head);
+    }
+    const hubs: Option[] = setup.hubs.map((h) => [h.address, h.name]);
+    this.each(
+      setup.devices,
+      (d) => lists.get(d.hub) ?? elsewhere,
+      (device, parent) => this.device(parent, setup, device, hubs)
+    );
     this.buttons(
       section,
       ["+ Motor", "", () => this.addDevice("goBILDA5202SeriesMotor", "motor")],
@@ -432,11 +833,31 @@ export default class RobotHardwarePanel {
         "",
         () => {
           const free = [2, 3, 4, 5, 6].find((a) => !setup.hubs.some((h) => h.address === a)) ?? 7;
-          setup.hubs.push({ name: "Expansion Hub " + free, address: free });
+          const hub = { name: "Expansion Hub " + free, address: free };
+          setup.hubs.push(hub);
+          this.goTo = this.idOf(hub);
           this.changed(true);
         }
       ]
     );
+  }
+
+  private hub(section: HTMLElement, setup: RobotSetup, hub: RobotSetup["hubs"][number]) {
+    const box = this.group(section, this.idOf(hub), hub.name, { detail: "address " + hub.address, words: "hub" });
+    box.classList.add("hub");
+    this.text(box, "Name", hub, "name");
+    const holder = { address: hub.address };
+    const addresses = [
+      [173, "173 (Control Hub)"] as Option,
+      ...Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)] as Option)
+    ].filter(([a]) => a === hub.address || !setup.hubs.some((h) => h.address === a));
+    this.select(box, "Address", holder, "address", addresses).addEventListener("change", () => {
+      if (holder.address === hub.address) return;
+      for (const d of setup.devices) if (d.hub === hub.address) d.hub = holder.address;
+      hub.address = holder.address;
+      this.changed(true);
+    });
+    if (setup.hubs.length > 1) this.remove(box, "hub", setup.hubs, hub, hub.name);
   }
 
   private addDevice(tag: string, base: string) {
@@ -456,23 +877,37 @@ export default class RobotHardwarePanel {
         }
       }
     }
-    setup.devices.push(makeDevice({ name: base + n, tag, hub, port }));
-    this.open.add("device" + base + n);
-    this.changed(true);
+    const device = makeDevice({ name: base + n, tag, hub, port });
+    setup.devices.push(device);
+    this.openNew(device);
+  }
+
+  /** Something was added: it is open, with the cursor in its first field. */
+  private openNew(item: object) {
+    const id = this.idOf(item);
+    this.open.add(id);
+    this.finder.value = "";
+    this.before = null;
+    this.host.changed();
+    this.build();
+    const box = this.byKey(id)?.parentElement;
+    const first = box?.querySelector<HTMLElement>("input, select");
+    if (!box || !first) return;
+    this.focus(first);
+    box.scrollIntoView({ block: "nearest" });
+    first.scrollIntoView({ block: "nearest" });
   }
 
   private device(parent: HTMLElement, setup: RobotSetup, device: DevicePort, hubs: Option[]) {
     const cls = deviceClass(device.tag);
-    const hub = setup.hubs.find((h) => h.address === device.hub);
-    const where =
-      hub === undefined
-        ? "not on a hub"
-        : hub.name + (cls === "i2c" ? " I2C " + device.bus : " " + cls + " " + device.port);
-    const box = this.group(parent, "device" + device.name, device.name + " — " + where + this.summary(device));
-    this.text(box, "Name in code", device, "name", "", (old, now) => {
-      this.open.add("device" + now);
-      this.renamed(old, now);
+    const port = cls === "i2c" ? "I2C " + device.bus : (cls === "other" ? "port" : cls) + " " + device.port;
+    const [model, known] = this.summary(device);
+    const box = this.group(parent, this.idOf(device), device.name, {
+      detail: [...(device.hub < 0 ? [] : [port]), ...(model === "" ? [] : [model])].join(" · "),
+      todo: !known,
+      words: DEVICE_TAGS.find((d) => d.tag === device.tag)?.label ?? device.tag
     });
+    this.text(box, "Name in code", device, "name", "", (old, now) => this.renamed(old, now));
     const tags: Option[] = DEVICE_TAGS.map((d) => [d.tag, d.label]);
     if (!tags.some(([t]) => t === device.tag)) tags.unshift([device.tag, device.tag]);
     this.select(box, "Type", device, "tag", tags, "The type chosen in the robot configuration", true);
@@ -505,18 +940,21 @@ export default class RobotHardwarePanel {
       }
     }
     if (cls === "motor" || cls === "servo") this.tester(box, device.name, cls);
-    this.remove(box, "device", setup.devices, device);
+    this.remove(box, "device", setup.devices, device, device.name);
   }
 
   /** What it is, for the closed row: "312 RPM", or that it still has to be chosen. */
-  private summary(device: DevicePort): string {
+  private summary(device: DevicePort): [text: string, known: boolean] {
     const cls = deviceClass(device.tag);
     if (cls === "motor") {
       const spec = motorSpec(device);
-      return " · " + (spec === null ? "which motor?" : Math.round(spec.freeRpm) + " RPM");
+      return spec === null ? ["which motor?", false] : [Math.round(spec.freeRpm) + " RPM", true];
     }
-    if (cls === "servo") return " · " + (servoSpec(device)?.name ?? "which servo?");
-    return device.model === "" ? "" : " · " + device.model;
+    if (cls === "servo") {
+      const spec = servoSpec(device);
+      return spec === null ? ["which servo?", false] : [spec.name, true];
+    }
+    return [device.model, true];
   }
 
   /** The product name, for sensors: the type above decides how it works. */
@@ -541,8 +979,7 @@ export default class RobotHardwarePanel {
       ...list.map((m) => [m.id, m.name] as Option),
       ["custom", "Custom (type its numbers)"]
     ];
-    this.select(box, label, choice, "model", options, "Fills in the numbers below");
-    box.lastElementChild!.addEventListener("change", () => {
+    this.select(box, label, choice, "model", options, "Fills in the numbers below").addEventListener("change", () => {
       if (choice.model === device.model) return;
       if (choice.model === "custom") this.customize(device, list, true);
       else {
@@ -577,8 +1014,7 @@ export default class RobotHardwarePanel {
   ) {
     const spec = (list.find((m) => m.id === device.model) ?? device.spec) as any;
     const holder = { value: show(spec[key]) };
-    this.num(box, label, holder, "value", unit, help, least);
-    box.lastElementChild!.addEventListener("change", () => {
+    this.num(box, label, holder, "value", unit, help, least).addEventListener("change", () => {
       if (holder.value === show(spec[key])) return;
       this.customize(device, list);
       (device.spec as any)[key] = store(holder.value);
@@ -627,8 +1063,7 @@ export default class RobotHardwarePanel {
         [false, "turns the shaft clockwise"]
       ],
       "Looking at the shaft, with the red wire on +"
-    );
-    box.lastElementChild!.addEventListener("change", () => {
+    ).addEventListener("change", () => {
       this.customize(device, MOTORS);
       (device.spec as MotorSpec).ccw = turn.ccw;
       this.changed(true);
@@ -757,12 +1192,10 @@ export default class RobotHardwarePanel {
   }
 
   private mechanisms(setup: RobotSetup) {
-    const section = this.group(
-      this.root,
-      "mechanisms",
-      "2 · Motors, gears and moving parts (" + setup.mechanisms.length + ")",
-      "Each thing a motor or servo turns, its gearing and its limits. Lengths are measured from the middle of the drive wheels: x forward, y left, z up."
-    );
+    const section = this.group(this.form, "mechanisms", "2 · Motors, gears and moving parts", {
+      note: "Each thing a motor or servo turns, its gearing and its limits. Lengths are measured from the middle of the drive wheels: ahead, to the left and up.",
+      detail: () => this.partsText(setup)
+    });
     const names = this.host.parts();
     this.buttons(section, [
       "Choose moving parts in the CAD…",
@@ -770,28 +1203,44 @@ export default class RobotHardwarePanel {
       () => this.host.editParts()
     ]);
     if (names.length === 0) this.note(section, "This CAD has no moving parts yet: it will be drawn in one piece.");
-    for (const m of setup.mechanisms) this.mechanism(section, setup, m, names);
-    const add = { kind: "" };
+    this.each(
+      setup.mechanisms,
+      () => section,
+      (m) => this.mechanism(section, setup, m, names)
+    );
     const select = document.createElement("select");
     select.append(new Option("+ Add a part…", ""));
     for (const [kind, { label }] of Object.entries(MECHANISM_KINDS)) select.append(new Option(label, kind));
     select.addEventListener("change", () => {
-      add.kind = select.value;
-      if (add.kind === "") return;
-      const kind = add.kind as MechanismKind;
+      if (select.value === "") return;
+      const kind = select.value as MechanismKind;
       const m = makeMechanism(kind, MECHANISM_KINDS[kind].label);
       setup.mechanisms.push(m);
-      this.open.add("mech" + m.id);
-      this.changed(true);
+      this.openNew(m);
     });
     select.className = "wide";
+    select.setAttribute("aria-label", "Add a part");
+    this.keyed(select, section, "Add a part");
     section.appendChild(select);
+  }
+
+  /** "4 drive wheels, Turret, Hood, Flywheel" */
+  private partsText({ mechanisms }: RobotSetup): string {
+    const wheels = mechanisms.filter((m) => m.kind === "wheel").length;
+    const others = mechanisms.filter((m) => m.kind !== "wheel").map((m) => m.name);
+    if (mechanisms.length === 0) return "none yet";
+    return [...(wheels > 0 ? [wheels + (wheels === 1 ? " drive wheel" : " drive wheels")] : []), ...others].join(", ");
   }
 
   private mechanism(parent: HTMLElement, setup: RobotSetup, m: Mechanism, parts: string[]) {
     const info = MECHANISM_KINDS[m.kind];
     const unit = info.unit;
-    const box = this.group(parent, "mech" + m.id, m.name + " — " + info.label.toLowerCase());
+    const drivers = m.drives.map((d) => d.device).filter(Boolean);
+    const box = this.group(parent, this.idOf(m), m.name, {
+      detail: drivers.join(" + ") || "nothing turns it",
+      todo: drivers.length === 0,
+      words: info.label
+    });
     this.readout(box, (v) => {
       const at = v.mech[m.id];
       if (at === undefined) return "";
@@ -817,8 +1266,10 @@ export default class RobotHardwarePanel {
           (setup.balls.shooter.back ? "back, at -25° toward the front." : "front, at -25° toward the back.")
       );
     const devices: Option[] = [["", "choose…"], ...this.names("motor"), ...this.names("servo")];
-    m.drives.forEach((drive, i) => {
-      const part = this.group(box, "drive" + m.id + i, "Driven by " + (drive.device || "…"));
+    const driven = (drive: MechanismDrive) => {
+      const part = this.group(box, this.idOf(drive), "Driven by " + (drive.device || "…"), {
+        detail: () => drive.ratio + " : 1"
+      });
       this.select(part, "Motor or servo", drive, "device", devices, "", true);
       this.num(
         part,
@@ -859,15 +1310,16 @@ export default class RobotHardwarePanel {
           hood ? "The hood's tilt at that pulse (0 = flat)" : "Where the servo's horn was put on"
         );
       }
-      this.remove(part, "motor", m.drives, drive);
-    });
+      this.remove(part, "motor", m.drives, drive, drive.device || "This motor");
+    };
+    this.each(m.drives, () => box, driven);
     this.buttons(box, [
       "+ Motor or servo",
       "Two motors on one part push together (or fight, if one is backwards)",
       () => {
-        m.drives.push(makeDrive());
-        this.open.add("drive" + m.id + (m.drives.length - 1));
-        this.changed(true);
+        const drive = makeDrive();
+        m.drives.push(drive);
+        this.openNew(drive);
       }
     ]);
     if (["wheel", "roller", "flywheel", "slide"].includes(m.kind)) {
@@ -879,10 +1331,18 @@ export default class RobotHardwarePanel {
         ["omni", "Omni"],
         ["traction", "Traction"]
       ]);
-      m.wheels.forEach((w, i) => {
-        this.num(box, "Wheel " + (i + 1) + " ahead", w, "x", "in");
-        this.num(box, "Wheel " + (i + 1) + " left", w, "y", "in", "Right side wheels are negative");
-      });
+      if (m.wheels.length > 0)
+        this.grid(
+          box,
+          ["ahead", "left"],
+          "in",
+          m.wheels.map((w, i) => ({
+            label: m.wheels.length === 1 ? "Position" : "Wheel " + (i + 1),
+            on: w,
+            keys: ["x", "y"],
+            help: "Right side wheels are negative"
+          }))
+        );
       this.buttons(
         box,
         [
@@ -890,7 +1350,7 @@ export default class RobotHardwarePanel {
           "Another wheel on the same axle or chain (tank drives)",
           () => (m.wheels.push({ x: 0, y: m.wheels[0]?.y ?? 6 }), this.changed(true))
         ],
-        ["− Wheel", "", () => (m.wheels.pop(), this.changed(true))]
+        ["− Wheel", "Takes the last one away", () => (m.wheels.pop(), this.changed(true))]
       );
       this.num(box, "Grip on tiles", m, "grip", "", "Friction of the tread on foam tiles (about 1)", 0.05);
       this.select(
@@ -939,18 +1399,21 @@ export default class RobotHardwarePanel {
         "Above level (90 = straight up)"
       );
     }
-    const cad = this.group(box, "cad" + m.id, "In the CAD");
+    const cad = this.group(box, "cad" + this.idOf(m), "In the CAD", {
+      detail: m.cad.part < 0 ? "not connected" : parts[m.cad.part] ?? "not connected"
+    });
     this.select(
       cad,
       "Moving part",
       m.cad,
       "part",
       [[-1, "none"], ...parts.map((name, i) => [i, name] as Option)],
-      "The piece of the CAD this turns"
+      "The piece of the CAD this turns",
+      true
     );
-    ["ahead", "left", "up"].forEach((d, i) =>
-      this.num(cad, "Pivot " + d, m.cad.pivot, i, "in", "A point on the axle it turns about")
-    );
+    this.grid(cad, ["ahead", "left", "up"], "in", [
+      { label: "Pivot", on: m.cad.pivot, keys: [0, 1, 2], help: "A point on the axle it turns about" }
+    ]);
     this.select(cad, "Turns about", m.cad, "axis", AXES, m.kind === "slide" ? "The way it slides" : "");
     this.check(cad, "Turns the other way on screen", m.cad, "reverse");
     this.num(
@@ -971,23 +1434,25 @@ export default class RobotHardwarePanel {
       this.mechanismOptions("the frame").filter(([id]) => id !== m.id),
       "A hood rides on its turret"
     );
-    this.remove(box, "part", setup.mechanisms, m);
+    this.remove(box, "part", setup.mechanisms, m, m.name);
   }
 
   private encoders(setup: RobotSetup) {
-    const section = this.group(
-      this.root,
-      "encoders",
-      "3 · Encoders (" + setup.encoders.length + ")",
-      "Every motor's own encoder is plugged into its own port. List only the ports wired to something else, or to nothing."
-    );
+    const count = setup.encoders.length;
+    const section = this.group(this.form, "encoders", "3 · Encoders", {
+      note: "Every motor's own encoder is plugged into its own port. List only the ports wired to something else, or to nothing.",
+      detail:
+        count === 0 ? "each motor uses its own" : count + (count === 1 ? " port" : " ports") + " wired differently"
+    });
     const sources: Option[] = [
       ["", "nothing plugged in"],
       ...this.names("motor").map(([n]) => ["motor:" + n, n + "'s own encoder"] as Option),
       ...setup.mechanisms.map((m) => ["mech:" + m.id, "an encoder on " + m.name] as Option)
     ];
-    for (const wire of setup.encoders) {
-      const box = this.group(section, "enc" + setup.encoders.indexOf(wire), "Port of " + wire.port);
+    const wired = (wire: EncoderWire) => {
+      const box = this.group(section, this.idOf(wire), "Port of " + wire.port, {
+        detail: sources.find(([value]) => value === wire.source)?.[1].replace(/^an encoder on /, "") ?? "missing"
+      });
       this.select(box, "Encoder port of", wire, "port", this.names("motor"), "", true);
       this.select(box, "Reads", wire, "source", sources, "", true);
       if (wire.source !== "") {
@@ -997,16 +1462,15 @@ export default class RobotHardwarePanel {
             ...(wire.model === "" ? [["", "choose…"] as Option] : []),
             ...ENCODERS.map((e) => [e.id, e.name] as Option),
             ["custom", "Custom (type its counts)"]
-          ]);
-          box.lastElementChild!.addEventListener("change", () => {
+          ]).addEventListener("change", () => {
             wire.model = choice.model;
             wire.ticksPerRev = ENCODERS.find((e) => e.id === wire.model)?.ticksPerRev ?? (wire.ticksPerRev || 8192);
             this.changed(true);
           });
           if (wire.model !== "") {
             const counts = { value: wire.ticksPerRev };
-            this.num(box, "Counts per turn", counts, "value", "", "All four edges: 4 × the PPR on the box", 1);
-            box.lastElementChild!.addEventListener("change", () => {
+            const help = "All four edges: 4 × the PPR on the box";
+            this.num(box, "Counts per turn", counts, "value", "", help, 1).addEventListener("change", () => {
               if (counts.value === wire.ticksPerRev) return;
               wire.ticksPerRev = counts.value;
               wire.model = "custom";
@@ -1017,29 +1481,32 @@ export default class RobotHardwarePanel {
         } else this.note(box, "Its counts per turn are set on that motor, under Ports.");
         this.check(box, "Counts backwards", wire, "flip");
       }
-      this.remove(box, "encoder", setup.encoders, wire);
-    }
+      this.remove(box, "encoder", setup.encoders, wire, "Port of " + wire.port);
+    };
+    this.each(setup.encoders, () => section, wired);
     const first = this.names("motor")[0]?.[0] as string | undefined;
     if (first === undefined) return;
     this.buttons(section, [
       "+ Rewired port",
-      "",
+      "An encoder port with something else plugged into it than its own motor's encoder",
       () => {
-        setup.encoders.push(makeEncoderWire({ port: first }));
-        this.open.add("enc" + (setup.encoders.length - 1));
-        this.changed(true);
+        const wire = makeEncoderWire({ port: first });
+        setup.encoders.push(wire);
+        this.openNew(wire);
       }
     ]);
   }
 
   private sensors(setup: RobotSetup) {
-    const section = this.group(
-      this.root,
-      "sensors",
-      "4 · Sensors (" + setup.sensors.length + ")",
-      "Where each sensor is and what it watches."
+    const section = this.group(this.form, "sensors", "4 · Sensors", {
+      note: "Where each sensor is and what it watches.",
+      detail: setup.sensors.map((s) => s.device).join(", ") || "none yet"
+    });
+    this.each(
+      setup.sensors,
+      () => section,
+      (sensor) => this.sensor(section, setup, sensor)
     );
-    for (const sensor of setup.sensors) this.sensor(section, setup, sensor);
     const waiting = setup.devices.filter(
       (d) => sensorKindFor(d.tag) !== null && !setup.sensors.some((s) => s.device === d.name)
     );
@@ -1049,12 +1516,11 @@ export default class RobotHardwarePanel {
         (d) =>
           [
             "Set up " + d.name,
-            "",
+            "Your code reads nothing from it until then",
             () => {
               const sensor = makeSensor(sensorKindFor(d.tag)!, d.name);
               setup.sensors.push(sensor);
-              this.open.add("sensor" + sensor.id);
-              this.changed(true);
+              this.openNew(sensor);
             }
           ] as [string, string, () => void]
       )
@@ -1067,8 +1533,7 @@ export default class RobotHardwarePanel {
     this.select(box, "Pod model", choice, "model", [
       ...ODOMETRY_PODS.map((p) => [p.id, p.name] as Option),
       ["custom", "Custom (type its numbers)"]
-    ]);
-    box.lastElementChild!.addEventListener("change", () => {
+    ]).addEventListener("change", () => {
       const pod = ODOMETRY_PODS.find((p) => p.id === choice.model);
       s.podModel = choice.model;
       if (pod !== undefined) {
@@ -1087,10 +1552,9 @@ export default class RobotHardwarePanel {
       });
       this.changed(true);
     };
-    this.num(box, "Pod wheel", numbers, "wheelMm", "mm", "Diameter", 1);
-    box.lastElementChild!.addEventListener("change", edited);
-    this.num(box, "Pod encoder", numbers, "countsPerTurn", "per turn", "Encoder counts per turn of the pod's wheel", 1);
-    box.lastElementChild!.addEventListener("change", edited);
+    this.num(box, "Pod wheel", numbers, "wheelMm", "mm", "Diameter", 1).addEventListener("change", edited);
+    const help = "Encoder counts per turn of the pod's wheel";
+    this.num(box, "Pod encoder", numbers, "countsPerTurn", "per turn", help, 1).addEventListener("change", edited);
     this.result(
       box,
       () => "= " + s.ticksPerInch.toFixed(1) + " counts per inch (" + (s.ticksPerInch / 25.4).toFixed(3) + " per mm)"
@@ -1098,7 +1562,10 @@ export default class RobotHardwarePanel {
   }
 
   private sensor(parent: HTMLElement, setup: RobotSetup, s: Sensor) {
-    const box = this.group(parent, "sensor" + s.id, s.device + " — " + SENSOR_LABELS[s.kind].toLowerCase());
+    const box = this.group(parent, this.idOf(s), s.device, {
+      detail: SENSOR_NAMES[s.kind],
+      words: SENSOR_LABELS[s.kind]
+    });
     const cls = deviceClass(setup.devices.find((d) => d.name === s.device)?.tag ?? "");
     if (cls === "digital") {
       this.select(
@@ -1122,9 +1589,7 @@ export default class RobotHardwarePanel {
       );
     }
     const mount = () => {
-      this.num(box, "Ahead", s, "x", "in");
-      this.num(box, "Left", s, "y", "in");
-      this.num(box, "Up", s, "z", "in");
+      this.grid(box, ["ahead", "left", "up"], "in", [{ label: "Position", on: s, keys: ["x", "y", "z"] }]);
       this.num(box, "Faces", s, "yawDeg", "deg", "0 = forward, 90 = left");
       this.num(box, "Tilt", s, "pitchDeg", "deg", "+ looks up");
     };
@@ -1170,8 +1635,7 @@ export default class RobotHardwarePanel {
         this.num(box, "Gyro scale", s, "gyroScale", "", "Degrees it reads for each real degree");
         break;
       case "otos":
-        this.num(box, "Ahead", s, "x", "in");
-        this.num(box, "Left", s, "y", "in");
+        this.grid(box, ["ahead", "left"], "in", [{ label: "Position", on: s, keys: ["x", "y"] }]);
         this.num(box, "Turned", s, "yawDeg", "deg");
         break;
       case "camera":
@@ -1182,7 +1646,7 @@ export default class RobotHardwarePanel {
           s,
           "mechanism",
           [
-            ["", "The robot itself"],
+            ["", "the robot itself"],
             ...setup.mechanisms.filter((m) => m.kind === "turret").map((m): Option => [m.id, m.name])
           ],
           "On a turret, the numbers above are for the turret at 0"
@@ -1193,12 +1657,16 @@ export default class RobotHardwarePanel {
         );
         break;
     }
-    this.remove(box, "sensor", setup.sensors, s);
+    this.remove(box, "sensor", setup.sensors, s, s.device);
   }
 
   private balls(setup: RobotSetup) {
     const b = setup.balls;
-    const section = this.group(this.root, "balls", "5 · Balls", "How balls get in, through and out of the robot.");
+    const section = this.group(this.form, "balls", "5 · Balls", {
+      note: "How balls get in, through and out of the robot.",
+      detail: () => (b.enabled ? this.ballsText(setup) : "this robot doesn't handle balls"),
+      words: "pollen nectar"
+    });
     this.check(section, "This robot handles balls", b, "enabled", "", true);
     if (!b.enabled) return;
     this.check(
@@ -1211,49 +1679,67 @@ export default class RobotHardwarePanel {
     const rollers = this.mechanismOptions("choose…", ["roller", "flywheel", "other"]);
     this.num(section, "Preloaded", b, "preload", "balls", "", 0);
     const intake = this.group(section, "ballsIn", "Intake");
-    this.select(intake, "Roller", b, "intakeRoller", rollers);
+    this.select(intake, "Roller", b, "intakeRoller", rollers, "What pulls balls in");
     this.num(intake, "Reaches from", b, "intakeFrom", "in ahead");
     this.num(intake, "to", b, "intakeTo", "in ahead");
     this.num(intake, "Width", b, "intakeWidth", "in", "", 0);
-    const path = this.group(
-      section,
-      "ballsPath",
-      "Path through the robot",
-      "Points a ball passes, from the intake to the shooter."
-    );
-    b.points.forEach((p, i) => {
-      this.num(path, i + 1 + ". ahead", p, 0, "in");
-      this.num(path, i + 1 + ". up", p, 1, "in");
+    const path = this.group(section, "ballsPath", "Path through the robot", {
+      note: "Points a ball passes, from the intake to the shooter."
     });
+    this.grid(
+      path,
+      ["ahead", "up"],
+      "in",
+      b.points.map((p, i) => ({ label: "Point " + (i + 1), on: p, keys: [0, 1] }))
+    );
     this.buttons(
       path,
-      ["+ Point", "", () => (b.points.push([...b.points[b.points.length - 1]]), this.changed(true))],
-      ["− Point", "", () => (b.points.length > 2 && b.points.pop(), this.changed(true))]
+      [
+        "+ Point",
+        "Another one after the last",
+        () => (b.points.push([...b.points[b.points.length - 1]]), this.changed(true))
+      ],
+      ["− Point", "Takes the last one away", () => (b.points.length > 2 && b.points.pop(), this.changed(true))]
     );
-    b.rollers.forEach((r, i) => {
-      const box = this.group(path, "feed" + i, "Roller " + (i + 1));
+    const mechanism = (id: string) => setup.mechanisms.find((m) => m.id === id)?.name ?? "nothing yet";
+    const feed = (r: (typeof b.rollers)[number], parent: HTMLElement, i: number) => {
+      const box = this.group(parent, this.idOf(r), "Roller " + (i + 1), { detail: mechanism(r.mechanism) });
       this.select(box, "Turned by", r, "mechanism", rollers);
       this.num(box, "From", r, "from", "in along");
       this.num(box, "To", r, "to", "in along");
       this.num(box, "Ball speed", r, "grip", "× roller", "Ball speed as a share of the roller's surface speed", 0);
-      this.remove(box, "roller", b.rollers, r);
-    });
-    b.gates.forEach((g, i) => {
-      const box = this.group(path, "gate" + i, "Stopper " + (i + 1));
+      this.remove(box, "roller", b.rollers, r, "Roller " + (i + 1));
+    };
+    this.each(b.rollers, () => path, feed);
+    const gate = (g: (typeof b.gates)[number], parent: HTMLElement, i: number) => {
+      const box = this.group(parent, this.idOf(g), "Stopper " + (i + 1), { detail: mechanism(g.mechanism) });
       this.select(box, "Moved by", g, "mechanism", this.mechanismOptions("choose…"));
       this.num(box, "Blocks at", g, "at", "in along");
       this.num(box, "Open from", g, "openFrom", "deg / in");
       this.num(box, "Open to", g, "openTo", "deg / in");
-      this.remove(box, "stopper", b.gates, g);
-    });
+      this.remove(box, "stopper", b.gates, g, "Stopper " + (i + 1));
+    };
+    this.each(b.gates, () => path, gate);
     this.buttons(
       path,
       [
         "+ Roller",
-        "",
-        () => (b.rollers.push({ mechanism: b.intakeRoller, from: 0, to: 10, grip: 0.5 }), this.changed(true))
+        "Something that pushes balls along this path",
+        () => {
+          const roller = { mechanism: b.intakeRoller, from: 0, to: 10, grip: 0.5 };
+          b.rollers.push(roller);
+          this.openNew(roller);
+        }
       ],
-      ["+ Stopper", "", () => (b.gates.push({ mechanism: "", at: 8, openFrom: -5, openTo: 5 }), this.changed(true))]
+      [
+        "+ Stopper",
+        "Something that holds balls back until it opens",
+        () => {
+          const stopper = { mechanism: "", at: 8, openFrom: -5, openTo: 5 };
+          b.gates.push(stopper);
+          this.openNew(stopper);
+        }
+      ]
     );
     const s = b.shooter;
     const shooter = this.group(section, "ballsOut", "Shooter");
@@ -1303,8 +1789,23 @@ export default class RobotHardwarePanel {
     this.num(flower, "Time per ball", b.flower, "secondsPerBall", "s", "", 0.02);
   }
 
+  /** "Holds 4 at the start, shoots with Flywheel" */
+  private ballsText({ balls, mechanisms }: RobotSetup): string {
+    const wheel = mechanisms.find((m) => m.id === balls.shooter.flywheel);
+    return (
+      "starts with " +
+      balls.preload +
+      (wheel === undefined ? ", no shooter" : ", shoots with " + wheel.name.toLowerCase())
+    );
+  }
+
   private body(setup: RobotSetup) {
-    const section = this.group(this.root, "body", "6 · Weight and power");
+    const section = this.group(this.form, "body", "6 · Weight and power", {
+      detail: () => {
+        const { massLb, lengthIn, widthIn } = setup.body;
+        return `${massLb} lb, ${lengthIn.toFixed(1)} × ${widthIn.toFixed(1)} in, ${setup.battery.volts} V battery`;
+      }
+    });
     this.num(section, "Robot weight", setup.body, "massLb", "lb", "With the battery. FTC's limit is 42 lb.", 1);
     this.num(section, "Length", setup.body, "lengthIn", "in", "", 1);
     this.num(section, "Width", setup.body, "widthIn", "in", "", 1);

@@ -309,19 +309,33 @@
         </div>
 
         <div class="page" data-body="hardware" hidden>
-          <div data-el="locked" class="status warn" hidden>Stop the OpMode to change the hardware.</div>
+          <div class="finder">
+            <div data-el="locked" class="status warn" hidden>Stop the OpMode to change the hardware.</div>
+            <input
+              type="search"
+              data-el="finder"
+              placeholder="Find a device, part or setting"
+              title="For example a name in your code, “ratio” or “hood friction”"
+              aria-label="Find a device, part or setting"
+              spellcheck="false"
+            />
+          </div>
           <fieldset data-el="fieldset">
-            <label class="form-row select"
-              ><span>Start from</span
-              ><select data-el="from"></select
-            ></label>
-            <div class="buttons">
-              <button type="button" data-el="saveXml" title="The configuration file, for your Control Hub or project">
-                Save configuration…
-              </button>
-              <button type="button" data-el="saveSetup" title="This whole page, to share with your team">
-                Save setup…
-              </button>
+            <div class="setup-top">
+              <label
+                class="form-row select"
+                title="Your robot's configuration, a saved setup, or a ready-made robot. It takes the place of the one below"
+                ><span>Start from</span
+                ><select data-el="from"></select
+              ></label>
+              <div class="buttons">
+                <button type="button" data-el="saveXml" title="The configuration file, for your Control Hub or project">
+                  Save configuration…
+                </button>
+                <button type="button" data-el="saveSetup" title="This whole page, to share with your team">
+                  Save setup…
+                </button>
+              </div>
             </div>
             <div data-el="hardwareForm"></div>
           </fieldset>

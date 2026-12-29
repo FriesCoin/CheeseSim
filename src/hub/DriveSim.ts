@@ -316,6 +316,7 @@ export default class DriveSim {
     window.addEventListener("keydown", (event) => this.onKey(event));
     this.hardware = new RobotHardwarePanel(this.el.hardwareForm, {
       setup: () => this.config.setup,
+      use: (setup) => this.useSetup(setup),
       changed: () => this.edited(),
       jog: (device, value) => this.post({ t: "jog", device, value }),
       parts: () => this.partNames(),

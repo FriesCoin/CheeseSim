@@ -152,7 +152,11 @@ Seattle Solvers. To start from something else, use the
 
 **The quickest way:** pick your project's configuration there. Wheels find their motors by name ("leftFront", "BR"), and the box at the
 top asks the rest: what turns each part, which motor models you have, and which sensors to set up. **My robot doesn't have these**
-removes the parts you don't have. When the box is green, your robot is ready to drive.
+removes the parts you don't have. **Show** next to a line takes you to where you can change it. When the box is green, your robot is
+ready to drive.
+
+**To find something,** type it at the top: a name from your code (`BR`), a part (`hood`), a setting (`friction`), or both (`hood friction`).
+**Remove** can be undone right where the thing was. A robot you replaced by accident comes back with **Bring the old one back**.
 
 To check or change the numbers, work down the page:
 
