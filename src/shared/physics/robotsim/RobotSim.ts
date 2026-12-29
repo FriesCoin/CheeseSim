@@ -183,6 +183,8 @@ interface Joint {
   loadSlope: number;
   /** Torque that the balls it moves hold it back with. */
   ballDrag: number;
+  /** When a roller last brought balls as fast as they are shot (s), and how fast that was (in/s). */
+  fed: { t: number; speed: number };
 }
 
 interface Motor {
@@ -317,6 +319,8 @@ export class RobotSim {
   /** The next ball doesn't leave the flywheel before that (s). */
   private nextShot = -Infinity;
   private bursts = new BurstLog();
+  /** When a stopper was last open (s). */
+  private openAt = new Map<RobotSetup["balls"]["gates"][number], number>();
   private shots: ShotRecord[] = [];
   private shotCount = 0;
   private touching = false;
@@ -391,7 +395,8 @@ export class RobotSim {
       radius: ((m?.diameterIn ?? 0) * IN) / 2,
       loadTorque: 0,
       loadSlope: 0,
-      ballDrag: 0
+      ballDrag: 0,
+      fed: { t: -Infinity, speed: 0 }
     };
     if (m !== null && !slide) j.inertia += m.loadLb * 0.45359237 * (m.loadArmIn * IN) ** 2;
     this.joints.push(j);
@@ -544,7 +549,9 @@ export class RobotSim {
     // Preloads sit against the first stopper (a team loads its robot with that closed), or the shooter
     let s = this.pathLength;
     for (const gate of balls.gates) s = Math.min(s, gate.at - POLLEN_DIAMETER_IN / 2);
-    for (let i = 0; i < count && s >= 0; i++, s -= POLLEN_DIAMETER_IN) this.path.push(this.inside(s));
+    // (The last one may stick out of the intake)
+    for (let i = 0; i < count && s > -POLLEN_DIAMETER_IN / 2; i++, s -= POLLEN_DIAMETER_IN)
+      this.path.push(this.inside(s));
   }
 
   /** A ball in the robot, not moving yet. */
@@ -1099,21 +1106,35 @@ export class RobotSim {
   }
 
   /** The furthest a ball at `s` can go now: up to a closed stopper or the flywheel. */
-  private wayEnds(s: number, diameter: number, ahead?: PathBall): number {
+  private wayEnds(s: number, diameter: number): number {
     let end = this.pathLength;
     for (const gate of this.setup.balls.gates) {
       const stop = gate.at - diameter / 2;
-      if (s <= stop + 1e-6 && stop < end && !this.gateOpen(gate) && !this.rides(gate.at, s, diameter, ahead))
-        end = stop;
+      if (s <= stop + 1e-6 && stop < end && !this.letsPass(gate)) end = stop;
     }
     return end;
   }
 
-  /** Whether a ball follows so close behind one that just passed a stopper that this one can't get between them. */
-  private rides(at: number, s: number, diameter: number, ahead?: PathBall): boolean {
-    if (ahead === undefined || 1 / this.setup.balls.pace > FEED.cutSec) return false;
-    const other = diameterOf(ahead);
-    return ahead.s > at - other / 2 + 1e-3 && ahead.s - s < (other + diameter) / 2 + 0.5;
+  /** Whether balls get past a stopper now. One that closes needs a moment to stop a fast row (FEED.stopSec). */
+  private letsPass(gate: RobotSetup["balls"]["gates"][number]): boolean {
+    if (this.gateOpen(gate)) {
+      this.openAt.set(gate, this.time);
+      return true;
+    }
+    return this.isFast() && this.time - (this.openAt.get(gate) ?? -Infinity) < FEED.stopSec;
+  }
+
+  private isFast(): boolean {
+    return 1 / this.setup.balls.pace < FEED.fastSec;
+  }
+
+  /** How fast rollers move the balls they touch (in/s). A fast row doesn't stop at once when they do. */
+  private rowSpeed(feed: Feed): number {
+    const { roller } = feed;
+    const speed = this.pathSpeed(0, feed);
+    if (speed > 0.6 * this.setup.balls.pace * POLLEN_DIAMETER_IN) roller.fed = { t: this.time, speed };
+    else if (this.isFast() && speed > -FEED_STANDS && this.time - roller.fed.t < FEED.stopSec) return roller.fed.speed;
+    return speed;
   }
 
   /** Whether one more ball can come in: there is room for it in the end, and in the intake now, beside the ones still in it. */
@@ -1231,7 +1252,7 @@ export class RobotSim {
       let grip = FEED.coastInPerSec2;
       let want = 0;
       if (feed !== null) {
-        want = this.pathSpeed(0, feed) * ball.grip;
+        want = this.rowSpeed(feed) * ball.grip;
         grip = Math.max(FEED.gripInPerSec2, want ** 2 / (2 * FEED.gripIn));
         feed.roller.ballDrag += FEED.dragNewtons * feed.roller.radius;
       }
@@ -1240,9 +1261,9 @@ export class RobotSim {
       // Where nothing else moves it, the next ball pushes it along
       if (feed === null && behind !== undefined && touches(i + 1)) ball.v = Math.max(ball.v, behind.v);
       let to = ball.s + ball.v * dt;
-      let came = ball.v;
+      const came = ball.v;
       if (ball.v > 0) {
-        let end = this.wayEnds(ball.s, diameterOf(ball), ahead);
+        let end = this.wayEnds(ball.s, diameterOf(ball));
         if (ahead !== undefined && ahead.s - gap(ahead, ball) < end) {
           end = ahead.s - gap(ahead, ball);
           if (to > end) ball.v = Math.max(0, Math.min(ball.v, ahead.v));
@@ -1257,9 +1278,14 @@ export class RobotSim {
       if (ball.s > -POLLEN_DIAMETER_IN / 2) ball.off = ball.off.map((v) => v * (1 - dt / 0.05)) as Vector3;
       const isFree = ahead === undefined || (ahead.shot !== null && ahead.s - ball.s >= gap(ahead, ball) - 1e-6);
       if (isFree && ball.s >= this.pathLength - 1e-6) {
-        // The rollers press it in, also through the balls behind it
-        for (let j = i; j === i || touches(j); j++) came = Math.max(came, this.pathSpeed(Math.max(0, path[j].s)));
-        this.takeByWheel(ball, came);
+        // The rollers press it in, also through the balls behind it. Without them it only lies there
+        const speeds: number[] = [];
+        for (let j = i; j === i || touches(j); j++) {
+          const feed = this.feedAt(Math.max(0, path[j].s));
+          if (feed !== null) speeds.push(this.rowSpeed(feed));
+        }
+        const press = Math.max(0, ...speeds);
+        if (press > 0.1 || came > 1.1 || speeds.length === 0) this.takeByWheel(ball, Math.max(came, press));
       } else if (ball.v < 0 && ball.s < -0.01) {
         path.splice(i--, 1);
         this.dropAtIntake(-ball.v, ball.nectar, ball.off[1]);
@@ -1277,8 +1303,7 @@ export class RobotSim {
     const wheel = this.byId.get(this.setup.balls.shooter.flywheel);
     const feed = this.feedAt(Math.max(0, ball.s)) ?? this.feedAt(Math.max(0, ball.s - POLLEN_DIAMETER_IN));
     if (wheel !== undefined && wheel.w * wheel.radius < EMULATOR.minLaunchSpeedMps) this.bursts.hold("wheel", dt);
-    else if (this.wayEnds(ball.s, diameterOf(ball), this.path[i - 1]) < this.pathLength)
-      this.bursts.hold("stopper", dt);
+    else if (this.wayEnds(ball.s, diameterOf(ball)) < this.pathLength) this.bursts.hold("stopper", dt);
     else if (feed !== null && feed.speed < FEED_STANDS) this.bursts.hold("rollers", dt);
   }
 
