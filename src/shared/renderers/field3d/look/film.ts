@@ -115,13 +115,31 @@ const LAMP_GLSL = `
 `;
 const ALL_LIGHT =
   "RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );";
+const LAMP = "( UNROLLED_LOOP_INDEX >= NUM_DIR_LIGHT_SHADOWS )";
 const LAMP_LIGHT = "lampLight( directLight, geometryNormal, geometryViewDir, material, reflectedLight );";
+
+/**
+ * The fourth number of a corner's color is how much light from all around gets there (workers/daylight.ts). Lamps that cast no shadow
+ * would shine right through a robot's walls: they are dimmed like the sky.
+ */
+const DAYLIGHT = `
+  #ifdef USE_COLOR_ALPHA
+    reflectedLight.indirectDiffuse *= vColor.a;
+    reflectedLight.indirectSpecular *= vColor.a;
+    #ifdef USE_CLEARCOAT
+      clearcoatSpecularIndirect *= vColor.a;
+    #endif
+  #endif
+`;
 
 /** Only the sun gets all of the work, and its shadows are only looked up where it shines. */
 function lighterLights(chunk: string): string {
   const [first, sunlight] = chunk.split("DirectionalLight directionalLight;");
-  const either = (sun: string) => `
-    #if defined( STANDARD ) && ${sun}
+  const either = (lamp: string, light = lamp) => `
+    #if defined( USE_COLOR_ALPHA ) && ${lamp}
+      directLight.color *= vColor.a;
+    #endif
+    #if defined( STANDARD ) && ${light}
       ${LAMP_LIGHT}
     #else
       ${ALL_LIGHT}
@@ -129,7 +147,7 @@ function lighterLights(chunk: string): string {
   return [
     first.replaceAll(ALL_LIGHT, either("1")),
     sunlight
-      .replace(ALL_LIGHT, either("( UNROLLED_LOOP_INDEX >= NUM_DIR_LIGHT_SHADOWS ) && NUM_DIR_LIGHT_SHADOWS > 0"))
+      .replace(ALL_LIGHT, either(LAMP, LAMP + " && NUM_DIR_LIGHT_SHADOWS > 0"))
       .replace(
         "( directLight.visible && receiveShadow ) ? getShadow(",
         "( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow("
@@ -165,6 +183,7 @@ export function loadFilm(mode: GraphicsMode) {
   chunks.fog_fragment = FOG;
   chunks.lights_physical_pars_fragment = original.lights_physical_pars_fragment + LAMP_GLSL;
   chunks.lights_fragment_begin = lighterLights(original.lights_fragment_begin);
+  chunks.aomap_fragment = DAYLIGHT + original.aomap_fragment;
   const start = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )");
   const end = original.shadowmap_pars_fragment.indexOf("#elif defined( SHADOWMAP_TYPE_VSM )", start);
   chunks.shadowmap_pars_fragment =

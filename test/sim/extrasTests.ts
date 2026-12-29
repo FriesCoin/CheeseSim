@@ -29,6 +29,7 @@ import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import Pace from "../../src/shared/renderers/field3d/look/Pace";
 import MenuCamera, { SHOT_SECONDS } from "../../src/shared/renderers/field3d/MenuCamera";
 import thinOut from "../../src/shared/renderers/field3d/thinOut";
+import Daylight, { findAxle } from "../../src/shared/renderers/field3d/workers/daylight";
 import onlySeen from "../../src/shared/renderers/field3d/workers/onlySeen";
 import { packMesh, unpackMesh } from "../../src/shared/renderers/field3d/workers/pack";
 import takeOutHives from "../../src/shared/renderers/field3d/workers/takeOutHives";
@@ -764,6 +765,40 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   const thing = indexed(new THREE.BoxGeometry(0.05, 0.05, 0.05).toNonIndexed());
   onlySeen([tray, thing]);
   check("what is in an open one stays", triangles(thing) >= 10 && triangles(tray) === 10, triangles(thing) + " of 12");
+
+  // Light: a deep open box just over the floor
+  const rest = new THREE.Matrix4().makeTranslation(0, 0, 0.12);
+  const crate = paint(new THREE.BoxGeometry(0.1, 0.1, 0.2).toNonIndexed(), [200, 200, 200]);
+  crate.setIndex(Array.from({ length: 36 }, (_, i) => i).filter((i) => Math.floor(i / 6) !== 4));
+  const day = Daylight.in([{ geometry: crate, rest }])!;
+  const [floor, side] = [day.open(0, 0, 0.022, 0, 0, 1), day.open(0.05, 0, 0.12, 1, 0, 0)];
+  check(
+    "it is dark in a box and light beside it",
+    floor < 0.45 && side > 0.75,
+    floor.toFixed(2) + ", " + side.toFixed(2)
+  );
+  const lit = day.put(crate, rest, null);
+  check(
+    "where the light changes, there are more corners",
+    triangles(lit) > 10 && triangles(lit) < 600,
+    triangles(lit) + " triangles"
+  );
+  check(
+    "...and the box is as large as before",
+    (() => {
+      lit.computeBoundingBox();
+      return near(lit.boundingBox!.getSize(new THREE.Vector3()).length(), Math.hypot(0.1, 0.1, 0.2), 1e-6);
+    })()
+  );
+  const under = day.underneath();
+  const [across, deep] = under.size;
+  const dark = under.data[(across >> 1) + across * (deep >> 1)];
+  check("the floor is dark under a robot, and not far from it", dark < 120 && under.data[0] > 250, String(dark));
+  const wheel = new THREE.CylinderGeometry(0.05, 0.05, 0.04, 32);
+  check(
+    "a wheel is told from a box",
+    findAxle([{ geometry: wheel, rest }])?.along === 1 && findAxle([{ geometry: crate, rest }]) === null
+  );
 
   const mesh = new THREE.Mesh(thin);
   mesh.name = "metal";

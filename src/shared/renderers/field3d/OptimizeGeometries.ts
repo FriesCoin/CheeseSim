@@ -341,7 +341,8 @@ function getGeometries(
 
       // Save final geometry
       if (include) {
-        if (!isTransparent) geometry = closeUp(geometry);
+        // (The ready-made robot has only sides that show: tools/robot/dress.ts)
+        if (!isTransparent && mesh.userData.onlySeen !== true) geometry = closeUp(geometry);
         let outputIndex = 0;
         if (slicingSize !== undefined && maxRadius * 2 < slicingSize) {
           outputIndex = 1 + getSpiralIndex(Math.floor(center.x / slicingSize), Math.floor(center.y / slicingSize));

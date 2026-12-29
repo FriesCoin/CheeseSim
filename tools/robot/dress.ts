@@ -11,7 +11,8 @@
  *
  * The export: model.glb (the frame), model_0.glb (the turret), model_1.glb (the pollinator arm), model_2.glb to model_5.glb (the wheels).
  * What comes out has the same parts in the robot's own frame (x ahead, y left, z up), the turret facing ahead, and two more: the hood
- * (model_6.glb), so that it can tilt, and the disc (model_7.glb), so that it can turn. Details too small to see are gone.
+ * (model_6.glb), so that it can tilt, and the disc (model_7.glb), so that it can turn. Details too small to see are gone, and so is
+ * what nobody can see from anywhere: screws in their holes, the insides of motors. That was half of the triangles.
  *
  * What something is made of is in the name of its material, for the app to read (OptimizeGeometries.ts): "Carbon fiber", "Metal",
  * anything else is plastic, and clear plastic is see-through. A material with a picture keeps it. The pictures are next to this file:
@@ -24,7 +25,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { writeGlb } from "../../src/main/electron/glbSplit";
+import { closeUp } from "../../src/shared/renderers/field3d/OptimizeGeometries";
 import thinOut from "../../src/shared/renderers/field3d/thinOut";
+import onlySeen, { THOROUGH } from "../../src/shared/renderers/field3d/workers/onlySeen";
 
 const [from, to = "bundledAssets/Robot_HT-BIOBUZZ"] = process.argv.slice(2);
 const HERE = "tools/robot";
@@ -265,11 +268,27 @@ class Model {
       ([colors, names]) => names.test(name) && (colors === "" || new RegExp("^(" + colors + ")$").test(color))
     );
     const [r, g, b] = color.split(",").map(Number);
-    const thin = thinOut(geometry, detailOf(piece));
+    const thin = thinOut(found?.[2].opacity === undefined ? closeUp(geometry) : geometry, detailOf(piece));
     if (thin.getIndex()!.count > 0) this.add(found?.[2] ?? plastic((r << 16) | (g << 8) | b), thin);
   }
 
+  /** What is behind something from everywhere goes. Clear plastic is in nobody's way. */
+  private dropHidden() {
+    const solid = [...this.parts.values()].filter(
+      ({ look }) => look.opacity === undefined && look.picture === undefined
+    );
+    onlySeen(
+      solid.flatMap(({ list }) => list),
+      THOROUGH
+    );
+    // (Too fine to change anything, but it leaves out the corners nobody needs)
+    for (const part of solid)
+      part.list = part.list.map((geometry) => thinOut(geometry, 1e-5)).filter((g) => g.getIndex()!.count > 0);
+    for (const [key, { list }] of this.parts) if (list.length === 0) this.parts.delete(key);
+  }
+
   write(file: string) {
+    this.dropHidden();
     const json: Record<string, any> = {
       asset: { version: "2.0", generator: "CheeseSim tools/robot/dress.ts" },
       scene: 0,
@@ -341,7 +360,7 @@ class Model {
         primitive.indices = accessor(count < 65536 ? new Uint16Array(numbers) : new Uint32Array(numbers), 1);
       }
       const name = look.material + (look.picture === undefined ? " " + color.getHexString() : "");
-      json.meshes.push({ name, primitives: [primitive] });
+      json.meshes.push({ name, primitives: [primitive], extras: { onlySeen: true } });
       json.nodes.push({ name, mesh: json.meshes.length - 1 });
       json.scenes[0].nodes.push(json.nodes.length - 1);
     }

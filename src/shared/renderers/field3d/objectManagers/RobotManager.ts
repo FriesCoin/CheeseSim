@@ -19,7 +19,9 @@ import ObjectManager from "../ObjectManager";
 import ResizableInstancedMesh from "../ResizableInstancedMesh";
 import type { Seen } from "../levels";
 import { dressSurfaces } from "../surfaces";
-import { PackedMesh, unpackMesh } from "../workers/pack";
+import type { PackedRobot } from "../workers/loadRobot";
+import { unpackMesh } from "../workers/pack";
+import { makeUnderneath } from "./underneath";
 
 /** Draws a robot model (or a HIVE bar) and its moving parts. */
 export default class RobotManager extends ObjectManager<Field3dRobot> {
@@ -84,11 +86,12 @@ export default class RobotManager extends ObjectManager<Field3dRobot> {
         WorkerManager.request("../bundles/loadRobot.js", {
           robotConfig: robotConfig,
           mode: this.mode
-        }).then((result: PackedMesh[][]) => {
+        }).then(({ parts, underneath }: PackedRobot) => {
           if (loadingCounter !== this.loadingCounter) return; // Another model was chosen
-          this.meshes = result.map((packed) => {
+          this.meshes = parts.map((packed, i) => {
             const model = new THREE.Group().add(...packed.map(unpackMesh));
             dressSurfaces(model, this.mode, "robot");
+            if (i === 0 && underneath !== null) model.add(makeUnderneath(underneath));
             const meshes = [...model.children] as THREE.Mesh[];
             // Real AprilTags on any tag plates (shared material, so every instance gets them)
             meshes.filter(isAprilTagPlate).forEach((mesh) => applyAprilTagPlate(mesh, this.mode));

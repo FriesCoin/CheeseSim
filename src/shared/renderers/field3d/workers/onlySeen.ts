@@ -16,19 +16,31 @@
 
 import * as THREE from "three";
 
-/** The cubes are this large (m). Nobody looks through a slot narrower than about one of them. */
-const CUBE = 0.004;
-/** With more of them than this it would take too long: they get larger. */
-const MOST_CUBES = 9e6;
+type Care = {
+  /** The cubes are this large (m). Nobody looks through a slot narrower than about one of them. */
+  cube: number;
+  /** With more of them than this it would take too long: they get larger. */
+  mostCubes: number;
+  /** In how many directions one looks, and from how many spots (for each cube's length of a triangle). */
+  ways: number;
+  spots: number;
+};
+const QUICK: Care = { cube: 0.004, mostCubes: 9e6, ways: 90, spots: 0.34 };
+/** Takes a minute, and nothing is missing up close either: for the ready-made robot (tools/robot/dress.ts). */
+export const THOROUGH: Care = { cube: 0.0014, mostCubes: 6e7, ways: 420, spots: 0.7 };
+
 /** Room around the model, in cubes. */
 const PAD = 3;
 
-const WAYS = 90;
-const ways = new Float64Array(WAYS * 3);
-for (let i = 0; i < WAYS; i++) {
-  const z = 1 - (2 * i + 1) / WAYS;
-  const r = Math.sqrt(1 - z * z);
-  ways.set([r * Math.cos(i * 2.399963), r * Math.sin(i * 2.399963), z], i * 3);
+/** Directions, evenly all around. */
+function allWays(count: number): Float64Array {
+  const ways = new Float64Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const z = 1 - (2 * i + 1) / count;
+    const r = Math.sqrt(1 - z * z);
+    ways.set([r * Math.cos(i * 2.399963), r * Math.sin(i * 2.399963), z], i * 3);
+  }
+  return ways;
 }
 
 /** Spots all over a triangle, this many to the cube, its corners too. Stops when `use` says so, and tells whether it did. */
@@ -58,7 +70,8 @@ function over(
 }
 
 /** @param parts Everything solid, all in one frame, with a list of triangles. They keep their corners and get a shorter list. */
-export default function onlySeen(parts: THREE.BufferGeometry[]) {
+export default function onlySeen(parts: THREE.BufferGeometry[], care = QUICK) {
+  const ways = allWays(care.ways);
   const bounds = new THREE.Box3();
   for (const part of parts) {
     part.computeBoundingBox();
@@ -66,7 +79,7 @@ export default function onlySeen(parts: THREE.BufferGeometry[]) {
   }
   if (bounds.isEmpty()) return;
   const wide = bounds.getSize(new THREE.Vector3());
-  const cube = Math.max(CUBE, Math.cbrt((wide.x * wide.y * wide.z) / MOST_CUBES));
+  const cube = Math.max(care.cube, Math.cbrt((wide.x * wide.y * wide.z) / care.mostCubes));
   const nx = Math.ceil(wide.x / cube) + 2 * PAD;
   const ny = Math.ceil(wide.y / cube) + 2 * PAD;
   const nz = Math.ceil(wide.z / cube) + 2 * PAD;
@@ -106,7 +119,7 @@ export default function onlySeen(parts: THREE.BufferGeometry[]) {
       ox /= length;
       oy /= length;
       oz /= length;
-      const seen = over(corners[i], a * 3, b * 3, c * 3, 0.34, (x, y, z) => {
+      const seen = over(corners[i], a * 3, b * 3, c * 3, care.spots, (x, y, z) => {
         for (let way = 0; way < ways.length; way += 3) {
           const dx = ways[way];
           const dy = ways[way + 1];
