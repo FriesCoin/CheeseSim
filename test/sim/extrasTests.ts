@@ -22,7 +22,7 @@ import MatchCues from "../../src/shared/physics/robotsim/MatchCues";
 import { cutMatch } from "../../src/shared/physics/robotsim/matchRecording";
 import { makeSensor } from "../../src/shared/physics/robotsim/RobotSetup";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
-import RunRecorder, { GhostWriter, ghostPose, readGhost } from "../../src/shared/physics/robotsim/RunRecorder";
+import RunRecorder, { GhostWriter, between, ghostPose, readGhost } from "../../src/shared/physics/robotsim/RunRecorder";
 import RunStats, { advice, findings } from "../../src/shared/physics/robotsim/RunStats";
 import SmoothView from "../../src/shared/physics/robotsim/SmoothView";
 import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/shared/physics/robotsim/TagVision";
@@ -248,6 +248,11 @@ check(
   check("slow motion glides between moments", near(middle.pose[0], x, 2e-4));
   check("before the start is the start", near(recorder.at(-5)!.t, views[0].t, 1e-9));
   check("after the end is the end", near(recorder.at(1e6)!.t, end.t, 1e-9));
+  const picked = { ...end, t: end.t + 0.016, pollen: end.pollen.filter((_, i) => i !== 3) };
+  const twitched = [0.2, 0.5, 0.8]
+    .flatMap((f) => between(end, picked, f).pollen)
+    .filter((p) => !end.pollen.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-6));
+  check("when a ball is picked up, the others stay where they are", twitched.length === 0, twitched.length + " moved");
   const short = new RunRecorder(2);
   views.forEach((v) => short.add(v.t, v));
   check("old moments are dropped", near(short.end() - short.start(), 2, 0.05));

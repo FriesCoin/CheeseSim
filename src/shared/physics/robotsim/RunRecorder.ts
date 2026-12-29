@@ -42,6 +42,8 @@ const UNIT = 32767;
 const ANGLE = 1e4;
 /** Two moments' balls further apart than this (m) aren't the same ball: don't glide between them. */
 const SAME_BALL = 0.35;
+/** Nearer than this (m) it is the same one for sure. */
+const HARDLY_MOVED = 0.005;
 
 function wrap(angle: number): number {
   return angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
@@ -114,18 +116,37 @@ function unpack(t: number, data: Int16Array): ReplayMoment {
 
 const mix = (a: number, b: number, f: number) => a + (b - a) * f;
 
-function mixPoints(a: Vector3[], b: Vector3[], f: number): Vector3[] {
-  // A ball that was picked up, shot or scored in between is missing from one of them
-  if (a.length !== b.length) {
-    const [near, other] = f < 0.5 ? [a, b] : [b, a];
-    return mixPoints(near.slice(0, other.length), other.slice(0, near.length), f < 0.5 ? f : 1 - f).concat(
-      near.slice(other.length)
-    );
+const apart = (p: Vector3, q: Vector3) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
+
+/** The ball clearly nearer to `p` than `q` is, if there is one. */
+function nearer(p: Vector3, q: Vector3 | undefined, list: Vector3[]): Vector3 | undefined {
+  let found = q;
+  let least = q === undefined ? Infinity : apart(p, q) / 4;
+  for (const other of list) {
+    const d = apart(p, other);
+    if (d < least) [found, least] = [other, d];
   }
-  return a.map((p, i) => {
-    const q = b[i];
-    if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > SAME_BALL) return f < 0.5 ? p : q;
-    return [mix(p[0], q[0], f), mix(p[1], q[1], f), mix(p[2], q[2], f)];
+  return found;
+}
+
+/**
+ * Where a ball is in the other moment (null = it isn't there: picked up, shot or scored in between). Mostly it has the same number. When
+ * one is gone, the numbers after it move up.
+ */
+function sameBall(number: number, list: Vector3[], others: Vector3[]): Vector3 | null {
+  const p = list[number];
+  const guess: Vector3 | undefined = others[number];
+  if (guess !== undefined && apart(p, guess) < HARDLY_MOVED ** 2) return guess;
+  const found = nearer(p, guess, others);
+  if (found === undefined || apart(p, found) > SAME_BALL ** 2) return null;
+  return nearer(found, p, list) === p ? found : null; // It may be somebody else's
+}
+
+function mixPoints(a: Vector3[], b: Vector3[], f: number): Vector3[] {
+  const [near, other, share] = f < 0.5 ? [a, b, f] : [b, a, 1 - f];
+  return near.map((p, i) => {
+    const q = sameBall(i, near, other);
+    return q === null ? p : [mix(p[0], q[0], share), mix(p[1], q[1], share), mix(p[2], q[2], share)];
   });
 }
 
