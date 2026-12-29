@@ -20,8 +20,8 @@ export const LEVELS: Record<GraphicsMode, number[]> = {
 };
 /** The smallest detail in what only casts a shadow (m). */
 export const ROUGH_DETAIL = 0.008;
-/** A detail may be missing if it is this much smaller than a dot. */
-const SMALLER = 0.85;
+/** A detail may be missing if it is no larger than this many dots: its corners move by a third of that. */
+const DOTS = 1.2;
 
 /** Where the picture is taken from, and how wide a dot of it is 1 m away (m). */
 export type Seen = { eye: THREE.Vector3; dot: number };
@@ -29,7 +29,7 @@ export type Seen = { eye: THREE.Vector3; dot: number };
 /** @param distance How far away the nearest bit of it is (m). */
 export function levelFor(levels: number[], distance: number, dot: number): number {
   let best = levels[0];
-  for (const detail of levels) if (detail <= SMALLER * dot * distance) best = detail;
+  for (const detail of levels) if (detail <= DOTS * dot * distance) best = detail;
   return best;
 }
 

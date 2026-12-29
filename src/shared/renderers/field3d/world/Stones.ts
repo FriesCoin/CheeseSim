@@ -148,7 +148,7 @@ export default class Stones {
   /** @param uniforms The ground's. */
   constructor(uniforms: Record<string, THREE.IUniform>, crumbs: number, drifting: number) {
     const random = makeRandom(20262027);
-    const big = Array.from({ length: 5 }, () => makeLump(random, 9));
+    const big = Array.from({ length: 5 }, () => makeLump(random, 7));
     const small = Array.from({ length: 3 }, () => makeLump(random, 3));
     // Most crumbs are smaller than an egg, and the pieces in the sky are 60 m away and more
     const own = makeRandom(5);
@@ -186,8 +186,8 @@ export default class Stones {
         kind: loose.length % small.length
       });
     }
-    this.add(small, loose, uniforms, "GROUND", true, ({ size }) => size.z >= 0.055);
-    this.add(tiny, loose, uniforms, "GROUND", true, ({ size }) => size.z < 0.055);
+    this.add(small, loose, uniforms, "GROUND", true, ({ size }) => size.z >= 0.08);
+    this.add(tiny, loose, uniforms, "GROUND", true, ({ size }) => size.z < 0.08);
 
     // Pieces in the sky, most of them the way the planet is
     const sky: Placed[] = [];
