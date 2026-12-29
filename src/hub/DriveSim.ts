@@ -557,7 +557,6 @@ export default class DriveSim {
     this.extras.onView(v, {
       clock: this.clock,
       me: this.alliance(),
-      setup: this.config.setup,
       match: { step: this.match.getStep(), left: this.match.secondsLeft() },
       practice: this.match.isPractice(),
       running: this.opState?.state === "running",

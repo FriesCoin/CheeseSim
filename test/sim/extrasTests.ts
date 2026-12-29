@@ -16,12 +16,13 @@ import {
   hiveSolids,
   simToLogTranslation
 } from "../../src/shared/physics/GamePresets";
+import BallCues from "../../src/shared/physics/robotsim/BallCues";
+import MatchCues from "../../src/shared/physics/robotsim/MatchCues";
 import { cutMatch } from "../../src/shared/physics/robotsim/matchRecording";
 import { makeSensor } from "../../src/shared/physics/robotsim/RobotSetup";
 import { RobotSim, RobotSimView } from "../../src/shared/physics/robotsim/RobotSim";
 import RunRecorder, { GhostWriter, ghostPose, readGhost } from "../../src/shared/physics/robotsim/RunRecorder";
 import RunStats, { advice } from "../../src/shared/physics/robotsim/RunStats";
-import SoundCues, { Cue, motorRoles } from "../../src/shared/physics/robotsim/SoundCues";
 import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/shared/physics/robotsim/TagVision";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
 import takeOutHives from "../../src/shared/renderers/field3d/workers/takeOutHives";
@@ -249,36 +250,41 @@ check(
   check("junk isn't a ghost", readGhost({ score: 1, xyh: [1, 2] }) === null && readGhost("x") === null);
 }
 
-// Sounds
+// Shots and pickups
 {
-  const roles = motorRoles(setup);
+  const balls = new BallCues();
+  const heard = views.flatMap((v) => balls.update(v));
+  const shots = heard.filter((cue) => cue === "shot").length;
+  check("each ball the robot shoots is heard", shots > 0 && shots === end.fired, shots + " of " + end.fired);
+  const pickups = heard.length - shots;
+  const loaded = views[0].holding;
+  const held = views[views.length - 1].holding;
   check(
-    "every wheel's motor sounds like the drive",
-    wheels.every((w) => roles.get(w.device) === "drive")
+    "each ball it picks up is heard, but not the ones it starts with",
+    pickups === end.fired + held - loaded && heard[0] === "shot",
+    heard.join(" ")
   );
-  const cues = new SoundCues("blue");
-  const heard: Cue[] = [];
-  let loudest = 0;
-  let quietAtRest = true;
-  for (const v of views) {
-    const frame = cues.update(v, roles);
-    heard.push(...frame.cues);
-    loudest = Math.max(loudest, frame.flywheel.level);
-    if (v.t < 0.19) quietAtRest &&= frame.drive.level === 0 && frame.flywheel.level === 0;
-  }
-  const count = (cue: Cue) => heard.filter((c) => c === cue).length;
-  check("one bang per ball", count("shot") === end.fired, heard.join(" "));
-  check("each miss is heard once", count("missed") === end.fired - end.scored);
-  check("the flywheel is heard", loudest > 0.3);
-  check("a robot at rest is silent", quietAtRest);
-  check("loading the robot isn't a pickup", heard.indexOf("pickup") === -1 || heard.indexOf("pickup") > 0);
+  const next = (t: number, fired: number, holding: number) => balls.update({ t, fired, holding }).join(" ");
+  const last = views[views.length - 1].t;
+  check(
+    "a pickup is heard, also while shooting, and a new match is quiet",
+    [
+      next(last + 1, end.fired, held + 1),
+      next(last + 2, end.fired, held + 1),
+      next(last + 3, end.fired + 1, held + 1),
+      next(0, 0, 4),
+      next(1, 0, 4)
+    ].join() === "pickup,,shot pickup,,"
+  );
+}
 
-  const clock = new SoundCues("blue");
+// The match clock
+{
+  const clock = new MatchCues();
   const during: string[] = [];
   const say = (step: "off" | "countdown" | "auto" | "transition" | "teleop" | "over", length: number) => {
     for (let left = length; left >= -0.001; left -= 0.05)
-      for (const cue of clock.update(views[0], roles, { step, left: length === 0 ? null : Math.max(0, left) }).cues)
-        during.push(cue);
+      during.push(...clock.update(step, length === 0 ? null : Math.max(0, left)));
   };
   say("countdown", 3);
   say("auto", 30);
@@ -295,7 +301,7 @@ check(
     whole === "three two one charge autoEnd pickUp three two one teleop lastMinute whistle matchEnd",
     whole
   );
-  check("a stopped match gets the foghorn", during.join(" ") === "three two one charge stopped", during.join(" "));
+  check("a match that is stopped falls silent", during.join(" ") === "three two one charge stopped", during.join(" "));
 
   // A recording of a whole match that starts 7 s in, a bit off center and with some hiss: [when it starts, how long]
   const rate = 8000;

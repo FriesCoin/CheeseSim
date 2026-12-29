@@ -10,8 +10,8 @@
  */
 
 import { AUTO_SECONDS, TELEOP_SECONDS } from "../FieldScore";
+import type { MatchCue } from "./MatchCues";
 import { TRANSITION_SECONDS } from "./MatchRunner";
-import type { MatchCue } from "./SoundCues";
 
 const TELEOP = AUTO_SECONDS + TRANSITION_SECONDS;
 const END = TELEOP + TELEOP_SECONDS;

@@ -11,18 +11,18 @@
 
 import { AUTO_SECONDS, LiveScore, TELEOP_SECONDS, totalPoints } from "../shared/physics/FieldScore";
 import type { Alliance } from "../shared/physics/GamePresets";
+import BallCues from "../shared/physics/robotsim/BallCues";
+import MatchCues from "../shared/physics/robotsim/MatchCues";
 import { MatchStep, TRANSITION_SECONDS } from "../shared/physics/robotsim/MatchRunner";
-import type { RobotSetup } from "../shared/physics/robotsim/RobotSetup";
 import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import RunRecorder, { GhostTrack, GhostWriter, ghostPose } from "../shared/physics/robotsim/RunRecorder";
 import RunStats, { RunSummary } from "../shared/physics/robotsim/RunStats";
-import SoundCues, { motorRoles } from "../shared/physics/robotsim/SoundCues";
 import ReplayBar, { ReplayMark } from "../shared/renderers/ReplayBar";
 import { buildRunReport } from "../shared/renderers/RunReport";
 import { BEHIND_ROBOT, BROADCAST, DRIVER, FROM_ABOVE } from "../shared/renderers/field3d/FollowCamera";
 import type FieldView from "./FieldView";
 import { bestGhost, pastRuns, rememberRun } from "./runHistory";
-import SimSound from "./simSound";
+import Sounds from "./sounds";
 
 const SOUND_KEY = "cheesescope.sound";
 const GHOST_KEY = "cheesescope.showGhost";
@@ -31,13 +31,10 @@ const MATCH_SECONDS = AUTO_SECONDS + TRANSITION_SECONDS + TELEOP_SECONDS;
 const INSTANT_REPLAY = 20;
 /** A run shorter than this has nothing to report (s). */
 const SHORTEST_RUN = 5;
-/** No view for this long: the robot isn't being simulated, so it makes no noise (ms). */
-const SILENT_AFTER = 300;
 
 export type RunNow = {
   clock: number;
   me: Alliance;
-  setup: RobotSetup;
   /** The match being played, if any. */
   match: { step: MatchStep; left: number | null };
   /** That match is only practice, from TELEOP on: no ghost, no best score, no report by itself. */
@@ -64,12 +61,11 @@ function remember(key: string, value: string) {
 }
 
 export default class RunExtras {
-  private sound = new SimSound();
+  private sound = new Sounds();
   /** What muting took the volume from. */
   private volumeBefore = "60";
-  private cues = new SoundCues("blue");
-  private roles: { setup: RobotSetup; roles: ReturnType<typeof motorRoles> } | null = null;
-  private lastViewMs = 0;
+  private clockCues = new MatchCues();
+  private ballCues = new BallCues();
 
   private recorder = new RunRecorder(MATCH_SECONDS + 30);
   private replay = new ReplayBar(() => this.closeReplay());
@@ -138,7 +134,7 @@ export default class RunExtras {
   }
 
   useSounds(files: Record<string, Uint8Array>) {
-    this.sound.setRecordings(files);
+    void this.sound.setRecordings(files);
   }
 
   private tool<T extends HTMLElement = HTMLButtonElement>(name: string): T {
@@ -160,14 +156,10 @@ export default class RunExtras {
       // Your drivers walk around to the other side with you
       if (this.field.getCamera() === DRIVER[this.cuesFor]) this.field.setCamera(DRIVER[now.me]);
       this.cuesFor = now.me;
-      this.cues.setAlliance(now.me);
     }
-    if (this.roles?.setup !== now.setup) this.roles = { setup: now.setup, roles: motorRoles(now.setup) };
-    const frame = this.cues.update(v, this.roles.roles, now.match);
-    // A replay is watched in silence: the robot you hear isn't the one you see
-    if (this.replay.isOpen()) this.sound.hush();
-    else this.sound.play(frame);
-    this.lastViewMs = performance.now();
+    const cues = [...this.clockCues.update(now.match.step, now.match.left), ...this.ballCues.update(v)];
+    // A replay is watched in silence: what you hear isn't what you see
+    if (!this.replay.isOpen()) for (const cue of cues) this.sound.play(cue);
 
     this.offset = now.clock - v.t;
     this.recorder.add(now.clock, v);
@@ -303,7 +295,6 @@ export default class RunExtras {
 
   /** What to draw: the robot now, or the moment the replay is at. */
   shown(live: RobotSimView | null): RobotSimView | null {
-    if (performance.now() - this.lastViewMs > SILENT_AFTER) this.sound.hush();
     if (live === null || !this.replay.isOpen()) return live;
     const moment = this.recorder.at(this.replay.time());
     return moment === null ? live : { ...live, ...moment };

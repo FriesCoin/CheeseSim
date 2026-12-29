@@ -45,10 +45,10 @@ win, 1 for a tie, and 1 each for 16 LEAVE and PARK points, 4 TIPs and 7 TIPs. Th
 come a semifinal and a final. (Real playoffs give you a second chance after a loss; these don't.) A match you stop early is played again, and the event waits for you
 when you close the app.
 
-**The sounds** are the ones at an event: 3, 2, 1 and a cavalry charge, three buzzers when AUTO ends, "pick up your controllers", three
-bells for TELEOP, a chime at one minute, a train whistle at 20 seconds and the long buzzer. **To use another recording** (an .mp3 of a
-match timer, for example), drop it on the window. It has to be a whole match, quiet between the sounds, and CheeseScope finds each sound
-in it. To go back, or to use single sounds, choose gear → **Match Sounds Folder**: the README in it has the names. The slider in the top bar sets how loud it is.
+**The match clock** sounds as at an event: 3, 2, 1 and a cavalry charge, three buzzers when AUTO ends, "pick up your controllers", three
+bells for TELEOP, a chime at one minute, a train whistle at 20 seconds and the long buzzer. The only other sounds are a thump when your robot shoots and a pop when it picks up a ball. **To use another
+recording** (an .mp3 of a match timer, for example), drop it on the window. It has to be a whole match, quiet between the sounds, and
+CheeseScope finds each sound in it. To go back, or to use single sounds, choose gear → **Match Sounds Folder**: the README in it has the names. The slider in the top bar sets how loud it is.
 
 Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page.
 

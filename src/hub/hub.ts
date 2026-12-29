@@ -7,14 +7,14 @@
 /** Starts the page: connects the Drive Sim to the main process and draws every frame. */
 
 import type { CheeseScopeAssets } from "../shared/CheeseScopeAssets";
-import { MATCH_CUES } from "../shared/physics/robotsim/SoundCues";
+import { MATCH_CUES } from "../shared/physics/robotsim/MatchCues";
 import type Preferences from "../shared/Preferences";
 import type { Envelope, ToMain, ToWindow } from "../shared/WindowMessages";
 import CodeDrawing from "./CodeDrawing";
 import Dashboards from "./Dashboards";
 import DriveSim from "./DriveSim";
 import FieldView from "./FieldView";
-import { readRecording } from "./matchSounds";
+import { readRecording } from "./sounds";
 
 declare global {
   interface Window {
@@ -125,7 +125,7 @@ async function useSound(file: File, path: string) {
             sound.cues.length +
             " of a match's " +
             all +
-            " sounds in it, and keeps its own for the rest. "
+            " sounds in it. The rest stay as they were. "
           : "CheeseScope found all " + all + " sounds of a match in it. "
         : "") + "Play a match to hear it. To go back, delete the file in gear → Match Sounds Folder."
   });

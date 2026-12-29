@@ -54,7 +54,7 @@ page, 3D field, sound                        files, dialogs, menus              
   Loose files next to a library's classes (Panels' field pictures) come from Gradle as `RES`. Tried with FTC Dashboard 0.4.17, 0.5 and 0.6 and Panels 1.0.x before and after Sinister.
 - **`src/shared/physics/robotsim/`**: `RobotSetup` (the Hardware page's data, configuration XML, `setupProblems`), `RobotSim` (the physics),
   `setupQuestions` + `wheelNames` (from a team's configuration to its own robot), `MotorCatalog`, `TeamRobot` (the default robot), `messages.ts`, then what watches a run: `RunScore`, `MatchRunner`, `Referee`, `HumanPlayer`,
-  `RunStats`, `RunRecorder`, `SoundCues`, `RepeatTest`. `Bots` + `botPaths` are the other robots: ours, not the team's code, so rule 1 isn't about
+  `RunStats`, `RunRecorder`, `MatchCues`, `BallCues`, `RepeatTest`. `Bots` + `botPaths` are the other robots: ours, not the team's code, so rule 1 isn't about
   them. They share the field's balls with the robot (`TeleopWorld`) and are drawn by `BotManager`. `ShotFinder` is Find shots.
   `spots` turns marked places into Java poses. `TagVision` is what a Limelight sees: it works out where the HIVEs' tags are in the picture (none is drawn),
   and `RobotSimHost` hands the answer to `LimelightServer.java` as `ll`. Its numbers are in `EMULATOR.limelight`.
@@ -64,9 +64,10 @@ page, 3D field, sound                        files, dialogs, menus              
   field), `FieldScore` (points), `FieldSolids`.
 - **`src/hub/`**: `hub.ts` starts the page, `DriveSim.ts` is its logic (panel, Driver Station, project), `FieldView.ts` the 3D field with the readouts,
   `src/main/electron/fieldCad.ts` adds a person's own copy of FIRST's field; `takeOutHives` lifts the HIVEs out of it so they tip, and `DrawnHive.ts` draws them when it isn't there. `simField.ts` turns a `RobotSimView` into what is drawn, `robotHardware.ts` the Hardware page, `gamepads.ts` controllers and keyboard, `RunExtras.ts`
-  replay, ghost, report and sound. `CodeDrawing.ts` listens to the dashboards' web sockets and draws the code's field overlay on the 3D floor. `matchSounds.ts` plays the match clock's sounds (manual Table 9-1): `matchRecording.ts` cuts
-  them out of `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`), and what it lacks is synthesized. Don't commit
-  FIRST's own recordings. A team's own go in `<userData>/matchSounds` (dropped on the window). In `www/hub.html` an element with `data-el="x"` is `this.el.x` in DriveSim.
+  replay, ghost, report and sound. `CodeDrawing.ts` listens to the dashboards' web sockets and draws the code's field overlay on the 3D floor. `sounds.ts` plays all there is to hear: the match clock (manual Table 9-1), a shot and
+  a pickup (`BallCues`, `ballSounds.ts`). The team had every other sound taken out, so don't add any unasked. The clock's (`MatchCues`) are cut by `matchRecording.ts` out of
+  `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`). Don't commit FIRST's own recordings. A team's own go in
+  `<userData>/matchSounds` (dropped on the window). In `www/hub.html` an element with `data-el="x"` is `this.el.x` in DriveSim.
 - **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `field3d/` (field, robots, balls, backdrop, cameras), `MatchHud` (scoreboard).
 
 ## Conventions
