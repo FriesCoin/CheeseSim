@@ -109,7 +109,8 @@ export const HEAVEN_GLSL = `
     float up = v.z + 0.07;
     vec3 c = mix(vec3(0.050, 0.019, 0.092), vec3(0.014, 0.007, 0.040), smoothstep(0.0, 0.30, up));
     c = mix(c, vec3(0.0045, 0.0028, 0.015), smoothstep(0.2, 0.8, up));
-    c += haze(v) * 0.85 * exp(-max(up, 0.0) * 13.0);
+    vec3 around = haze(v);
+    c += around * 0.85 * exp(-max(up, 0.0) * 13.0);
 
     // Clouds of gas (the picture starts 14 degrees under the horizon)
     vec2 at = vec2(atan(v.y, v.x) / AROUND, (asin(clamp(v.z, -1.0, 1.0)) + 0.2443461) / 1.8151424);
@@ -117,8 +118,8 @@ export const HEAVEN_GLSL = `
     c += gas * gas * 2.0 * 0.95;
 
     // The sun
-    float toSun = max(dot(v, sunDirection), 0.0);
-    c += vec3(1.0, 0.86, 0.66) * (pow(toSun, 9000.0) * 90.0 + pow(toSun, 900.0) * 1.6 + pow(toSun, 60.0) * 0.12);
+    float toSun = dot(v, sunDirection);
+    if (toSun > 0.92) c += vec3(1.0, 0.86, 0.66) * (pow(toSun, 9000.0) * 90.0 + pow(toSun, 900.0) * 1.6 + pow(toSun, 60.0) * 0.12);
 
     // The planet, in its own light
     float ahead = dot(v, planetDirection);
@@ -133,13 +134,14 @@ export const HEAVEN_GLSL = `
         vec4 s = textureLod(planetPicture, p, blur);
         vec3 light = s.rgb / max(s.a, 1e-3);
         // Down by the horizon it sinks into the glow
-        light = mix(light * light * 4.0, haze(v) * 0.9, 0.45 * (1.0 - smoothstep(-0.07, 0.10, v.z)));
+        light = mix(light * light * 4.0, around * 0.9, 0.45 * (1.0 - smoothstep(-0.07, 0.10, v.z)));
         c = mix(c, light, s.a);
       }
     }
 
     // The hills: a picture on the inside of a wide cylinder, so they shift a little when you move
     float a = dot(v.xy, v.xy), b = dot(eye.xy, v.xy);
+    if (v.z > 0.45 * sqrt(a)) return c; // Over all of them
     float t = (-b + sqrt(max(b * b - a * (dot(eye.xy, eye.xy) - 16900.0), 0.0))) / max(a, 1e-6);
     vec3 hit = eye + v * t;
     float high = ((hit.z - 1.8) / 130.0 + 0.12) / 0.442;

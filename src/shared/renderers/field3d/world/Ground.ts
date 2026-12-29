@@ -217,8 +217,9 @@ export const CHEESE_GLSL = `
     c += base * vec3(1.05, 0.40, 0.045) * lit.z;
     c += SUNLIGHT * shine(n, v, sunDirection, rough) * lit.x;
     // The sky, faintly mirrored in the wax
-    float edge = pow(1.0 - max(dot(n, v), 0.0), 5.0);
-    c += haze(reflect(-v, n)) * (0.03 + 0.55 * edge) * lit.y * (1.0 - rough);
+    float edge = 1.0 - max(dot(n, v), 0.0);
+    edge *= edge * edge * edge * edge;
+    c += vec3(0.25, 0.085, 0.215) * (0.03 + 0.55 * edge) * lit.y * (1.0 - rough);
     return c;
   }
 
@@ -248,6 +249,9 @@ const GROUND_FRAGMENT = `
   uniform sampler2D fieldShadow;
   uniform mat4 fieldShadowMatrix;
   uniform float fieldShadowOn;
+  /** How many dots the pictures of the light have for each meter. */
+  uniform float nearDots;
+  uniform float farDots;
   varying vec3 vPlace;
   varying vec3 vWorld;
   varying vec3 vEye;
@@ -266,12 +270,11 @@ const GROUND_FRAGMENT = `
     vec3 s = (fieldShadowMatrix * vec4(vWorld, 1.0)).xyz;
     vec2 edge = min(s.xy, 1.0 - s.xy);
     if (min(edge.x, edge.y) <= 0.0 || s.z > 1.0) return 1.0;
-    float sum = 0.0;
-    for (int i = 0; i < 9; i++) {
-      vec2 o = (vec2(float(i % 3), float(i / 3)) - 1.0) * 0.0022;
-      sum += step(s.z - 0.002, unpackRGBAToDepth(textureLod(fieldShadow, s.xy + o, 0.0)));
-    }
-    return mix(1.0, sum / 9.0, smoothstep(0.0, 0.06, min(edge.x, edge.y)));
+    vec4 near_ = vec4(
+      unpackRGBAToDepth(textureLod(fieldShadow, s.xy + vec2(-0.0020, -0.0008), 0.0)), unpackRGBAToDepth(textureLod(fieldShadow, s.xy + vec2(0.0008, -0.0020), 0.0)),
+      unpackRGBAToDepth(textureLod(fieldShadow, s.xy + vec2(0.0020, 0.0008), 0.0)), unpackRGBAToDepth(textureLod(fieldShadow, s.xy + vec2(-0.0008, 0.0020), 0.0))
+    );
+    return mix(1.0, dot(step(vec4(s.z - 0.002), near_), vec4(0.25)), smoothstep(0.0, 0.06, min(edge.x, edge.y)));
   }
 
   void main() {
@@ -279,14 +282,21 @@ const GROUND_FRAGMENT = `
     vec3 way = vPlace - vEye;
     float dist = length(way);
     vec3 v = -way / dist;
-    // The sharp picture near the field, the coarse one farther out
+    vec3 gx = dFdx(vPlace), gy = dFdy(vPlace);
+    float coarse = max(length(gx.xy), length(gy.xy));
+    // The sharp picture near the field, the coarse one farther out. Only in between it needs both
     float far_ = smoothstep(${number(NEAR - 2.5)}, ${number(NEAR - 0.6)}, max(abs(p.x), abs(p.y)));
-    vec4 facing = mix(texture2D(nearFacing, p / ${number(2 * NEAR)} + 0.5), texture2D(farFacing, p / ${number(
-      2 * FAR
-    )} + 0.5), far_);
-    vec4 light = mix(texture2D(nearLight, p / ${number(2 * NEAR)} + 0.5), texture2D(farLight, p / ${number(
-      2 * FAR
-    )} + 0.5), far_);
+    vec4 facing = vec4(0.0), light = vec4(0.0);
+    if (far_ < 1.0) {
+      vec2 q = p / ${number(2 * NEAR)} + 0.5;
+      facing = textureLod(nearFacing, q, 0.0) * (1.0 - far_);
+      light = textureLod(nearLight, q, max(log2(coarse * nearDots) - 1.0, 0.0)) * (1.0 - far_);
+    }
+    if (far_ > 0.0) {
+      vec2 q = p / ${number(2 * FAR)} + 0.5;
+      facing += textureLod(farFacing, q, 0.0) * far_;
+      light += textureLod(farLight, q, max(log2(coarse * farDots) - 1.0, 0.0)) * far_;
+    }
 
     // The same square of cheese three times over, at sizes that never line up
     vec4 fine = texture2D(detail, p * 0.83), mid = texture2D(detail, mat2(0.866, 0.5, -0.5, 0.866) * p * 0.236 + 0.3);
@@ -294,8 +304,7 @@ const GROUND_FRAGMENT = `
     float soft = 1.0 - smoothstep(6.0, 26.0, dist), pool = facing.a;
     vec2 slope = facing.yz;
     // Seen from above it would be drawn out on a steep side: look at that from the front
-    vec3 gx = dFdx(vPlace), gy = dFdy(vPlace);
-    float coarse = max(length(gx.xy), length(gy.xy)), steep = smoothstep(0.25, 0.50, length(slope));
+    float steep = smoothstep(0.25, 0.50, length(slope));
     if (steep > 0.0) {
       vec2 w = pow(abs(slope), vec2(3.0));
       w /= w.x + w.y;
@@ -321,7 +330,8 @@ const GROUND_FRAGMENT = `
 
     float breath = 0.88 + 0.12 * sin(time * 0.9 + p.x * 0.35) * sin(time * 0.53 + p.y * 0.3);
     vec3 lit = vec3(light.r * shadowOfField(), light.g * (1.0 - 0.45 * pores), light.b * breath * (1.0 - 0.4 * pores));
-    vec3 c = cheese(base, n, v, lit, rough) + base * fieldLight(p) * light.g;
+    vec3 c = cheese(base, n, v, lit, rough);
+    if (far_ < 1.0) c += base * fieldLight(p) * light.g;
 
     if (pool < 0.10) {
       // Molten: slow currents carry a skin that cools, tears open and glows
@@ -344,7 +354,7 @@ const GROUND_FRAGMENT = `
       c = mix(melt, c, smoothstep(-0.02, 0.06, pool));
     }
 
-    c = mix(c, haze(-v), (1.0 - exp(-max(dist - 14.0, 0.0) / 150.0)) * 0.62);
+    if (dist > 14.0) c = mix(c, haze(-v), (1.0 - exp((14.0 - dist) / 150.0)) * 0.62);
     gl_FragColor = vec4(c, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -381,7 +391,9 @@ export default class Ground {
       detail: { value: this.detail(renderer).texture },
       fieldShadow: { value: null },
       fieldShadowMatrix: { value: new THREE.Matrix4() },
-      fieldShadowOn: { value: 0 }
+      fieldShadowOn: { value: 0 },
+      nearDots: { value: quality.near / (2 * NEAR) },
+      farDots: { value: quality.far / (2 * FAR) }
     };
     this.material = new THREE.ShaderMaterial({
       fog: false,
@@ -470,7 +482,7 @@ export default class Ground {
         minFilter: THREE.LinearMipmapLinearFilter,
         wrapS: THREE.RepeatWrapping,
         wrapT: THREE.RepeatWrapping,
-        anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy())
+        anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy())
       }),
       DETAIL,
       { texel: 1 / 1024 }
