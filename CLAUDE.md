@@ -68,7 +68,7 @@ page, 3D field, sound                        files, dialogs, menus              
   a pickup (`BallCues`, `ballSounds.ts`). The team had every other sound taken out, so don't add any unasked. The clock's (`MatchCues`) are cut by `matchRecording.ts` out of
   `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`). Don't commit FIRST's own recordings. A team's own go in
   `<userData>/matchSounds` (dropped on the window). In `www/hub.html` an element with `data-el="x"` is `this.el.x` in DriveSim.
-- **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `field3d/` (field, robots, balls, backdrop, cameras), `MatchHud` (scoreboard).
+- **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `field3d/` (field, robots, balls, backdrop, cameras; `surfaces.ts` = metal, clear plastic and what they reflect, `look/FieldLook.ts` = every light, `look/FloorMirror.ts` = the floor's reflections, off when a computer is slow), `MatchHud` (scoreboard).
 
 ## Conventions
 
