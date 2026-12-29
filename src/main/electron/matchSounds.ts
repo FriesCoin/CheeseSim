@@ -5,14 +5,16 @@
 // at the root directory of this project.
 
 /**
- * The team's own recordings of the match sounds, if it has any. FIRST's are part of its scoring software and can't be shared with
- * the app, but a team that has them can put them in this folder.
+ * The recordings the match clock plays: the one that comes with the app (www/sounds/match.mp3, a whole match), and in place of it
+ * the team's own, if there are any in its folder.
  */
 
 import { app, dialog, shell } from "electron";
 import fs from "fs";
 import path from "path";
+import { APP_ROOT } from "./ElectronConstants";
 
+const BUILT_IN = path.join(APP_ROOT, "www", "sounds", "match.mp3");
 const LARGEST = 60e6;
 const SOUND = /\.(wav|mp3|ogg|m4a)$/i;
 
@@ -33,7 +35,8 @@ Single sounds need these names (.wav, .mp3, .ogg or .m4a). Any you leave out kee
   endmatch            the end
   fogblast            the match was stopped
 
-To go back to CheeseScope's own sounds, delete your files. They are read when CheeseScope starts, and when you come back to its window from this folder.
+To go back to CheeseScope's sounds, delete your files. They are read when CheeseScope starts, and when you come back to its window
+from this folder.
 `;
 
 const folder = () => path.join(app.getPath("userData"), "matchSounds");
@@ -41,12 +44,17 @@ const folder = () => path.join(app.getPath("userData"), "matchSounds");
 export function readMatchSounds(): Record<string, Uint8Array> {
   const files: Record<string, Uint8Array> = {};
   try {
+    files["built-in.mp3"] = fs.readFileSync(BUILT_IN); // First: the others go over it
+  } catch {
+    // The page makes its own sounds
+  }
+  try {
     for (const name of fs.readdirSync(folder())) {
       const file = path.join(folder(), name);
       if (SOUND.test(name) && fs.statSync(file).size < LARGEST) files[name] = fs.readFileSync(file);
     }
   } catch {
-    // No folder: the app's own sounds
+    // No folder: only the one that comes with the app
   }
   return files;
 }

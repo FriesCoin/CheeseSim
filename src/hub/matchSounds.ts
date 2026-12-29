@@ -9,9 +9,9 @@
  * three buzzers, "pick up your controllers", three bells, a chime, a train whistle, the long buzzer, and a foghorn when a match
  * is stopped.
  *
- * All of them are made here with Web Audio. FIRST's own recordings belong to FIRST and aren't in this repository; a team that has
- * them can put the files in its match sounds folder (gear menu), and those are played instead (src/main/electron/matchSounds.ts).
- * A recording of a whole match works too, whatever its name: matchRecording.ts finds the sounds in it.
+ * They come from a recording of a whole match (www/sounds/match.mp3): matchRecording.ts finds the sounds in it. A team can use another
+ * recording, or files of single sounds: they go in its match sounds folder (gear menu, src/main/electron/matchSounds.ts). What no
+ * recording has is made here with Web Audio.
  */
 
 import { cutMatch } from "../shared/physics/robotsim/matchRecording";

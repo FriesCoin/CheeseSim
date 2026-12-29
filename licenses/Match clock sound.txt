@@ -1,0 +1,3 @@
+www/sounds/match.mp3 is a recording of a match timer from YouTube ("FTC BIOBUZZ Timer FIRST TECH CHALLENGE"), added by FTC Team
+11997 Chopped Cheese in Space. This project's license doesn't cover it: its rights stay with whoever made it. If that is you and you
+want it changed or taken out, open an issue at https://github.com/FriesCoin/SolversScope/issues.
