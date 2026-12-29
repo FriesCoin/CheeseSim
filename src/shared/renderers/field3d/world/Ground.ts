@@ -392,6 +392,7 @@ export default class Ground {
       fieldShadow: { value: null },
       fieldShadowMatrix: { value: new THREE.Matrix4() },
       fieldShadowOn: { value: 0 },
+      spread: { value: 0.6 * (((FAR - 1) / 1.3) ** (1 / quality.rings) - 1) },
       nearDots: { value: quality.near / (2 * NEAR) },
       farDots: { value: quality.far / (2 * FAR) }
     };
@@ -405,16 +406,21 @@ export default class Ground {
           varying vec3 vPlace;
           varying vec3 vWorld;
           varying vec3 vEye;
-          void main() {
-            vPlace = position;
-            float far_ = smoothstep(${number(NEAR - 2.5)}, ${number(
-              NEAR - 0.6
-            )}, max(abs(position.x), abs(position.y)));
-            vPlace.z = mix(
-              textureLod(nearFacing, position.xy / ${number(2 * NEAR)} + 0.5, 0.0).r,
-              textureLod(farFacing, position.xy / ${number(2 * FAR)} + 0.5, 0.0).r,
+          uniform float spread;
+          float highAt(vec2 p) {
+            float far_ = smoothstep(${number(NEAR - 2.5)}, ${number(NEAR - 0.6)}, max(abs(p.x), abs(p.y)));
+            return mix(
+              textureLod(nearFacing, p / ${number(2 * NEAR)} + 0.5, 0.0).r,
+              textureLod(farFacing, p / ${number(2 * FAR)} + 0.5, 0.0).r,
               far_
             );
+          }
+          void main() {
+            vPlace = position;
+            // The middle of what is around this corner: a hole's side is steeper than the corners are close, and would get teeth
+            vec2 out_ = position.xy * spread, side = vec2(-out_.y, out_.x) * 0.6;
+            vPlace.z = 0.2 * (highAt(position.xy) + highAt(position.xy + out_) + highAt(position.xy - out_)
+              + highAt(position.xy + side) + highAt(position.xy - side));
             vEye = viewer;
             vec4 world = modelMatrix * vec4(vPlace, 1.0);
             vWorld = world.xyz;
