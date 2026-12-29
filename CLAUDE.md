@@ -114,5 +114,5 @@ page, 3D field, sound                        files, dialogs, menus              
   down; the pill is points pending.
 - The field stands on a small moon made of cheese at night, with a chopped cheese planet behind it and the team's corner store beside it. The field is the brightest
   place there is, and nothing stands between a camera and the field (`Lamps` hides the side you look past). No wooden deck, no flags,
-  and no gloss on the tiles (they are foam): the team had those taken out.
+  no gloss on the tiles (they are foam), no line behind a shot, and nothing that flashes, flies or pops up when a HIVE tips: the team had those taken out.
 - Write for new members: plain words, and buttons that do the whole job. Change `www/guide/guide.md` when a button or a word changes.

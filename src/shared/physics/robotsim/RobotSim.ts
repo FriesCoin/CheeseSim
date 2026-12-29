@@ -128,7 +128,6 @@ export interface RobotSimView {
   nectarRed: Vector3[];
   nectarBlue: Vector3[];
   hives: { translation: Vector3; quaternion: Quaternion }[];
-  lastShot: Vector3[];
   tips: [number, number];
   fired: number;
   scored: number;
@@ -272,8 +271,6 @@ export class RobotSim {
   private engine: PhysicsEngine;
   private nectarEngine = new PhysicsEngine(NECTAR_BALL, DEFAULT_ENVIRONMENT, FTC_FIELD);
   private flightAngles = { red: NaN, blue: NaN };
-  private lastShot: Vector3[] = [];
-  private shotTrailOpen = false;
   private fired = 0;
   private scored = 0;
   private lost = 0;
@@ -293,7 +290,6 @@ export class RobotSim {
   private nextMs = 0;
   private nextLoop = 0;
   private nextWorld = 0;
-  private nextTrail = 0;
 
   constructor(
     readonly setup: RobotSetup,
@@ -487,7 +483,6 @@ export class RobotSim {
     if (played !== undefined && played.share > 0) this.world.playedOn(played.share, played.seed);
     this.flights = [];
     this.shots = [];
-    this.lastShot = [];
     this.onArm = [];
     this.fired = this.scored = this.lost = 0;
     this.usedAmpHours = 0;
@@ -868,11 +863,6 @@ export class RobotSim {
     if (open) this.pickUp();
     this.bots?.step(dt, { x: this.x, y: this.y, alliance: this.alliance });
     this.world.update(dt, [robot, ...(this.bots?.bodies() ?? [])]);
-    if (this.time >= this.nextTrail) {
-      this.nextTrail = this.time + 0.02;
-      const last = this.flights.filter((f) => f.shot !== null).at(-1);
-      if (last !== undefined && this.shotTrailOpen) this.lastShot.push(simToLogTranslation([...last.state.position]));
-    }
   }
 
   /** Field velocity of a point on the robot, given in the robot frame (m). */
@@ -1241,8 +1231,6 @@ export class RobotSim {
     wheel.w = Math.max(0, wheel.w - taken / wheel.inertia / Math.max(0.3, g.efficiency));
     this.fired++;
     this.exitSpeed = speed;
-    this.lastShot = [];
-    this.shotTrailOpen = true;
     return true;
   }
 
@@ -1254,7 +1242,6 @@ export class RobotSim {
       this.engine.field = this.nectarEngine.field = { ...FTC_FIELD, solids: hiveSolids(angles) };
     }
     const keep: Flight[] = [];
-    const newest = this.flights.filter((f) => f.shot !== null).at(-1);
     for (const flight of this.flights) {
       const before = flight.state.position;
       const events: { surface: string }[] = [];
@@ -1266,12 +1253,10 @@ export class RobotSim {
       if (scoredFor !== null) {
         if (flight.shot !== null) this.scored++;
         this.endShot(flight, scoredFor);
-        if (flight === newest) this.shotTrailOpen = false;
         continue;
       }
       if (this.intoFlower(before, after, flight.nectar)) {
         this.endShot(flight, "flower");
-        if (flight === newest) this.shotTrailOpen = false;
         continue;
       }
       state = engine.resolveContacts(state, dt, events as any);
@@ -1289,7 +1274,6 @@ export class RobotSim {
         if (flight.shot !== null && this.isOver(ball)) ball.leaving = true;
         this.world.free.push(ball);
         this.endShot(flight, "floor");
-        if (flight === newest) this.shotTrailOpen = false;
         continue;
       }
       keep.push(flight);
@@ -1623,7 +1607,6 @@ export class RobotSim {
       nectarRed: [...this.world.nectarLog("red"), ...inAir("red"), ...nectarHeld.red],
       nectarBlue: [...this.world.nectarLog("blue"), ...inAir("blue"), ...nectarHeld.blue],
       hives: [this.world.hivePose("red"), this.world.hivePose("blue")],
-      lastShot: this.lastShot,
       tips: [this.world.hives[0].tips, this.world.hives[1].tips],
       fired: this.fired,
       scored: this.scored,

@@ -90,10 +90,7 @@ export default class Tiles {
       );
     if (lamps === null) return;
     shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nuniform mat3 normalMatrix;\nuniform vec2 show;\nuniform vec4 pulse;\nuniform vec3 pulseColor;"
-      )
+      .replace("#include <common>", "#include <common>\nuniform mat3 normalMatrix;\nuniform vec2 show;")
       .replace(
         "#include <normal_fragment_maps>",
         "#include <normal_fragment_maps>\nnormal = normalize(mix(normal, normalMatrix * normalize(vec3(-tileSlope * 0.55, 1.0)), tileFlat));"
@@ -108,10 +105,7 @@ export default class Tiles {
         vec2 stripFrom = 1.905 - abs(vFloor.xy);
         vec3 stripEnd = (vFloor.x < 0.0 ? vec3(1.0, 0.045, 0.035) * (1.0 + show.x) : vec3(0.03, 0.18, 1.0) * (1.0 + show.y)) / (0.035 + stripFrom.x * stripFrom.x);
         vec3 stripSide = vec3(1.0, 0.55, 0.15) / (0.035 + stripFrom.y * stripFrom.y);
-        reflectedLight.directDiffuse += diffuseColor.rgb * (stripEnd + stripSide * 0.4) * 0.020 * tileFlat;
-        // A wave of light runs out from under a HIVE that tipped
-        float pulseAt = (length(vFloor.xy - pulse.xy) - pulse.z) / (0.05 + 0.09 * pulse.z);
-        reflectedLight.directDiffuse += pulseColor * (exp(-pulseAt * pulseAt) + 0.25 * exp(-abs(pulseAt) * 0.8)) * pulse.w * (0.4 + tileLook) * tileFlat;`
+        reflectedLight.directDiffuse += diffuseColor.rgb * (stripEnd + stripSide * 0.4) * 0.020 * tileFlat;`
       );
   }
 }

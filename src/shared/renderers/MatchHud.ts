@@ -10,7 +10,7 @@
  *
  *  - The big numbers are the points made. Under them, how many more POLLEN tip that alliance's HIVE.
  *  - The pills above it are about your alliance: the NECTAR your drive team may bring in, and the points still pending.
- *  - Click the clock for the breakdown. A HIVE that tips gets a callout with confetti.
+ *  - Click the clock for the breakdown.
  *
  * What the points are is worked out elsewhere (LiveScore in FieldScore.ts); this only draws them.
  * Drag it to move it; double-click to put it back. Styles: www/match-hud.css.
@@ -18,14 +18,9 @@
 
 import { LiveScore, Points, ScoreSide, totalPoints } from "../physics/FieldScore";
 import type { Alliance } from "../physics/GamePresets";
-import { TEAM } from "../team";
 
 type Pill = { text: string; tone: "plain" | "lit" | "special" | Alliance; title?: string };
 
-const ALLIANCES = ["red", "blue"] as const;
-/** How long the "HIVE tipped" callout stays (ms), and its confetti pieces. */
-const TIP_CALLOUT_MS = 2800;
-const CONFETTI = 36;
 const HIDDEN_KEY = "solversScoreboardHidden";
 /** NECTAR each drive team starts with, and how much is left on the clock when it may bring in all of it (G426). */
 const NECTAR = 5;
@@ -98,10 +93,7 @@ function noteOf(score: LiveScore, side: ScoreSide): string {
 function sideHtml(score: LiveScore, alliance: Alliance): string {
   const side = score[alliance];
   const points = totalPoints(side.made);
-  const state =
-    (score.me === alliance ? " me" : "") +
-    (winnerOf(score) === alliance ? " won" : "") +
-    (side.toTip === 0 && score.period !== "FINAL" ? " ready" : "");
+  const state = (score.me === alliance ? " me" : "") + (winnerOf(score) === alliance ? " won" : "");
   return (
     `<div class="side ${alliance}${state}">` +
     (score.me === alliance ? `<span class="you">YOU</span>` : "") +
@@ -142,19 +134,6 @@ function hudHtml(score: LiveScore, pills: Pill[], open: boolean): string {
   );
 }
 
-/** Paper scraps that burst up from one alliance's end of the bar. */
-function confettiHtml(alliance: Alliance): string {
-  const colors = [alliance === "red" ? "#ff8379" : "#7fb0ff", TEAM.green, TEAM.purple, "#fff"];
-  return Array.from({ length: CONFETTI }, (_, i) => {
-    const x = (Math.random() - 0.5) * 310;
-    const y = -90 - Math.random() * 190;
-    return (
-      `<i style="--x:${x.toFixed(0)};--y:${y.toFixed(0)};--r:${(Math.random() * 1440 - 720).toFixed(0)}deg;` +
-      `background:${colors[i % colors.length]};animation-delay:${(Math.random() * 0.12).toFixed(2)}s"></i>`
-    );
-  }).join("");
-}
-
 export default class MatchHud {
   private root = document.createElement("div");
   private content = document.createElement("div");
@@ -162,9 +141,6 @@ export default class MatchHud {
   private hidden = false;
   private lastHtml = "";
   private open = false;
-  /** The score drawn last, and when: how a new TIP shows up. */
-  private last: { score: LiveScore; at: number } | null = null;
-  private tippedAt = { red: -Infinity, blue: -Infinity };
 
   constructor(private container: HTMLElement) {
     try {
@@ -193,30 +169,10 @@ export default class MatchHud {
     if (score === null) return;
     this.toggle.textContent = this.hidden ? "Show scoreboard" : "Hide scoreboard";
     this.toggle.classList.toggle("needs-show", this.hidden);
-    const html = hudHtml(score, [...this.tipCallouts(score), ...getPills(score)], this.open);
+    const html = hudHtml(score, getPills(score), this.open);
     if (html === this.lastHtml) return;
     this.lastHtml = html;
     this.content.innerHTML = html;
-  }
-
-  /** Calls out a TIP as its points come in. Only a change between two frames is a TIP. */
-  private tipCallouts(score: LiveScore): Pill[] {
-    const now = performance.now();
-    const last = this.last;
-    this.last = { score, at: now };
-    const live = last !== null && now - last.at < 500 && Math.abs(score.clock - last.score.clock) < 1;
-    return ALLIANCES.flatMap((alliance) => {
-      if (live && score[alliance].tips > last.score[alliance].tips) {
-        this.tippedAt[alliance] = now;
-        const burst = document.createElement("div");
-        burst.className = "burst " + alliance;
-        burst.innerHTML = confettiHtml(alliance);
-        this.root.append(burst);
-        setTimeout(() => burst.remove(), TIP_CALLOUT_MS);
-      }
-      const showing = now - this.tippedAt[alliance] < TIP_CALLOUT_MS;
-      return showing ? [{ text: alliance + " HIVE tipped!", tone: alliance }] : [];
-    });
   }
 
   /** Drag to move (kept inside the view), click the clock for the breakdown, double-click to reset. */

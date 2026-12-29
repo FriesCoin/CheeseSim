@@ -206,7 +206,7 @@ check(
   let same = true;
   for (const v of views) {
     const back = recorder.at(v.t)!;
-    for (const key of ["pollen", "held", "nectarRed", "nectarBlue", "lastShot"] as const) {
+    for (const key of ["pollen", "held", "nectarRed", "nectarBlue"] as const) {
       same &&= back[key].length === v[key].length;
       v[key].forEach((p, i) => p.forEach((n, k) => (worst = Math.max(worst, Math.abs(n - back[key][i][k])))));
     }

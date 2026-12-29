@@ -21,7 +21,6 @@ const IN = 0.0254;
 /** An older model of the game's field, without HIVEs: those came as robots beside it. */
 const TIPPING_FIELD = "FTC:BioBuzz Sim Field";
 const HIVE_MODELS = ["BioBuzz HIVE Red", "BioBuzz HIVE Blue"];
-const LAST_SHOT_COLOR = "#ffd75e";
 const SPOT_COLOR = "#b592f7";
 /** A marked spot: a ring this big on the tiles, with a line to where the robot faces (m). */
 const SPOT_RADIUS = 0.09;
@@ -141,7 +140,6 @@ export function drawField(
           rotation: [Math.cos(pose[2] / 2), 0, 0, Math.sin(pose[2] / 2)]
         }
       });
-    objects.push({ type: "trajectory", color: LAST_SHOT_COLOR, poses: still(view.lastShot) });
   }
   for (const spot of spots) objects.push({ type: "trajectory", color: SPOT_COLOR, poses: spotMark(spot) });
   return { field, objects, score };

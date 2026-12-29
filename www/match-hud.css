@@ -143,10 +143,6 @@
   animation: match-hud-shine 2.4s ease-in-out infinite;
 }
 
-.match-hud .side.ready .to-tip {
-  animation: match-hud-pulse 0.5s ease-in-out infinite alternate;
-}
-
 .match-hud .you {
   position: absolute;
   top: calc(6 * var(--u));
@@ -326,30 +322,6 @@ button.match-hud-toggle.needs-show {
   font-weight: 600;
 }
 
-/* A HIVE tipped: scraps fly up from that alliance's end and fall away */
-.match-hud .burst {
-  position: absolute;
-  z-index: -1;
-  bottom: calc(67 * var(--u));
-  pointer-events: none;
-}
-
-.match-hud .burst.red {
-  left: 14%;
-}
-
-.match-hud .burst.blue {
-  left: 86%;
-}
-
-.match-hud .burst i {
-  position: absolute;
-  width: calc(7 * var(--u));
-  height: calc(10 * var(--u));
-  border-radius: calc(3 * var(--u));
-  animation: match-hud-burst 1.9s cubic-bezier(0.15, 0.75, 0.35, 1) both;
-}
-
 @keyframes match-hud-shine {
   from {
     background-position: 130% 0;
@@ -359,35 +331,8 @@ button.match-hud-toggle.needs-show {
   }
 }
 
-@keyframes match-hud-burst {
-  from {
-    transform: translate(0, 0) rotate(0);
-    opacity: 1;
-  }
-  55% {
-    opacity: 1;
-  }
-  to {
-    transform: translate(calc(var(--x) * var(--u)), calc(var(--y) * var(--u))) rotate(var(--r));
-    opacity: 0;
-  }
-}
-
-@keyframes match-hud-pulse {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.45;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .match-hud * {
     animation: none !important;
-  }
-
-  .match-hud .burst {
-    display: none;
   }
 }

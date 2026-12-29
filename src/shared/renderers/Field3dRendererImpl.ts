@@ -459,17 +459,10 @@ export default class Field3dRendererImpl {
         manager = new GhostManager(...args);
         break;
       case "hive":
-        manager = new HiveManager(
-          ...args,
-          (alliance) => {
-            if (this.lastFieldId !== DRAWN_FIELD.id) return this.fieldHives[alliance] ?? null;
-            return makeHiveBar(alliance, this.mode);
-          },
-          (alliance, at, out) => {
-            const back = this.wpilibCoordinateGroup.matrixWorld.clone().invert();
-            this.world.hiveTipped(alliance, at.applyMatrix4(back), out.transformDirection(back));
-          }
-        );
+        manager = new HiveManager(...args, (alliance) => {
+          if (this.lastFieldId !== DRAWN_FIELD.id) return this.fieldHives[alliance] ?? null;
+          return makeHiveBar(alliance, this.mode);
+        });
         break;
       case "bot":
         manager = new BotManager(...args);

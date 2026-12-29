@@ -30,7 +30,6 @@ export type ReplayMoment = Pick<
   | "nectarRed"
   | "nectarBlue"
   | "hives"
-  | "lastShot"
   | "tips"
   | "fired"
   | "scored"
@@ -68,7 +67,7 @@ function pack(v: ReplayMoment): Int16Array {
   };
   out.push(clip(v.pose[0] * LENGTH), clip(v.pose[1] * LENGTH), clip(wrap(v.pose[2]) * ANGLE));
   out.push(v.tips[0], v.tips[1], v.fired, v.scored);
-  for (const list of [v.pollen, v.held, v.nectarRed, v.nectarBlue, v.lastShot]) points(list);
+  for (const list of [v.pollen, v.held, v.nectarRed, v.nectarBlue]) points(list);
   out.push(v.hives.length);
   for (const h of v.hives) placed(h.translation, h.quaternion);
   out.push(v.parts.length);
@@ -100,7 +99,7 @@ function unpack(t: number, data: Int16Array): ReplayMoment {
   const tips: [number, number] = [data[i++], data[i++]];
   const fired = data[i++];
   const scored = data[i++];
-  const [pollen, held, nectarRed, nectarBlue, lastShot] = [points(), points(), points(), points(), points()];
+  const [pollen, held, nectarRed, nectarBlue] = [points(), points(), points(), points()];
   const hives = Array.from({ length: data[i++] }, placed);
   const parts = Array.from({ length: data[i++] }, () => ({ part: data[i++], ...placed() }));
   const others = Array.from({ length: data[i++] }, (): OtherRobot => {
@@ -110,7 +109,7 @@ function unpack(t: number, data: Int16Array): ReplayMoment {
     const nectar = data[i++];
     return { name, alliance, holding, nectar, pose: [data[i++] / LENGTH, data[i++] / LENGTH, data[i++] / ANGLE] };
   });
-  return { t, pose, tips, fired, scored, pollen, held, nectarRed, nectarBlue, lastShot, hives, parts, others };
+  return { t, pose, tips, fired, scored, pollen, held, nectarRed, nectarBlue, hives, parts, others };
 }
 
 const mix = (a: number, b: number, f: number) => a + (b - a) * f;
