@@ -10,8 +10,8 @@ import { SUN } from "../world/heaven";
 
 /** From the same side as the world's sun, but higher up so shadows stay near what casts them. */
 const KEY = new THREE.Vector3(SUN.x, SUN.y, SUN.z * 2).normalize();
-/** Shadows reach this far from the field's center (m). */
-const SHADOW_REACH = 3.4;
+/** Shadows reach this far from the middle (m): of the field, or of the wheel of cheese behind the main menu. The closer, the sharper. */
+const SHADOW_REACH = { field: 3.4, stage: 0.85 };
 
 /**
  * Every light on the field: the sun with its shadows, a violet one from behind so edges stand out from the dark sky, and the
@@ -37,13 +37,9 @@ export function addLights(scene: THREE.Scene, zUp: THREE.Object3D, mode: Graphic
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(mode === "cinematic" ? 4096 : 2048);
   sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.014;
-  sun.shadow.radius = 0.045; // How quickly a shadow gets softer (film.ts)
-  const view = sun.shadow.camera;
-  view.left = view.bottom = -SHADOW_REACH;
-  view.right = view.top = SHADOW_REACH;
-  view.near = 1;
-  view.far = 16;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 16;
+  aimSun(sun, "field");
 
   // The strings of bulbs on the long sides, and each end in its alliance's color
   const glow = (color: number, strength: number, reach: number, at: [number, number, number]) => {
@@ -56,4 +52,15 @@ export function addLights(scene: THREE.Scene, zUp: THREE.Object3D, mode: Graphic
   glow(0xff2a1c, 2.4, 4.2, [-2.7, 0, 0.7]);
   glow(0x1f55ff, 2.4, 4.2, [2.7, 0, 0.7]);
   return sun;
+}
+
+/** What the sun's shadows have to cover from now on. */
+export function aimSun({ shadow }: THREE.DirectionalLight, at: keyof typeof SHADOW_REACH) {
+  const reach = SHADOW_REACH[at];
+  shadow.radius = (0.045 * SHADOW_REACH.field) / reach; // How quickly a shadow gets softer (film.ts)
+  shadow.normalBias = at === "field" ? 0.014 : 0.008;
+  const view = shadow.camera;
+  view.left = view.bottom = -reach;
+  view.right = view.top = reach;
+  view.updateProjectionMatrix();
 }

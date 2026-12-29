@@ -28,7 +28,7 @@ import Picture from "./field3d/look/Picture";
 import Shadows from "./field3d/look/Shadows";
 import Tiles from "./field3d/look/Tiles";
 import { loadFilm } from "./field3d/look/film";
-import { addLights } from "./field3d/look/lights";
+import { addLights, aimSun } from "./field3d/look/lights";
 import BotManager from "./field3d/objectManagers/BotManager";
 import GamePieceManager from "./field3d/objectManagers/GamePieceManager";
 import GhostManager from "./field3d/objectManagers/GhostManager";
@@ -1052,6 +1052,7 @@ export default class Field3dRendererImpl {
     }
     if (this.stage !== null) this.stage.group.visible = toStage;
     this.world.leave(toStage);
+    aimSun(this.sun, toStage ? "stage" : "field");
     if (toStage) {
       // Whatever your camera did with the world and the canvas. It does so again when you come back
       this.wpilibCoordinateGroup.position.set(0, 0, 0);

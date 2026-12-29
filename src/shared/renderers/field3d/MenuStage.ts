@@ -709,14 +709,12 @@ export default class MenuStage {
 
     const random = numbers(42);
     for (let i = 0; i < CRUMBS; i++) {
-      // Not between the camera (-y) and the robot
-      const turn = -Math.PI / 2 + 0.95 + (2 * Math.PI - 1.9) * ((i + 0.6 * random()) / CRUMBS);
+      // Not between the camera (-y) and the robot, and not to the left (-x): there is the menu
+      const turn = -0.6 + 2.9 * ((i + 0.6 * random()) / CRUMBS);
       const large = i % 5 === 0;
-      const far = 0.78 + 0.55 * random();
       this.drift.push({
         turn,
-        // The menu is on the left: none behind its words
-        far: Math.min(far, 0.8 / Math.max(0.1, -Math.cos(turn))),
+        far: 0.78 + 0.55 * random(),
         high: -0.34 + 0.75 * random(),
         size: large ? 0.035 + 0.02 * random() : 0.008 + 0.014 * random(),
         pace: 0.1 + 0.2 * random(),

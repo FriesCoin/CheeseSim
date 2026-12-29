@@ -535,11 +535,9 @@ export class RobotSim {
     const balls = this.setup.balls;
     this.path = [];
     if (!balls.enabled) return;
-    // Preloads sit against the first closed gate, or the shooter
+    // Preloads sit against the first stopper (a team loads its robot with that closed), or the shooter
     let s = this.pathLength;
-    for (const gate of balls.gates) {
-      if (!this.gateOpen(gate)) s = Math.min(s, gate.at - POLLEN_DIAMETER_IN / 2);
-    }
+    for (const gate of balls.gates) s = Math.min(s, gate.at - POLLEN_DIAMETER_IN / 2);
     for (let i = 0; i < count && s >= 0; i++, s -= POLLEN_DIAMETER_IN) this.path.push(this.inside(s));
   }
 
@@ -1095,13 +1093,21 @@ export class RobotSim {
   }
 
   /** The furthest a ball at `s` can go now: up to a closed stopper or the flywheel. */
-  private wayEnds(s: number, diameter: number): number {
+  private wayEnds(s: number, diameter: number, ahead?: PathBall): number {
     let end = this.pathLength;
     for (const gate of this.setup.balls.gates) {
       const stop = gate.at - diameter / 2;
-      if (s <= stop + 1e-6 && stop < end && !this.gateOpen(gate)) end = stop;
+      if (s <= stop + 1e-6 && stop < end && !this.gateOpen(gate) && !this.rides(gate.at, s, diameter, ahead))
+        end = stop;
     }
     return end;
+  }
+
+  /** Whether a ball follows so close behind one that just passed a stopper that this one can't get between them. */
+  private rides(at: number, s: number, diameter: number, ahead?: PathBall): boolean {
+    if (ahead === undefined || 1 / this.setup.balls.pace > FEED.cutSec) return false;
+    const other = diameterOf(ahead);
+    return ahead.s > at - other / 2 + 1e-3 && ahead.s - s < (other + diameter) / 2 + 0.5;
   }
 
   /** Whether one more ball can come in: there is room for it in the end, and in the intake now, beside the ones still in it. */
@@ -1230,7 +1236,7 @@ export class RobotSim {
       let to = ball.s + ball.v * dt;
       let came = ball.v;
       if (ball.v > 0) {
-        let end = this.wayEnds(ball.s, diameterOf(ball));
+        let end = this.wayEnds(ball.s, diameterOf(ball), ahead);
         if (ahead !== undefined && ahead.s - gap(ahead, ball) < end) {
           end = ahead.s - gap(ahead, ball);
           if (to > end) ball.v = Math.max(0, Math.min(ball.v, ahead.v));
@@ -1285,7 +1291,7 @@ export class RobotSim {
     // What the ball takes, the wheel loses: speed plus spin of a hollow ball rolling up the hood. The wheel of a team that types
     // in a faster pace keeps up with it. (Else code that waits for the wheel stops the feed after every two balls)
     const { mass } = ball.nectar === undefined ? this.engine.piece : this.nectarEngine.piece;
-    const share = Math.min(1, FEED.ballsPerSecond / this.setup.balls.pace) ** 2;
+    const share = this.setup.balls.pace > FEED.ballsPerSecond ? 0 : 1;
     const taken = (5 / 6) * mass * to * IN * wheel.radius * share;
     wheel.w = Math.max(0, wheel.w - ((taken / wheel.inertia / Math.max(0.3, efficiency)) * dt) / seconds);
     const passed = this.time - t;

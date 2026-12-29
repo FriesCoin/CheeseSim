@@ -103,6 +103,8 @@ export const FEED = {
   unevenPct: 2,
   /** What it takes a roller to move one ball or to slip on it (N at its surface). */
   dragNewtons: 1,
+  /** A stopper needs this long to get between two balls that touch (s): it can't cut a row that moves on faster. */
+  cutSec: 0.085,
   /** How far around the flywheel a ball goes, from the first touch until it leaves the hood (deg). */
   wrapDeg: 90
 };

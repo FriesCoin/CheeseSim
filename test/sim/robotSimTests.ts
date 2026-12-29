@@ -122,8 +122,11 @@ function fastFeed(): RobotSetup {
   return setup;
 }
 
-/** Spins the flywheel up behind a closed stopper, then opens it with the feed running, as a robot's code would. */
-function burst(setup: RobotSetup, rpm: number, { feed = 1, used = 0, seed = 3 } = {}) {
+/**
+ * Spins the flywheel up behind a closed stopper, then opens it with the feed running, as a robot's code would.
+ * @param blink The code closes the stopper for a moment right after the first ball, like code that is strict about the wheel's speed.
+ */
+function burst(setup: RobotSetup, rpm: number, { feed = 1, used = 0, seed = 3, blink = false } = {}) {
   const sim = new RobotSim(setup, { x: 0, y: -1.2, headingDeg: 90 }, seed);
   sim.setBatteryUsed(used);
   const [wheel, gate, roller] = ["flywheel", "gate", "roller"].map(
@@ -157,7 +160,12 @@ function burst(setup: RobotSetup, rpm: number, { feed = 1, used = 0, seed = 3 } 
   run(3, 0, 1860);
   const start = { t: sim.time, rpm: sim.mechanismSpeed(wheel.id) / 6, held: sim.view().holding };
   let least = Infinity;
-  run(2.5, feed, 1536, () => (least = Math.min(least, sim.mechanismSpeed(wheel.id) / 6)));
+  const look = () => (least = Math.min(least, sim.mechanismSpeed(wheel.id) / 6));
+  if (blink) {
+    run(0.1, feed, 1536, look);
+    run(0.1, feed, 1860, look);
+  }
+  run(2.5, feed, 1536, look);
   const shots = sim.view().shots.slice(0, start.held);
   const between = shots.slice(1).map((shot, i) => shot.t - shots[i].t);
   return { held: start.held, shots, between, dip: 1 - least / start.rpm };
@@ -711,7 +719,13 @@ export function robotSimTests(check: Check) {
         ms(between)
       );
       // (Else code that waits for the wheel stops feeding after two balls)
-      check("and its wheel keeps up", dip < 1.4 * fast.dip, (dip * 100).toFixed(1) + "%");
+      check("and its wheel keeps up", dip < 0.5 * fast.dip, (dip * 100).toFixed(1) + "%");
+      const cut = burst(setup, 3200, { blink: true });
+      check(
+        "a stopper that closes for a moment doesn't cut such a fast row",
+        cut.held === 4 && cut.between.length === 3 && within(cut.between, 0.95 / pace, 1.1 / pace),
+        ms(cut.between)
+      );
     }
     const ready = burst(team, 5500);
     check(
