@@ -97,10 +97,10 @@ export const FEED = {
   gripIn: 0.6,
   /** How quickly a ball stops where no roller touches it and no other ball pushes it (in/s^2). */
   coastInPerSec2: 150,
-  /** Balls in a row turn against each other where they touch: each one more slows all of them by this share. */
-  rubPerBall: 0.12,
+  /** Rollers that are fast enough bring the next ball this much sooner than it is due, so a burst is even. */
+  headStart: 1.5,
   /** Ball to ball, one standard deviation of how well the rollers grip (%). */
-  unevenPct: 8,
+  unevenPct: 2,
   /** What it takes a roller to move one ball or to slip on it (N at its surface). */
   dragNewtons: 1,
   /** How far around the flywheel a ball goes, from the first touch until it leaves the hood (deg). */

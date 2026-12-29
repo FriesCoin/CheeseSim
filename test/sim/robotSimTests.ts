@@ -691,7 +691,7 @@ export function robotSimTests(check: Check) {
     );
   }
   {
-    // Emptying the robot: one ball after the other, a little uneven, at a pace the mechanics allow
+    // Emptying the robot: one ball after the other, evenly, at a pace the mechanics allow
     const ms = (times: number[]) => times.map((t) => (t * 1000).toFixed(0)).join(", ") + " ms";
     const within = (times: number[], low: number, high: number) => times.every((t) => t > low && t < high);
     const fast = burst(fastFeed(), 3200);
@@ -707,7 +707,7 @@ export function robotSimTests(check: Check) {
       const { held, between, dip } = burst(setup, 3200);
       check(
         "a robot that shoots up to " + pace + " balls a second does",
-        held === 4 && between.length === 3 && within(between, 0.7 / pace, 1.6 / pace),
+        held === 4 && between.length === 3 && within(between, 0.95 / pace, 1.1 / pace),
         ms(between)
       );
       // (Else code that waits for the wheel stops feeding after two balls)
@@ -719,12 +719,8 @@ export function robotSimTests(check: Check) {
       ready.held === 4 && ready.shots.length === 4 && within(ready.between, 0.2, 0.3),
       ms(ready.between)
     );
-    const speeds = ready.shots.map((shot) => shot.speed);
-    check(
-      "not to the millisecond the same",
-      Math.max(...ready.between) - Math.min(...ready.between) > 0.004,
-      speeds.map((v) => v.toFixed(2)).join(", ") + " m/s"
-    );
+    for (const { between } of [fast, ready])
+      check("always at the same rate", Math.max(...between) - Math.min(...between) < 0.012, ms(between));
     const slow = burst(team, 5500, { feed: 0.6 });
     const empty = burst(team, 5500, { used: 0.9 });
     const total = (times: number[]) => times.reduce((sum, t) => sum + t, 0);
