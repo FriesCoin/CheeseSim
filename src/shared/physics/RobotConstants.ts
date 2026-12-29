@@ -79,6 +79,32 @@ export const LOOSE_BALLS = {
   restSpeedInPerSec: 2
 };
 
+// ------------------------------------------------------------------------------------------------ Balls on their way through the robot
+/**
+ * How balls get from the intake to the flywheel and around it (RobotSim.moveBalls). The robot's own numbers (rollers, path,
+ * stoppers) are on the Hardware page; this is what holds for every robot. To make it exact, film a burst in slow motion from the
+ * side: count the pictures between two shots, and how far a ball gets from one picture to the next.
+ */
+export const FEED = {
+  source: "estimate, so that a fast robot empties itself at 6 to 8 balls a second. Nobody has filmed a burst yet",
+  /** The fastest balls go through a robot, however fast its rollers spin: from there on they only slip on the ball (in/s). */
+  topSpeedInPerSec: 30,
+  /** How quickly slipping rollers bring a ball up to speed (in/s^2): 400 takes about an inch to reach 28 in/s. */
+  gripInPerSec2: 400,
+  /** How quickly a ball stops where no roller touches it and no other ball pushes it (in/s^2). */
+  coastInPerSec2: 150,
+  /** Balls in a row turn against each other where they touch: each one more slows all of them by this share. */
+  rubPerBall: 0.12,
+  /** Ball to ball, one standard deviation of how well the rollers grip (%). */
+  unevenPct: 8,
+  /** What it takes a roller to move one ball or to slip on it (N at its surface). */
+  dragNewtons: 1,
+  /** How far around the flywheel a ball goes, from the first touch until it leaves the hood (deg). */
+  wrapDeg: 90,
+  /** Two balls never leave closer together than this (s), whatever numbers a team types in. */
+  leastBetweenShotsSec: 0.09
+};
+
 // ------------------------------------------------------------------------------------------------ Drive Sim (robot emulator)
 /** Things the simulated robot can't read off a spec sheet. */
 export const EMULATOR = {

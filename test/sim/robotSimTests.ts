@@ -96,6 +96,73 @@ function bench(
   return setup;
 }
 
+/** The numbers a team really typed in: rollers that spin at 6000 RPM and push "twice as fast" as they turn, and a heavy flywheel. */
+function fastFeed(): RobotSetup {
+  const setup = teamRobot();
+  const part = (kind: string) => setup.mechanisms.find((m) => m.kind === kind)!;
+  for (const { device } of part("roller").drives) {
+    const motor = setup.devices.find((d) => d.name === device)!;
+    motor.spec = { ...motorSpec(motor)!, id: "custom", freeRpm: 6000 };
+    motor.model = "custom";
+  }
+  Object.assign(part("flywheel"), { inertiaKgCm2: 14, diameterIn: 2.8 });
+  for (const drive of part("flywheel").drives) drive.ratio = 1;
+  Object.assign(setup.balls, {
+    points: [
+      [7.8, 1.6],
+      [6.49, 1.9],
+      [1.2, 2.9],
+      [-0.11, 6],
+      [-0.33, 9.89]
+    ],
+    rollers: [14, 10, 6].map((to) => ({ mechanism: part("roller").id, from: 0, to, grip: 2 }))
+  });
+  setup.balls.gates[0].at = 11;
+  setup.balls.shooter.efficiency = 0.9;
+  return setup;
+}
+
+/** Spins the flywheel up behind a closed stopper, then opens it with the feed running, as a robot's code would. */
+function burst(setup: RobotSetup, rpm: number, { feed = 1, used = 0, seed = 3 } = {}) {
+  const sim = new RobotSim(setup, { x: 0, y: -1.2, headingDeg: 90 }, seed);
+  sim.setBatteryUsed(used);
+  const [wheel, gate, roller] = ["flywheel", "gate", "roller"].map(
+    (kind) => setup.mechanisms.find((m) => m.kind === kind)!
+  );
+  const port = ({ device }: Mechanism["drives"][0]) => {
+    const { hub, port } = setup.devices.find((d) => d.name === device)!;
+    return [setup.hubs.findIndex((h) => h.address === hub), port] as const;
+  };
+  const run = (seconds: number, feed: number, gateUs: number, each = () => {}) => {
+    for (let i = 0; i < seconds * 1000; i++) {
+      if (i % 10 === 0) {
+        const turns = sim.mechanismSpeed(wheel.id) / 6;
+        const power = Math.max(0, Math.min(1, (rpm * wheel.drives[0].ratio) / 5800 + (rpm - turns) * 0.003));
+        const motors = [
+          ...wheel.drives.map((d) => [d, power] as const),
+          ...roller.drives.map((d) => [d, feed] as const)
+        ];
+        sim.setOutputs(
+          outputs(
+            2,
+            motors.map(([d, v]) => [...port(d), d.flip ? -v : v]),
+            gate.drives.map((d) => [...port(d), gateUs])
+          )
+        );
+      }
+      sim.advance(0.001);
+      each();
+    }
+  };
+  run(3, 0, 1860);
+  const start = { t: sim.time, rpm: sim.mechanismSpeed(wheel.id) / 6, held: sim.view().holding };
+  let least = Infinity;
+  run(2.5, feed, 1536, () => (least = Math.min(least, sim.mechanismSpeed(wheel.id) / 6)));
+  const shots = sim.view().shots.slice(0, start.held);
+  const between = shots.slice(1).map((shot, i) => shot.t - shots[i].t);
+  return { held: start.held, shots, between, dip: 1 - least / start.rpm };
+}
+
 export function robotSimTests(check: Check) {
   const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tolerance;
 
@@ -621,6 +688,42 @@ export function robotSimTests(check: Check) {
       "a shot at the code's own speed and hood angle goes in the CELL",
       v.scored >= 3,
       v.scored + " of 4 at " + v.exitSpeed.toFixed(2) + " m/s"
+    );
+  }
+  {
+    // Emptying the robot: one ball after the other, a little uneven, at a pace the mechanics allow
+    const ms = (times: number[]) => times.map((t) => (t * 1000).toFixed(0)).join(", ") + " ms";
+    const within = (times: number[], low: number, high: number) => times.every((t) => t > low && t < high);
+    const fast = burst(fastFeed(), 3200);
+    check(
+      "rollers at 6000 RPM don't shoot all the balls at once: they come 0.1 to 0.2 s apart",
+      fast.held === 4 && fast.shots.length === 4 && within(fast.between, 0.1, 0.2),
+      ms(fast.between)
+    );
+    const ready = burst(team, 5500);
+    check(
+      "the ready-made robot's come 0.2 to 0.3 s apart",
+      ready.held === 4 && ready.shots.length === 4 && within(ready.between, 0.2, 0.3),
+      ms(ready.between)
+    );
+    const speeds = ready.shots.map((shot) => shot.speed);
+    check(
+      "not to the millisecond the same",
+      Math.max(...ready.between) - Math.min(...ready.between) > 0.004,
+      speeds.map((v) => v.toFixed(2)).join(", ") + " m/s"
+    );
+    const slow = burst(team, 5500, { feed: 0.6 });
+    const empty = burst(team, 5500, { used: 0.9 });
+    const total = (times: number[]) => times.reduce((sum, t) => sum + t, 0);
+    check(
+      "slower with less power on the rollers, or with an empty battery",
+      total(slow.between) > 1.4 * total(ready.between) && total(empty.between) > 1.1 * total(ready.between),
+      ms(slow.between) + " and " + ms(empty.between)
+    );
+    check(
+      "each takes some of the wheel's speed",
+      ready.dip > 0.015 && ready.dip < 0.1,
+      (ready.dip * 100).toFixed(1) + "%"
     );
   }
   {

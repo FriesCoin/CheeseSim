@@ -34,7 +34,7 @@ import {
   mouthCrossing
 } from "../PhysicsEngine";
 import { FieldPiece, NECTAR_RADIUS, POLLEN_RADIUS, PhysicsRobot, RobotBox, pieceRadius } from "../PiecePhysics";
-import { EMULATOR, IN } from "../RobotConstants";
+import { EMULATOR, FEED, IN } from "../RobotConstants";
 import {
   FLOWER_FOOT_ALONG_IN,
   FLOWER_FOOT_DEEP_IN,
@@ -173,9 +173,11 @@ interface Joint {
   wheels: { x: number; y: number; load: number }[];
   steer: Joint | null;
   radius: number;
-  /** Torque a ball or the ground puts on it this step, and how that torque falls as it speeds up. */
+  /** Torque the ground puts on it this step, and how that torque falls as it speeds up. */
   loadTorque: number;
   loadSlope: number;
+  /** Torque that the balls it moves hold it back with. */
+  ballDrag: number;
 }
 
 interface Motor {
@@ -214,10 +216,23 @@ interface ServoMotor {
 }
 
 interface PathBall {
-  /** Inches along the path. */
+  /** Inches along the path. Below 0: still in the intake, beside the others that came in with it. */
   s: number;
+  /** in/s, + toward the shooter. */
+  v: number;
+  /** How well the rollers grip this one (1 = like most). */
+  grip: number;
   /** A NECTAR of this alliance (undefined = a POLLEN). */
   nectar?: Alliance;
+  /** How far off the path it still is, since it was picked up somewhere across the intake (robot frame, m). */
+  off: Vector3;
+  /** Null until the flywheel takes it. Then: the wheel's surface speed at that moment (m/s), how fast it came and will leave (in/s), when, and for how long. */
+  shot: { surface: number; from: number; to: number; t: number; seconds: number } | null;
+}
+
+interface Feed {
+  roller: Joint;
+  speed: number;
 }
 
 interface Flight {
@@ -290,9 +305,12 @@ export class RobotSim {
   private seen: SeenTag[] = [];
   /** Pictures the Limelight is still working on. */
   private pictures: { ready: number; results: string }[] = [];
-  /** Its own, so that having a camera doesn't change how the shots fall. */
+  /** Their own, so that having a camera or a fast feed doesn't change how the shots fall. */
   private cameraNoise: Random;
+  private feedNoise: Random;
   private exitSpeed = 0;
+  /** When the last ball left the flywheel (s). */
+  private lastShot = -Infinity;
   private shots: ShotRecord[] = [];
   private shotCount = 0;
   private touching = false;
@@ -312,6 +330,7 @@ export class RobotSim {
     this.heading = start.headingDeg * DEG;
     this.rng = new Random(seed);
     this.cameraNoise = new Random(seed + 1);
+    this.feedNoise = new Random(seed + 2);
     this.limelight =
       setup.sensors.find(
         (s) => s.kind === "camera" && setup.devices.some((d) => d.name === s.device && d.tag === "EthernetDevice")
@@ -363,7 +382,8 @@ export class RobotSim {
       steer: null,
       radius: ((m?.diameterIn ?? 0) * IN) / 2,
       loadTorque: 0,
-      loadSlope: 0
+      loadSlope: 0,
+      ballDrag: 0
     };
     if (m !== null && !slide) j.inertia += m.loadLb * 0.45359237 * (m.loadArmIn * IN) ** 2;
     this.joints.push(j);
@@ -518,7 +538,14 @@ export class RobotSim {
     for (const gate of balls.gates) {
       if (!this.gateOpen(gate)) s = Math.min(s, gate.at - POLLEN_DIAMETER_IN / 2);
     }
-    for (let i = 0; i < count && s >= 0; i++, s -= POLLEN_DIAMETER_IN) this.path.push({ s });
+    for (let i = 0; i < count && s >= 0; i++, s -= POLLEN_DIAMETER_IN) this.path.push(this.inside(s));
+  }
+
+  /** A ball in the robot, not moving yet. */
+  private inside(s: number, nectar?: Alliance, off: Vector3 = [0, 0, 0]): PathBall {
+    const uneven = FEED.unevenPct / 100;
+    const grip = Math.max(1 - 2 * uneven, Math.min(1 + 2 * uneven, this.feedNoise.gaussian(1, uneven)));
+    return { s, v: 0, grip, nectar, off, shot: null };
   }
 
   private gateOpen(gate: RobotSetup["balls"]["gates"][number]): boolean {
@@ -769,7 +796,7 @@ export class RobotSim {
       // Ground forces were worked out at this step's speed: carrying their slope keeps light wheels steady
       let push = j.loadTorque + j.loadSlope * j.w;
       let drag = j.loadSlope;
-      let friction = j.friction;
+      let friction = j.friction + j.ballDrag;
       for (const a of j.actuators) {
         if (a.type === "motor") {
           if (a.open) continue;
@@ -1014,19 +1041,32 @@ export class RobotSim {
 
   // -------------------------------------------------------------------------------------------- Balls in the robot
 
-  /** How fast a ball `s` inches along the path is being moved (in/s, + toward the shooter). */
-  private pathSpeed(s: number): number {
-    let best = 0;
-    for (const r of this.setup.balls.rollers) {
+  /** The roller that moves a ball `s` inches along the path, and how fast (in/s, + toward the shooter). Null: none touches it there. */
+  private feedAt(s: number): Feed | null {
+    const { rollers, intakeRoller } = this.setup.balls;
+    const by = (j: Joint, share: number): Feed => ({ roller: j, speed: ((j.w * j.radius) / IN) * share });
+    let best: Feed | null = null;
+    for (const r of rollers) {
       const j = this.byId.get(r.mechanism);
       if (j === undefined || s < r.from - 0.01 || s > r.to + 0.01) continue;
-      const v = ((j.w * j.radius) / IN) * r.grip;
-      if (Math.abs(v) > Math.abs(best)) best = v;
+      // Between two rollers a ball goes as fast as they do. Nothing makes it faster than that, whatever was typed in
+      const feed = by(j, Math.max(0, Math.min(1, r.grip)));
+      if (best === null || Math.abs(feed.speed) > Math.abs(best.speed)) best = feed;
     }
-    const intake = this.byId.get(this.setup.balls.intakeRoller);
-    if (best === 0 && intake !== undefined && s <= POLLEN_DIAMETER_IN / 2)
-      best = ((intake.w * intake.radius) / IN) * 0.5;
+    const intake = this.byId.get(intakeRoller);
+    if (intake !== undefined && s <= POLLEN_DIAMETER_IN / 2 && (best === null || best.speed === 0))
+      return by(intake, 0.5);
     return best;
+  }
+
+  /**
+   * How fast that moves a ball (in/s). A slow roller takes it along at its own speed; the faster it spins, the more it slips.
+   * @param row How many balls it is in a row with: they rub against each other.
+   */
+  private pathSpeed(s: number, feed = this.feedAt(s), row = 1): number {
+    if (feed === null) return 0;
+    const top = FEED.topSpeedInPerSec / (1 + FEED.rubPerBall * (row - 1));
+    return feed.speed / Math.pow(1 + Math.pow(feed.speed / top, 4), 0.25);
   }
 
   /** Whether a ball touches the space the robot stands on. */
@@ -1052,11 +1092,32 @@ export class RobotSim {
     }
   }
 
-  private pathHasRoom(): boolean {
-    return this.path.every((b) => b.s >= (diameterOf(b) + POLLEN_DIAMETER_IN) / 2);
+  /** The furthest a ball at `s` can go now: up to a closed stopper or the flywheel. */
+  private wayEnds(s: number, diameter: number): number {
+    let end = this.pathLength;
+    for (const gate of this.setup.balls.gates) {
+      const stop = gate.at - diameter / 2;
+      if (s <= stop + 1e-6 && stop < end && !this.gateOpen(gate)) end = stop;
+    }
+    return end;
   }
 
-  /** Where a ball on the path is, in the robot frame (m, y = 0). */
+  /** Whether one more ball can come in: there is room for it in the end, and in the intake now, beside the ones still in it. */
+  private pathHasRoom(): boolean {
+    let end = Infinity;
+    let last = 0;
+    let inIntake = 0;
+    for (const ball of this.path) {
+      const d = diameterOf(ball);
+      end = Math.min(end - (last + d) / 2, this.wayEnds(ball.s, d));
+      last = d;
+      if (ball.s < (d + POLLEN_DIAMETER_IN) / 2 - 1e-6) inIntake++;
+    }
+    const abreast = Math.max(1, Math.floor(this.setup.balls.intakeWidth / POLLEN_DIAMETER_IN));
+    return end - (last + POLLEN_DIAMETER_IN) / 2 >= -1e-6 && inIntake < abreast;
+  }
+
+  /** Where a ball on the path is, in the robot frame (m, y = 0). Below 0: on the floor in front of where the path starts. */
   private pathPoint(s: number): [number, number] {
     const points = this.setup.balls.points;
     let left = s;
@@ -1065,12 +1126,23 @@ export class RobotSim {
       const dz = points[i][1] - points[i - 1][1];
       const length = Math.hypot(dx, dz);
       if (left <= length || i === points.length - 1) {
-        const f = length > 0 ? Math.max(0, Math.min(1.2, left / length)) : 0;
-        return [(points[i - 1][0] + dx * f) * IN, (points[i - 1][1] + dz * f) * IN];
+        const f = length > 0 ? Math.max(-3, Math.min(1.2, left / length)) : 0;
+        const up = points[i - 1][1] + dz * f;
+        return [(points[i - 1][0] + dx * f) * IN, (f < 0 ? Math.max(up, points[0][1]) : up) * IN];
       }
       left -= length;
     }
     return [0, 0];
+  }
+
+  /** Where a ball in the robot is, in the robot frame (m). */
+  private ballInRobot(ball: PathBall): Vector3 {
+    const [ahead, up] = this.pathPoint(Math.min(ball.s, this.pathLength));
+    if (ball.shot === null) return [ahead + ball.off[0], ball.off[1], up + ball.off[2]];
+    // From the end of the path around the wheel, to where it leaves
+    const { at } = this.aim(ball.nectar);
+    const f = Math.min(1, (ball.s - this.pathLength) / this.wrapLength(ball));
+    return [ahead + (at[0] - ahead) * f, at[1] * f, up + (at[2] - up) * f];
   }
 
   private pickUp() {
@@ -1088,10 +1160,23 @@ export class RobotSim {
     });
     if (at < 0) return;
     const [taken] = this.world.free.splice(at, 1);
-    this.path.push({ s: 0, nectar: taken.nectar });
+    const dx = taken.x - this.x;
+    const dy = taken.y - this.y;
+    this.enter(taken.nectar, [dx * c + dy * s, -dx * s + dy * c, taken.z]);
   }
 
-  private dropAtIntake(speedInPerSec: number, nectar?: Alliance) {
+  /** A ball comes into the intake. `from`: where it was (robot frame, m). It gets in line behind the last one. */
+  private enter(nectar?: Alliance, from?: Vector3) {
+    const ball = this.inside(0, nectar);
+    for (const b of this.path) ball.s = Math.min(ball.s, b.s - (diameterOf(b) + diameterOf(ball)) / 2);
+    if (from !== undefined) {
+      const [ahead, up] = this.pathPoint(ball.s);
+      ball.off = [from[0] - ahead, from[1], from[2] - up];
+    }
+    this.path.push(ball);
+  }
+
+  private dropAtIntake(speedInPerSec: number, nectar?: Alliance, aside = 0) {
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const ahead = (this.setup.balls.intakeTo + POLLEN_DIAMETER_IN / 2 + 0.3) * IN;
@@ -1099,8 +1184,8 @@ export class RobotSim {
     const v = speedInPerSec * IN;
     const half = FTC_FIELD.halfX - POLLEN_RADIUS;
     this.world.free.push({
-      x: Math.max(-half, Math.min(half, this.x + ahead * c)),
-      y: Math.max(-half, Math.min(half, this.y + ahead * s)),
+      x: Math.max(-half, Math.min(half, this.x + ahead * c - aside * s)),
+      y: Math.max(-half, Math.min(half, this.y + ahead * s + aside * c)),
       z: nectar === undefined ? POLLEN_RADIUS : NECTAR_RADIUS,
       vx: vx + v * c,
       vy: vy + v * s,
@@ -1109,52 +1194,110 @@ export class RobotSim {
     });
   }
 
+  /**
+   * Moves the balls in the robot. Rollers push them by friction: a ball needs a moment to get up to speed, a fast roller mostly slips on it,
+   * and balls in a row rub against each other. The first one at the flywheel goes around it, one at a time.
+   */
   private moveBalls(dt: number) {
-    const balls = this.setup.balls;
-    if (!balls.enabled) return;
-    this.path.sort((a, b) => b.s - a.s);
-    let limit = Infinity;
-    for (let i = 0; i < this.path.length; i++) {
-      const ball = this.path[i];
-      const d = diameterOf(ball);
-      const gap = (other: PathBall | undefined) => (d + diameterOf(other ?? ball)) / 2;
-      const v = this.pathSpeed(Math.max(0, ball.s));
-      let to = ball.s + v * dt;
-      if (v > 0) {
-        to = Math.min(to, limit - gap(this.path[i - 1]));
-        for (const gate of balls.gates) {
-          const stop = gate.at - d / 2;
-          if (ball.s <= stop + 1e-6 && to > stop && !this.gateOpen(gate)) to = stop;
-        }
-        if (to < ball.s) to = ball.s;
-      } else if (v < 0 && i + 1 < this.path.length) {
-        to = Math.max(to, Math.min(ball.s, this.path[i + 1].s + gap(this.path[i + 1])));
-      }
-      ball.s = to;
-      limit = to;
-      if (to >= this.pathLength && i === 0 && this.launch(ball.nectar)) {
-        this.path.shift();
-        i--;
-        limit = Infinity;
+    const { path } = this;
+    if (!this.setup.balls.enabled) return;
+    for (const j of this.joints) j.ballDrag = 0;
+    path.sort((a, b) => b.s - a.s);
+    const gap = (a: PathBall, b: PathBall) => (diameterOf(a) + diameterOf(b)) / 2;
+    const touches = (i: number) =>
+      i > 0 && i < path.length && path[i - 1].s - path[i].s < gap(path[i - 1], path[i]) + 0.05;
+    let row = 0;
+    for (let i = 0; i < path.length; i++) {
+      const ball = path[i];
+      const ahead = path[i - 1] as PathBall | undefined;
+      if (ball.shot !== null) {
+        if (this.aroundWheel(ball, dt)) path.splice(i--, 1);
         continue;
       }
-      ball.s = Math.min(ball.s, this.pathLength);
-      if (to < -0.01) {
-        this.path.splice(i, 1);
-        i--;
-        this.dropAtIntake(-v, ball.nectar);
+      // How many balls it is in a row with
+      if (!touches(i) || ahead!.shot !== null) for (row = 1; touches(i + row); ) row++;
+      const feed = this.feedAt(Math.max(0, ball.s));
+      let grip = FEED.coastInPerSec2;
+      let want = 0;
+      if (feed !== null) {
+        grip = FEED.gripInPerSec2;
+        want = this.pathSpeed(0, feed, row) * ball.grip;
+        feed.roller.ballDrag += FEED.dragNewtons * feed.roller.radius;
+      }
+      ball.v += Math.max(-grip * dt, Math.min(grip * dt, want - ball.v));
+      const behind = path[i + 1] as PathBall | undefined;
+      // Where nothing else moves it, the next ball pushes it along
+      if (feed === null && behind !== undefined && touches(i + 1)) ball.v = Math.max(ball.v, behind.v);
+      let to = ball.s + ball.v * dt;
+      if (ball.v > 0) {
+        let end = this.wayEnds(ball.s, diameterOf(ball));
+        if (ahead !== undefined && ahead.s - gap(ahead, ball) < end) {
+          end = ahead.s - gap(ahead, ball);
+          if (to > end) ball.v = Math.max(0, Math.min(ball.v, ahead.v));
+        } else if (to > end) ball.v = Math.min(ball.v, 1);
+        to = Math.max(ball.s, Math.min(to, end));
+      } else if (ball.v < 0 && behind !== undefined && to < behind.s + gap(ball, behind)) {
+        to = Math.min(ball.s, behind.s + gap(ball, behind));
+        ball.v = Math.max(ball.v, Math.min(0, behind.v));
+      }
+      ball.s = to;
+      // Into line with the others, once it is its turn
+      if (ball.s > -POLLEN_DIAMETER_IN / 2) ball.off = ball.off.map((v) => v * (1 - dt / 0.05)) as Vector3;
+      if (i === 0 && ball.s >= this.pathLength - 1e-6) this.takeByWheel(ball);
+      else if (ball.v < 0 && ball.s < -0.01) {
+        path.splice(i--, 1);
+        this.dropAtIntake(-ball.v, ball.nectar, ball.off[1]);
       }
     }
     this.pullFromFlower();
   }
 
+  /** How far a ball's middle goes around the flywheel (in). */
+  private wrapLength(ball: PathBall): number {
+    const wheel = this.byId.get(this.setup.balls.shooter.flywheel);
+    return ((wheel?.radius ?? 0) / IN + diameterOf(ball) / 2) * FEED.wrapDeg * DEG;
+  }
+
+  /** The first ball is at the flywheel. It goes in if the wheel is fast enough to take it and the one before is out. */
+  private takeByWheel(ball: PathBall) {
+    const g = this.setup.balls.shooter;
+    const wheel = this.byId.get(g.flywheel);
+    if (wheel === undefined) return;
+    const surface = wheel.w * wheel.radius;
+    if (surface < EMULATOR.minLaunchSpeedMps) return;
+    const out = ((surface / 2) * g.efficiency) / IN;
+    // It speeds up evenly from how it came in to how it leaves
+    const seconds = (2 * this.wrapLength(ball)) / (ball.v + out);
+    if (this.time + seconds < this.lastShot + FEED.leastBetweenShotsSec) return;
+    ball.shot = { surface, from: ball.v, to: out, t: this.time, seconds };
+  }
+
+  /** Moves a ball on between the flywheel and the hood. True once it has left. */
+  private aroundWheel(ball: PathBall, dt: number): boolean {
+    const { surface, from, to, t, seconds } = ball.shot!;
+    const { flywheel, efficiency } = this.setup.balls.shooter;
+    const wheel = this.byId.get(flywheel)!;
+    // What the ball takes, the wheel loses: speed plus spin of a hollow ball rolling up the hood
+    const { mass } = ball.nectar === undefined ? this.engine.piece : this.nectarEngine.piece;
+    const taken = (5 / 6) * mass * to * IN * wheel.radius;
+    wheel.w = Math.max(0, wheel.w - ((taken / wheel.inertia / Math.max(0.3, efficiency)) * dt) / seconds);
+    const passed = this.time - t;
+    ball.v = from + ((to - from) * passed) / seconds;
+    ball.s = this.pathLength + ((from + ball.v) / 2) * passed;
+    if (passed < seconds) return false;
+    this.launch(ball.nectar, surface);
+    return true;
+  }
+
   private pullFromFlower() {
     const f = this.setup.balls.flower;
     const running = this.pathSpeed(0) > 0.1;
+    // The arm has only one place to put a ball
+    const free = () => this.pathHasRoom() && this.path.every((b) => b.s >= (diameterOf(b) + POLLEN_DIAMETER_IN) / 2);
     while (this.onArm.length > 0 && this.time >= this.onArm[0]) {
-      if (running && !this.pathHasRoom()) break;
+      if (running && !free()) break;
       this.onArm.shift();
-      if (running) this.path.push({ s: 0 });
+      if (running) this.enter();
       else this.dropAtIntake(0);
     }
     const arm = this.byId.get(f.mechanism);
@@ -1184,29 +1327,39 @@ export class RobotSim {
     });
   }
 
-  /** The next ball touches the flywheel. False if the wheel is too slow to take it. */
-  private launch(nectar?: Alliance): boolean {
+  /** Where a ball leaves the shooter (robot frame, m), how steeply (rad) and which way (rad from straight ahead), as hood and turret are now. */
+  private aim(nectar?: Alliance, offUp = 0): { at: Vector3; up: number; toward: number } {
     const g = this.setup.balls.shooter;
-    const wheel = this.byId.get(g.flywheel);
-    if (wheel === undefined) return false;
-    const surface = wheel.w * wheel.radius;
-    if (surface < EMULATOR.minLaunchSpeedMps) return false;
     const turret = this.byId.get(g.turret)?.q ?? 0;
-    const spread = EMULATOR.shotAngleSpreadDeg * DEG;
-    const speed = (surface / 2) * g.efficiency * (1 + this.rng.gaussian(0, EMULATOR.shotSpeedSpreadPct / 100));
     const hood = this.byId.get(g.hood);
-    const up = (hood === undefined ? g.fixedDeg : launchAngle(hood.q / DEG)) * DEG + this.rng.gaussian(0, spread);
+    const up = (hood === undefined ? g.fixedDeg : launchAngle(hood.q / DEG)) * DEG + offUp;
     const toward = turret + (shootsBack(hood === undefined ? 0 : hood.q / DEG, g.back) ? Math.PI : 0);
-    const yaw = this.heading + toward + this.rng.gaussian(0, spread);
     // The ball sits against the wheel, square to the way it leaves
-    const radius = nectar === undefined ? POLLEN_RADIUS : NECTAR_RADIUS;
-    const reach = wheel.radius + radius;
+    const reach = (this.byId.get(g.flywheel)?.radius ?? 0) + (nectar === undefined ? POLLEN_RADIUS : NECTAR_RADIUS);
     const side = g.passes === "front" ? 1 : -1;
     const axle = g.axleAhead * IN;
     const ahead = side * reach * Math.sin(up);
-    const height = g.axleHeight * IN - side * reach * Math.cos(up);
-    const lx = g.turretX * IN + axle * Math.cos(turret) + ahead * Math.cos(toward);
-    const ly = axle * Math.sin(turret) + ahead * Math.sin(toward);
+    const at: Vector3 = [
+      g.turretX * IN + axle * Math.cos(turret) + ahead * Math.cos(toward),
+      axle * Math.sin(turret) + ahead * Math.sin(toward),
+      g.axleHeight * IN - side * reach * Math.cos(up)
+    ];
+    return { at, up, toward };
+  }
+
+  /** A ball leaves the flywheel. `surface`: how fast the wheel's surface was when it took the ball (m/s). */
+  private launch(nectar?: Alliance, surface?: number) {
+    const g = this.setup.balls.shooter;
+    const wheel = this.byId.get(g.flywheel);
+    if (wheel === undefined) return;
+    surface ??= wheel.w * wheel.radius;
+    const spread = EMULATOR.shotAngleSpreadDeg * DEG;
+    const speed = (surface / 2) * g.efficiency * (1 + this.rng.gaussian(0, EMULATOR.shotSpeedSpreadPct / 100));
+    const { at, up, toward } = this.aim(nectar, this.rng.gaussian(0, spread));
+    const [lx, ly, height] = at;
+    const yaw = this.heading + toward + this.rng.gaussian(0, spread);
+    const side = g.passes === "front" ? 1 : -1;
+    const radius = nectar === undefined ? POLLEN_RADIUS : NECTAR_RADIUS;
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const [vx, vy] = this.velocityAt(lx, ly);
@@ -1238,13 +1391,9 @@ export class RobotSim {
         time: 0
       }
     });
-    // What the ball takes, the wheel loses: speed plus spin of a hollow ball rolling up the hood
-    const { mass } = nectar === undefined ? this.engine.piece : this.nectarEngine.piece;
-    const taken = (5 / 6) * mass * speed * wheel.radius;
-    wheel.w = Math.max(0, wheel.w - taken / wheel.inertia / Math.max(0.3, g.efficiency));
+    this.lastShot = this.time;
     this.fired++;
     this.exitSpeed = speed;
-    return true;
   }
 
   private fly(dt: number) {
@@ -1595,8 +1744,8 @@ export class RobotSim {
       this.path
         .filter((b) => b.nectar === kind)
         .map((b) => {
-          const [ahead, z] = this.pathPoint(b.s);
-          return simToLogTranslation<Vector3>([this.x + ahead * c, this.y + ahead * s, z]);
+          const [ahead, left, z] = this.ballInRobot(b);
+          return simToLogTranslation<Vector3>([this.x + ahead * c - left * s, this.y + ahead * s + left * c, z]);
         });
     const inAir = (kind: Alliance | undefined) =>
       this.flights
