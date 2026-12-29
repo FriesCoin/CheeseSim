@@ -14,7 +14,7 @@ const root = path.join(__dirname, "..");
 const MODELS = ["Field3d_20262027FTCFieldV1", "Field3d_BioBuzzSim", "Robot_BioBuzzHiveRed", "Robot_BioBuzzHiveBlue"];
 const REQUIRED = [
   ...MODELS.map((name) => "lite/static/bundledAssets/" + name),
-  "bundledAssets/Robot_BioBuzzCad",
+  "bundledAssets/Robot_HT-BIOBUZZ",
   "www/textures/biobuzz-sign.webp",
   "ThirdPartyLicenses.txt"
 ];
