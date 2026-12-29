@@ -54,11 +54,8 @@
 }
 
 #boot-screen .boot-name {
-  margin-top: calc(min(300px, 46vh) * -0.12); /* the picture has empty space under the planet */
-  font-family: var(--cs-font-display);
-  font-size: min(58px, 9vh);
-  line-height: 1.15;
-  color: #fdf6ff;
+  width: min(400px, 60vh);
+  margin-top: calc(min(300px, 46vh) * -0.1); /* the picture has empty space under the planet */
 }
 
 #boot-screen .boot-team {

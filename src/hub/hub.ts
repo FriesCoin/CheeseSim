@@ -14,6 +14,7 @@ import CodeDrawing from "./CodeDrawing";
 import Dashboards from "./Dashboards";
 import DriveSim from "./DriveSim";
 import FieldView from "./FieldView";
+import MainMenu from "./MainMenu";
 import { readRecording } from "./sounds";
 
 declare global {
@@ -37,11 +38,16 @@ const drawing = new CodeDrawing(document.querySelector<HTMLButtonElement>('[data
 const field = new FieldView(document.getElementById("field")!, drawing);
 const dashboards = new Dashboards();
 const sim = new DriveSim(document.getElementById("side")!, field);
+const menu = new MainMenu(sim, field);
 
 window.host.receive((message) => {
   switch (message.name) {
     case "preferences":
       window.preferences = message.data;
+      menu.showSettings();
+      break;
+    case "version":
+      menu.showVersion(message.data);
       break;
     case "assets":
       window.assets = message.data;
@@ -49,6 +55,7 @@ window.host.receive((message) => {
       break;
     case "fullscreen":
       document.body.classList.toggle("fullscreen", message.data);
+      menu.showSettings();
       break;
     case "sim":
       if (message.data.t === "dash") {
@@ -103,10 +110,9 @@ settings.addEventListener("click", () => {
   window.host.send("settings-menu", { x: Math.round(left), y: Math.round(bottom + 4) });
 });
 
-const welcome = (action: string, run: () => void) =>
-  document.querySelector(`#welcome [data-do="${action}"]`)!.addEventListener("click", run);
-welcome("pick", () => sim.chooseProject());
-welcome("guide", () => window.host.send("guide", null));
+const home = document.getElementById("home") as HTMLButtonElement;
+home.addEventListener("click", () => menu.open());
+if (MainMenu.atStart()) menu.open();
 
 /** A recording of a match, or one of its sounds: the match clock plays it from now on. */
 async function useSound(file: File, path: string) {
@@ -160,6 +166,11 @@ document.addEventListener("drop", (event) => {
 
 function frame(time: number) {
   const start = performance.now();
+  menu.update(start);
+  if (home.disabled !== sim.isBusy()) {
+    home.disabled = sim.isBusy();
+    home.title = home.disabled ? "Press STOP first" : "Main menu (Esc)";
+  }
   sim.render(time);
   field.took(performance.now() - start);
   requestAnimationFrame(frame);

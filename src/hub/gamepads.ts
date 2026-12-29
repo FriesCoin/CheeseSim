@@ -62,22 +62,41 @@ export default class Gamepads {
   private held = new Set<string>();
   private rumbles = new Map<number, Effect>();
   private lights = new Map<number, Effect>();
+  /** The main menu has the keys and controllers. */
+  private paused = false;
+  /** Buttons still held from the menu aren't for the robot. */
+  private untilReleased = false;
 
   constructor() {
     // First in line (capture on the window), so the same keys don't also move the 3D camera
     window.addEventListener(
       "keydown",
       (event) => {
-        if (!KEYS.has(event.code) || event.ctrlKey || event.metaKey || event.altKey || !this.keyboardDrives(event))
+        if (
+          this.paused ||
+          !KEYS.has(event.code) ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.altKey ||
+          !this.keyboardDrives(event)
+        )
           return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        this.held.add(event.code);
+        // (A key that is still down from pressing a button isn't for the robot)
+        if (!event.repeat) this.held.add(event.code);
       },
       true
     );
     window.addEventListener("keyup", (event) => this.held.delete(event.code), true);
     window.addEventListener("blur", () => this.held.clear());
+  }
+
+  /** Nothing reaches the robot while the main menu is open. */
+  pause(on: boolean) {
+    this.paused = on;
+    this.untilReleased = true;
+    this.held.clear();
   }
 
   /** The code called rumble(...) on gamepad1 or gamepad2: steps of [big motor, small motor, ms]. */
@@ -147,6 +166,13 @@ export default class Gamepads {
   }
 
   read(): { states: [PadState, PadState]; pads: Pad[] } {
+    const all = this.readAll();
+    if (this.untilReleased && !this.paused)
+      this.untilReleased = this.controllers().some((pad) => pad.buttons.some((button) => button.pressed));
+    return this.paused || this.untilReleased ? { ...all, states: [NEUTRAL, NEUTRAL] } : all;
+  }
+
+  private readAll(): { states: [PadState, PadState]; pads: Pad[] } {
     const states: [PadState, PadState] = [NEUTRAL, NEUTRAL];
     const pads: Pad[] = [];
     // Browsers only deliver input to the window in front

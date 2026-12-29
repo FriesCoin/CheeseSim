@@ -29,6 +29,12 @@ export type ToMain = {
   /** Dropped files of a field model (null = ask for them). */
   "import-field": string[] | null;
   guide: null;
+  /** Changed on the main menu's Settings page. (The gear's menu changes them by itself) */
+  "set-preferences": Partial<Pick<Preferences, "theme" | "graphics">>;
+  "full-screen": boolean;
+  /** The main menu was opened or closed. */
+  "at-menu": boolean;
+  quit: null;
   /** Shows one of the team's own files in the program they edit code in. */
   "open-code": string;
   "settings-menu": { x: number; y: number };
@@ -40,6 +46,7 @@ export type ToWindow = {
   assets: CheeseSimAssets;
   preferences: Preferences;
   fullscreen: boolean;
+  version: string;
   /** Minimized or hidden: the robot runs on, but nothing needs drawing. */
   hidden: boolean;
   /** The team's own recordings of the match sounds, by file name. */

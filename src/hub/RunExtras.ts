@@ -86,6 +86,8 @@ export default class RunExtras {
   private ghostFor: Alliance | null = null;
   private showGhost = remembered(GHOST_KEY, "on") === "on";
   private card: HTMLElement | null = null;
+  /** The main menu is open: nothing is heard. */
+  private quiet = false;
 
   constructor(
     private tools: HTMLElement,
@@ -133,6 +135,13 @@ export default class RunExtras {
     });
   }
 
+  /** The main menu was opened or closed. */
+  setMenu(open: boolean) {
+    this.quiet = open;
+    this.closeReport();
+    if (open) this.closeReplay();
+  }
+
   useSounds(files: Record<string, Uint8Array>) {
     void this.sound.setRecordings(files);
   }
@@ -159,7 +168,7 @@ export default class RunExtras {
     }
     const cues = [...this.clockCues.update(now.match.step, now.match.left), ...this.ballCues.update(v)];
     // A replay is watched in silence: what you hear isn't what you see
-    if (!this.replay.isOpen()) for (const cue of cues) this.sound.play(cue);
+    if (!this.replay.isOpen() && !this.quiet) for (const cue of cues) this.sound.play(cue);
 
     this.offset = now.clock - v.t;
     this.recorder.add(now.clock, v);

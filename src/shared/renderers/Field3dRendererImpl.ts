@@ -16,6 +16,7 @@ import { Field3dCommand, Field3dObject, Field3dRobot } from "./Field3dRenderer";
 import { makeBiobuzzField, makeBiobuzzPieces, makeHiveBar } from "./field3d/BiobuzzField";
 import FollowCamera, { isFollowCamera } from "./field3d/FollowCamera";
 import { applyFtcFieldDetail } from "./field3d/FtcFieldDetail";
+import MenuCamera from "./field3d/MenuCamera";
 import ObjectManager from "./field3d/ObjectManager";
 import disposeObject from "./field3d/disposeObject";
 import { FINE } from "./field3d/layers";
@@ -160,6 +161,14 @@ export default class Field3dRendererImpl {
   private lastFrameTime = 0;
   private followCamera = new FollowCamera();
   private followTime = 0;
+  /** What the camera shows behind the main menu, and which view it goes back to if the menu needed another one. */
+  private menuCamera = new MenuCamera();
+  private menuTime = 0;
+  private beforeMenu: number | null = null;
+  /** The last picture of a look at the field, over the next one until that has faded in. */
+  private lastLook: HTMLCanvasElement | null = null;
+  /** Something was drawn. */
+  private hasDrawn = false;
   private pace: Pace;
   /** How much there is of the air and the dark corners: 0 to 1. */
   private airNow = 0;
@@ -327,7 +336,7 @@ export default class Field3dRendererImpl {
       ) {
         return;
       }
-      if (canvasContainer.clientHeight === 0) return;
+      if (canvasContainer.clientHeight === 0 || this.menuCamera.isActive()) return;
       this.keysPressed.add(event.code);
     });
     window.addEventListener("keyup", (event) => {
@@ -343,7 +352,7 @@ export default class Field3dRendererImpl {
   }
 
   saveState(): unknown {
-    const view = { cameraIndex: this.cameraIndex, orbitFov: this.orbitFov };
+    const view = { cameraIndex: this.beforeMenu ?? this.cameraIndex, orbitFov: this.orbitFov };
     // Closed before the first picture: the camera isn't anywhere yet
     if (this.shouldResetCamera) return view;
     let position = this.controls.getPosition(new THREE.Vector3());
@@ -406,12 +415,46 @@ export default class Field3dRendererImpl {
 
   /** Switches the selected camera. */
   setCamera(index: number) {
-    this.cameraIndex = index;
+    if (this.beforeMenu !== null) this.beforeMenu = index;
+    else this.cameraIndex = index;
     this.shouldRender = true;
   }
 
   getCamera(): number {
-    return this.cameraIndex;
+    return this.beforeMenu ?? this.cameraIndex;
+  }
+
+  /**
+   * The main menu is open: the camera looks around by itself (MenuCamera.ts). Closed: it flies back to yours.
+   * @param fly From your camera to the first look. (Else it starts there)
+   */
+  setMenu(open: boolean, fly: boolean) {
+    if (open) {
+      this.menuCamera.open(fly && this.hasDrawn);
+      // Views that carry the world around with them, or are only a part of the window, don't go with it
+      if (
+        this.beforeMenu === null &&
+        this.cameraIndex !== CameraIndexEnum.OrbitField &&
+        !isFollowCamera(this.cameraIndex)
+      ) {
+        this.beforeMenu = this.cameraIndex;
+        this.cameraIndex = CameraIndexEnum.OrbitField;
+      }
+    } else {
+      this.menuCamera.close(); // Then it flies there, and `render` takes it from there
+    }
+    this.shouldRender = true;
+  }
+
+  /** Nobody is there: the look at the field stands still until somebody is. */
+  rest(on: boolean) {
+    this.menuCamera.still = on;
+    if (!on) this.shouldRender = true;
+  }
+
+  /** The field and the robot are there to be seen. */
+  isReady(): boolean {
+    return this.hasDrawn && !this.isFieldLoading && !this.shouldLoadNewField && this.robotLoadingCount === 0;
   }
 
   /** Lays a picture of the whole field, 144 in square, on the floor (null = none). `version` changes when the picture does. */
@@ -818,6 +861,10 @@ export default class Field3dRendererImpl {
         this.cameraIndex = CameraIndexEnum.OrbitField;
 
       // Update camera controls
+      if (this.beforeMenu !== null && !this.menuCamera.isActive()) {
+        this.cameraIndex = this.beforeMenu;
+        this.beforeMenu = null;
+      }
       let orbitalCamera =
         this.cameraIndex === CameraIndexEnum.OrbitField || this.cameraIndex === CameraIndexEnum.OrbitRobot;
       const followCamera = isFollowCamera(this.cameraIndex);
@@ -930,6 +977,16 @@ export default class Field3dRendererImpl {
         fov = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * narrow) * (180 / Math.PI);
       }
 
+      // The main menu looks around by itself
+      const seconds = clampValue((now - this.menuTime) / 1000, 0, 0.1);
+      this.menuTime = now;
+      if (this.menuCamera.isActive()) {
+        fov = this.menuCamera.fov(fov);
+        this.scene.updateMatrixWorld();
+        this.menuCamera.update(this.camera, robot === undefined ? null : this.primaryRobotGroup, seconds);
+        if (!this.menuCamera.still) this.shouldRender = true;
+      }
+
       // Update camera FOV
       if (fov !== this.camera.fov) {
         this.camera.fov = fov;
@@ -999,13 +1056,36 @@ export default class Field3dRendererImpl {
     this.timer.begin();
     if (this.picture === null) {
       this.renderer.render(this.scene, this.camera);
-      this.timer.end();
+      this.drew();
       return;
     }
     // Nothing on the field moves while the world idles: its shadows are still good
     if (!still) this.shadows?.draw();
     this.picture.render(this.scene, this.camera, share, this.cornersNow, this.pace.samples);
+    this.drew();
+  }
+
+  private drew() {
     this.timer.end();
+    this.hasDrawn = true;
+    if (!this.menuCamera.isOver()) return;
+    this.dissolve();
+    this.menuCamera.next(this.primaryRobotGroup.visible);
+  }
+
+  /** Keeps this picture over the next ones, and lets it fade. (It has to be taken before the browser shows it) */
+  private dissolve() {
+    const still = (this.lastLook ??= document.createElement("canvas"));
+    still.className = "last-look";
+    still.width = this.canvas.width;
+    still.height = this.canvas.height;
+    still.getContext("2d")!.drawImage(this.canvas, 0, 0);
+    this.canvas.after(still);
+    still.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 1600,
+      easing: "ease-in-out",
+      fill: "forwards"
+    }).onfinish = () => still.remove();
   }
 
   /** Is it time to draw a frame just because the world is alive? */

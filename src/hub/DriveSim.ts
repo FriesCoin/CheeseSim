@@ -212,6 +212,10 @@ const botStance = ({ pose }: { pose: [number, number, number] }) => ({
   heading: pose[2] - Math.PI / 2
 });
 
+/** Behind the first main menu they play by themselves, and never have to park. */
+const SHOW: BotPlan = { count: "all", skill: "medium" };
+const SHOW_SECONDS = 1e6;
+
 const COLORS_OF = { ready: "ok", error: "warn", building: "busy", starting: "busy", off: "" } as const;
 
 export default class DriveSim {
@@ -282,6 +286,11 @@ export default class DriveSim {
   private angles: AnglesPanel;
   /** The match being played counts for the event. */
   private eventMatch = false;
+  private atMenu = false;
+  /** Until somebody wants the field, the other robots play on it behind the main menu. */
+  private show: "next" | "on" | "over" = "next";
+  /** START as soon as the OpMode has had its INIT. */
+  private goOn = false;
 
   private pads: Pad[] = [];
   private lastPad = "";
@@ -358,6 +367,43 @@ export default class DriveSim {
 
   chooseProject() {
     this.post({ t: "pickProject" });
+  }
+
+  // -------------------------------------------------------------------------------------------- Main menu
+
+  /** The main menu was opened or closed. */
+  setMenu(open: boolean) {
+    this.atMenu = open;
+    this.gamepads.pause(open);
+    this.extras.setMenu(open);
+    if (open && this.show === "next") {
+      this.show = "on";
+      this.post({ t: "others", me: this.alliance(), plan: SHOW });
+      this.rest(false);
+    } else if (!open && this.show === "on") {
+      this.show = "over";
+      this.sendOthers();
+      this.resetField(this.config.playing === "match" ? this.config.from : "auto");
+    }
+  }
+
+  /** Nobody is at the menu: the robots behind it wait too. */
+  rest(on: boolean) {
+    if (this.show === "on") this.post({ t: "phase", phase: on ? "idle" : "teleop", left: SHOW_SECONDS });
+  }
+
+  isBusy(): boolean {
+    return this.busy();
+  }
+
+  hasProject(): boolean {
+    return this.projectName !== "";
+  }
+
+  /** The OpMode picked for One OpMode: INIT, then START. */
+  startNow() {
+    this.goOn = true;
+    this.initOpMode(this.config.opMode);
   }
 
   /** A project's folder was dropped on the window. */
@@ -453,6 +499,8 @@ export default class DriveSim {
           if (m.err !== undefined) this.opState = { ...this.opState, error: shortError(m.err) + at, at: m.at };
         }
         if (m.err) this.addLog(m.err + (m.stack ? "\n" + m.stack : ""), true);
+        if (m.s === "init" && this.goOn) this.post({ t: "start" });
+        this.goOn = false;
         this.buildIfDue();
         break;
       case "saved":
@@ -595,6 +643,7 @@ export default class DriveSim {
     // A new robot (its clock starts over) comes with a new field
     if (v.t < this.lastViewT) {
       if (this.match.isOn()) this.stopOpMode();
+      this.rest(false);
       this.runScore.newMatch();
       this.referee = new Referee(this.config.setup);
       this.humans.forEach((human) => human.newMatch());
@@ -607,6 +656,7 @@ export default class DriveSim {
     this.match.update(this.clock);
     this.recordEvent();
     this.keepLoaded(v);
+    if (this.show === "on") return;
     if (this.repeat.isOn()) {
       const still = Math.hypot(v.speed[0], v.speed[1]) < 0.02 && Math.abs(v.speed[2]) < 2;
       const resting = still && !swung && v.shots.every((shot) => shot.result !== "air");
@@ -665,6 +715,7 @@ export default class DriveSim {
     });
     const score = this.runScore.toLiveScore(null);
     const period = score?.period ?? "PRE-MATCH";
+    if (this.show === "on") return;
     this.tellOthers(score);
     const touched = this.pads.some((pad) => pad.status.active);
     this.referee.update(this.clock, period, now, v, touched, score?.clock);
@@ -880,7 +931,7 @@ export default class DriveSim {
       event.preventDefault();
       button.click();
     };
-    if (event.repeat) return;
+    if (event.repeat || this.atMenu) return;
     if (event.key === "Escape" && this.busy()) press("stop");
     const typing = (event.target as HTMLElement | null)?.closest?.("input, select, textarea") != null;
     if (event.code === "KeyM" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) this.spotsPanel.add();
@@ -1151,7 +1202,6 @@ export default class DriveSim {
     this.side.querySelectorAll<HTMLElement>("[data-body]").forEach((b) => (b.hidden = b.dataset.body !== this.page));
     side.project.textContent = this.projectName === "" ? "No project chosen" : this.projectName;
     side.project.title = this.config.project;
-    document.getElementById("welcome")!.hidden = this.projectName !== "";
     side.status.textContent = this.statusText();
     side.status.className = "status " + COLORS_OF[this.status.s];
     const detail = this.opState?.error ?? this.status.detail ?? "";

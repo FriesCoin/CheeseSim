@@ -4,7 +4,7 @@ CheeseSim runs **your own robot code** on a simulated robot, on this season's fi
 CheeseSim doesn't know what any button does: only your code does. If your code doesn't map a button, nothing happens, just
 like on the real robot.
 
-**In this guide:** [Start](#start) · [Play a match](#match) · [Drive](#drive) · [Dashboards](#dashboards) ·
+**In this guide:** [Start](#start) · [The main menu](#menu) · [Play a match](#match) · [Drive](#drive) · [Dashboards](#dashboards) ·
 [Replay, ghost and report](#replay) · [Test it harder](#test) · [Set up your robot](#hardware) · [Your robot's CAD](#cad) · [Limelight](#limelight) ·
 [What isn't simulated](#limits) · [Something looks wrong](#help)
 
@@ -14,7 +14,7 @@ like on the real robot.
 
 **You need** your robot project on this computer, and **Android Studio**: CheeseSim uses its Java to build your code.
 
-1. Under **Robot code**, press **Choose project…** and pick the folder you open in Android Studio (the one with `gradlew` in
+1. On the main menu, press **Choose project…** and pick the folder you open in Android Studio (the one with `gradlew` in
    it). You can also drop the folder on the window. CheeseSim picks a project by itself if it finds one.
 2. Press **Build**. The first time takes a few minutes. If your code has a mistake, the error shows here.
 3. Check the **Hardware** page: the robot there has to be yours, or your code won't find its motors.
@@ -25,6 +25,19 @@ Hardware page starts with.
 
 With **Build again when I save my code** ticked, saving in Android Studio is enough from then on, and your code loads by itself when
 you open CheeseSim. While an OpMode runs, new code waits until it ends.
+
+<a id="menu"></a>
+
+## The main menu
+
+CheeseSim starts with it: **Play a match**, **Practice** with one OpMode, **Play an event**, your **Robot**, **Tools** for your autonomous
+and your shooter, and **Settings**. At the bottom it always says whether your robot code is loaded. Move through it with the mouse, the
+arrow keys and Enter, or a controller (D-pad and A, B goes back). Behind the first menu the other robots play by themselves; your robot waits for you.
+
+**To come back,** press **Menu** in the top left, or **Esc** when nothing runs. The field stays as you left it. If you'd rather start on
+the field, untick **Start with this menu** in the menu's **Settings**.
+
+Everything the menu sets is in the side panel too. The rest of this guide says where.
 
 <a id="match"></a>
 

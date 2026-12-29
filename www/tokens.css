@@ -60,86 +60,89 @@
   --cs-r: 11px; /* buttons, tabs, rows */
   --cs-r-card: 16px; /* cards, panels */
   --cs-r-big: 24px; /* dialogs, the main view */
-
-  /* Light: lilac paper */
-  --cs-window: #e7dcf5;
-  --cs-bg: #fbf8ff;
-  --cs-surface: #f3ecfb;
-  --cs-surface-2: #e8def6;
-  --cs-surface-3: #d9caee;
-  --cs-input: #ffffff;
-  --cs-border: #4a2f7a1f;
-  --cs-border-strong: #4a2f7a59;
-  --cs-text: #2a1b45;
-  --cs-text-dim: #63547f;
-
-  --cs-go: #7ed56f;
-  --cs-go-hover: #8fe081;
-  --cs-go-lip: #4fa445;
-  --cs-go-text: #12240d;
-  --cs-go-ink: #226325; /* green words and lines on a plain background */
-  --cs-go-soft: #7ed56f3d;
-
-  --cs-pick: #7b4fcf;
-  --cs-pick-hover: #6f45c2;
-  --cs-pick-lip: #5a35a4;
-  --cs-pick-text: #ffffff;
-  --cs-pick-ink: #6a3dbd;
-  --cs-pick-soft: #7b4fcf26;
-
-  --cs-bad: #b32a26;
-  --cs-bad-lip: #821c19;
-  --cs-bad-text: #ffffff;
-  --cs-warn: #8c4a00;
-  --cs-warn-soft: #e08a1e33;
-
-  --cs-red: #d2453d; /* the alliances */
-  --cs-blue: #3a6fd8;
-  --cs-pollen: #f7c948;
-
-  --cs-float: 0 10px 34px #2a1b4540; /* the shadow under things that float: dialogs, menus */
-  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Dark (the default): plum. "night" is for what lies over the field, which is dark in both themes */
+:root,
+.night {
+  --cs-window: #1a1228;
+  --cs-bg: #241a37;
+  --cs-surface: #2e2246;
+  --cs-surface-2: #392c56;
+  --cs-surface-3: #4a3a6b;
+  --cs-input: #1c142c;
+  --cs-border: #cbb8f024;
+  --cs-border-strong: #cbb8f059;
+  --cs-text: #f4eefc;
+  --cs-text-dim: #bbadd4;
+
+  --cs-go: #7ed56f;
+  --cs-go-hover: #94e286;
+  --cs-go-lip: #4a9c40;
+  --cs-go-text: #12240d;
+  --cs-go-ink: #9be58c;
+  --cs-go-soft: #7ed56f29;
+
+  --cs-pick: #b592f7;
+  --cs-pick-hover: #c5a9fb;
+  --cs-pick-lip: #8560cf;
+  --cs-pick-text: #1f1338;
+  --cs-pick-ink: #cdb6ff;
+  --cs-pick-soft: #b592f733;
+
+  --cs-bad: #ff8379;
+  --cs-bad-lip: #c4524a;
+  --cs-bad-text: #330a07;
+  --cs-warn: #ffb95e;
+  --cs-warn-soft: #ffb95e2b;
+
+  --cs-red: #ee5c53;
+  --cs-blue: #5b8df2;
+  --cs-pollen: #ffd75e;
+
+  --cs-float: 0 14px 40px #0d071899;
+  color-scheme: dark;
+}
+
+/* Light: lilac paper */
+@media (prefers-color-scheme: light) {
   :root {
-    /* Dark (the default): plum */
-    --cs-window: #1a1228;
-    --cs-bg: #241a37;
-    --cs-surface: #2e2246;
-    --cs-surface-2: #392c56;
-    --cs-surface-3: #4a3a6b;
-    --cs-input: #1c142c;
-    --cs-border: #cbb8f024;
-    --cs-border-strong: #cbb8f059;
-    --cs-text: #f4eefc;
-    --cs-text-dim: #bbadd4;
+    --cs-window: #e7dcf5;
+    --cs-bg: #fbf8ff;
+    --cs-surface: #f3ecfb;
+    --cs-surface-2: #e8def6;
+    --cs-surface-3: #d9caee;
+    --cs-input: #ffffff;
+    --cs-border: #4a2f7a1f;
+    --cs-border-strong: #4a2f7a59;
+    --cs-text: #2a1b45;
+    --cs-text-dim: #63547f;
 
     --cs-go: #7ed56f;
-    --cs-go-hover: #94e286;
-    --cs-go-lip: #4a9c40;
+    --cs-go-hover: #8fe081;
+    --cs-go-lip: #4fa445;
     --cs-go-text: #12240d;
-    --cs-go-ink: #9be58c;
-    --cs-go-soft: #7ed56f29;
+    --cs-go-ink: #226325; /* green words and lines on a plain background */
+    --cs-go-soft: #7ed56f3d;
 
-    --cs-pick: #b592f7;
-    --cs-pick-hover: #c5a9fb;
-    --cs-pick-lip: #8560cf;
-    --cs-pick-text: #1f1338;
-    --cs-pick-ink: #cdb6ff;
-    --cs-pick-soft: #b592f733;
+    --cs-pick: #7b4fcf;
+    --cs-pick-hover: #6f45c2;
+    --cs-pick-lip: #5a35a4;
+    --cs-pick-text: #ffffff;
+    --cs-pick-ink: #6a3dbd;
+    --cs-pick-soft: #7b4fcf26;
 
-    --cs-bad: #ff8379;
-    --cs-bad-lip: #c4524a;
-    --cs-bad-text: #330a07;
-    --cs-warn: #ffb95e;
-    --cs-warn-soft: #ffb95e2b;
+    --cs-bad: #b32a26;
+    --cs-bad-lip: #821c19;
+    --cs-bad-text: #ffffff;
+    --cs-warn: #8c4a00;
+    --cs-warn-soft: #e08a1e33;
 
-    --cs-red: #ee5c53;
-    --cs-blue: #5b8df2;
-    --cs-pollen: #ffd75e;
+    --cs-red: #d2453d; /* the alliances */
+    --cs-blue: #3a6fd8;
+    --cs-pollen: #f7c948;
 
-    --cs-float: 0 14px 40px #0d071899;
-    color-scheme: dark;
+    --cs-float: 0 10px 34px #2a1b4540; /* the shadow under things that float: dialogs, menus */
+    color-scheme: light;
   }
 }

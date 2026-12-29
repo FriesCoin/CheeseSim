@@ -50,6 +50,8 @@ if (MAC && !app.commandLine.hasSwitch("use-angle")) app.commandLine.appendSwitch
 
 let main: BrowserWindow | null = null;
 let guide: BrowserWindow | null = null;
+/** The main menu fills the window. It is dark in both themes. */
+let atMenu = false;
 
 // ------------------------------------------------------------------------------------------------ The window
 
@@ -145,7 +147,7 @@ function tellIntelVersion() {
 }
 
 function overlay(): Electron.TitleBarOverlay {
-  const dark = getPreferences().theme === "dark";
+  const dark = atMenu || getPreferences().theme === "dark";
   return { color: "#00000000", symbolColor: dark ? "#f4eefc" : "#2a1b45", height: 44 };
 }
 
@@ -179,6 +181,7 @@ function openGuide() {
 
 ipcMain.on("ready", (event) => {
   if (main === null || event.sender !== main.webContents) return;
+  send(main, "version", app.getVersion());
   send(main, "preferences", getPreferences());
   send(main, "assets", loadAssets());
   send(main, "match-sounds", readMatchSounds());
@@ -207,6 +210,19 @@ ipcMain.on("to-main", (event, message: Envelope<ToMain>) => {
       break;
     case "guide":
       openGuide();
+      break;
+    case "set-preferences":
+      setPreferences(message.data);
+      break;
+    case "full-screen":
+      window.setFullScreen(message.data);
+      break;
+    case "at-menu":
+      atMenu = message.data;
+      if (process.platform === "win32") window.setTitleBarOverlay(overlay());
+      break;
+    case "quit":
+      app.quit();
       break;
     case "settings-menu":
       Menu.buildFromTemplate(settingsMenu()).popup({ window, ...message.data });

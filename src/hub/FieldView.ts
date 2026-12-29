@@ -53,6 +53,7 @@ export default class FieldView {
   private hudAt = 0;
   private lastNews = "";
   private hidden = false;
+  private menu = false;
   /** The frame rate: always there if you asked for it, else only when it is too slow. */
   private showSpeed = localStorage.getItem(SPEED_KEY) === "on";
   private isSlow = false;
@@ -113,6 +114,22 @@ export default class FieldView {
     this.field.setFov(fov);
   }
 
+  /** The main menu is over the field. */
+  setMenu(open: boolean) {
+    this.menu = open;
+    this.field.setMenu(open);
+  }
+
+  /** Nobody is at the menu: nothing moves until somebody is. */
+  rest(on: boolean) {
+    this.field.rest(on);
+  }
+
+  /** The field and the robot are there to be seen. */
+  isReady(): boolean {
+    return this.field.isReady();
+  }
+
   /** While robot code runs, the picture's quality stays as it is. */
   hold(on: boolean) {
     this.field.hold(on);
@@ -126,6 +143,11 @@ export default class FieldView {
   took(ms: number) {
     // (The longest ones count: most frames there is nothing to do)
     this.pageMs = Math.max(ms, this.pageMs * 0.98);
+  }
+
+  /** The frame rate is always shown. */
+  showsSpeed(): boolean {
+    return this.showSpeed;
   }
 
   toggleSpeed() {
@@ -160,12 +182,12 @@ export default class FieldView {
     if (this.last === null || inputs.some((input, i) => input !== this.last!.inputs[i])) {
       this.last = { inputs, command: drawField(view, robot, setup, score, ghost, this.spots) };
     }
-    this.last.command.score = score;
+    this.last.command.score = this.menu ? null : score;
     // Behind a dashboard, or minimized: nobody sees it
     if (this.hidden || this.root.clientWidth === 0) return;
     this.field.setFloor(this.drawing.get(), this.drawing.version);
     this.field.render(this.last.command);
-    this.showHud(hud);
+    if (!this.menu) this.showHud(hud);
   }
 
   private showHud({ pads, opMode, chips, warnings, telemetry }: Hud) {

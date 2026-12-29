@@ -71,6 +71,9 @@ page, 3D field, sound                        files, dialogs, menus              
   a pickup (`BallCues`, `ballSounds.ts`). The team had every other sound taken out, so don't add any unasked. The clock's (`MatchCues`) are cut by `matchRecording.ts` out of
   `www/sounds/match.mp3`, a recording the team chose (`licenses/Match clock sound.txt`). Don't commit FIRST's own recordings. A team's own go in
   `<userData>/matchSounds` (dropped on the window). In `www/hub.html` an element with `data-el="x"` is `this.el.x` in DriveSim.
+- **The main menu** (`MainMenu.ts`, `#menu` in `hub.html`, `www/menu.css`) lies over the field and decides nothing: its choices are copies of the panel's own controls
+  (`data-like` = whose), its buttons press the panel's. `field3d/MenuCamera.ts` is what the camera does behind it, and the flight to yours when it closes. Until it was closed once, the
+  other robots play behind it (`DriveSim.show`). `www/boot/name.svg` is the name in melted cheese (letters: Bagel Fat One).
 - **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `MatchHud` (scoreboard) and `field3d/`: the field, robots, balls and cameras.
   - **A frame:** `look/Shadows` draws the shadows, then `look/Picture` the scene with its full range of light, darkens corners,
     makes bright things glow and develops it (`look/film.ts` = the tone curve, soft shadows and fog, patched into Three's own shaders before anything is drawn).
@@ -113,6 +116,7 @@ page, 3D field, sound                        files, dialogs, menus              
 - Rubik for text, Bagel Fat One for names and titles, M PLUS 1 Code for code and logs. Sentence case, no all-caps labels (the scoreboard and INIT/START/STOP are the exceptions).
   `tabular-nums` only on numbers.
 - A `<button>` with words already looks right; add `primary` (one per view), `stop`, `quiet`, `active`, or `segmented` on a row of choices.
+- Over the field it is always night: what lies on it has the class `night` (`tokens.css`), so it is dark in both themes.
 - The awning hangs over the side panel and dialogs only (and over the store next to the field).
 - **The scoreboard copies one the team picked** (font, capitals, colors): don't restyle it to match the app. The big number is points made and never goes
   down; the pill is points pending.

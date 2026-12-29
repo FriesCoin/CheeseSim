@@ -56,6 +56,7 @@ export default class Field3dRenderer {
   private hud: MatchHud;
   /** A saved view, until there is an engine to give it to. */
   private camera: unknown = null;
+  private menu = false;
 
   constructor(root: HTMLElement) {
     this.canvas = root.getElementsByClassName("field-3d-canvas")[0] as HTMLCanvasElement;
@@ -91,6 +92,22 @@ export default class Field3dRenderer {
     return this.engine?.speed() ?? null;
   }
 
+  /** The main menu is over the field: the camera looks around by itself. */
+  setMenu(open: boolean) {
+    this.menu = open;
+    this.engine?.setMenu(open, true);
+  }
+
+  /** Nobody is at the menu: nothing moves until somebody is. */
+  rest(on: boolean) {
+    this.engine?.rest(on);
+  }
+
+  /** There is something to see. */
+  isReady(): boolean {
+    return this.engine?.isReady() ?? false;
+  }
+
   /** While a match is on, the picture's quality stays as it is. */
   hold(on: boolean) {
     this.engine?.hold(on);
@@ -120,6 +137,7 @@ export default class Field3dRenderer {
     this.engine = new Field3dRendererImpl(mode, canvas, this.container, this.alert, this.spinner);
     this.engine.setScreen(this.hertz);
     if (camera !== null) this.engine.restoreState(camera);
+    if (this.menu) this.engine.setMenu(true, false);
   }
 
   render(command: Field3dCommand) {
