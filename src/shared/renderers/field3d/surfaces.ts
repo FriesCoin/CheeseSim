@@ -204,59 +204,58 @@ const TOW = 0.0021;
  * Carbon fiber plates and tubes: flat bundles woven over two and under two, each row one farther along, which makes the diagonal
  * ribs. Bundles that run one way shine where the others are dark. Under a clear, smooth skin.
  */
-function makeCarbon() {
-  const material = new THREE.MeshPhysicalMaterial({
-    side: THREE.DoubleSide,
-    vertexColors: true,
-    roughness: 0.42,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.28
-  });
+function makeCarbon(mode: GraphicsMode) {
+  const plain = mode === "low-power";
+  const look = { side: THREE.DoubleSide, vertexColors: true };
+  const material = plain
+    ? new THREE.MeshPhongMaterial({ ...look, specular: 0x222222 })
+    : new THREE.MeshPhysicalMaterial({ ...look, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.28 });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;\nvarying vec3 vOut;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = position;\nvOut = normal;");
     shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-        varying vec3 vPlace;
-        varying vec3 vOut;
-        uniform mat3 normalMatrix;
-        /** x, y: which way the bundle on top leans here. z: how much light it catches. p: in bundles. */
-        vec3 twill(vec2 p) {
-          vec2 cell = floor(p), f = p - cell;
-          float row = mod(cell.x + cell.y, 4.0);
-          bool upright = row < 2.0;
-          float across = (upright ? f.x : f.y) - 0.5, along = mod(row, 2.0) + (upright ? f.y : f.x) - 1.0;
-          float light = (upright ? 1.0 : 0.16) * (1.0 - 0.62 * along * along) * (1.0 - 4.0 * pow(abs(across), 3.0));
-          vec2 lean = vec2(across * 0.62, along * 0.34);
-          return vec3(upright ? lean : lean.yx, light);
-        }`
-      )
+      .replace("#include <common>", "#include <common>" + TWILL_GLSL)
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-        vec3 facing = abs(vOut);
-        // Laid on from the side it faces most
-        vec2 flat_ = facing.x > facing.y && facing.x > facing.z ? vPlace.yz : facing.y > facing.z ? vPlace.xz : vPlace.xy;
-        vec2 tows = flat_ / ${TOW};
-        // Too small to see from far away: only its average is left
-        float weaveNear = 1.0 - smoothstep(0.65, 1.5, max(length(dFdx(tows)), length(dFdy(tows))));
-        vec3 weave = twill(tows);
-        diffuseColor.rgb *= mix(1.75, 0.35 + 5.2 * weave.z, weaveNear);`
-      )
-      .replace(
-        "#include <normal_fragment_maps>",
-        `#include <normal_fragment_maps>
-        vec2 lean = weave.xy * weaveNear;
-        vec3 tilt = facing.x > facing.y && facing.x > facing.z ? vec3(0.0, lean) : facing.y > facing.z ? vec3(lean.x, 0.0, lean.y) : vec3(lean, 0.0);
-        normal = normalize(normal + normalMatrix * tilt);`
+      vec3 facing = abs(vOut);
+      // Laid on from the side it faces most
+      vec2 flat_ = facing.x > facing.y && facing.x > facing.z ? vPlace.yz : facing.y > facing.z ? vPlace.xz : vPlace.xy;
+      vec2 tows = flat_ / ${TOW};
+      // Too small to see from far away: only its average is left
+      float weaveNear = 1.0 - smoothstep(0.65, 1.5, max(length(dFdx(tows)), length(dFdy(tows))));
+      vec3 weave = twill(tows);
+      diffuseColor.rgb *= mix(1.75, 0.35 + 5.2 * weave.z, weaveNear);`
       );
+    if (plain) return;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+      vec2 lean = weave.xy * weaveNear;
+      vec3 tilt = facing.x > facing.y && facing.x > facing.z ? vec3(0.0, lean) : facing.y > facing.z ? vec3(lean.x, 0.0, lean.y) : vec3(lean, 0.0);
+      normal = normalize(normal + normalMatrix * tilt);`
+    );
   };
-  material.customProgramCacheKey = () => "carbon";
+  material.customProgramCacheKey = () => "carbon" + plain.toString();
   return material;
 }
+
+const TWILL_GLSL = `
+  varying vec3 vPlace;
+  varying vec3 vOut;
+  uniform mat3 normalMatrix;
+  /** x, y: which way the bundle on top leans here. z: how much light it catches. p: in bundles. */
+  vec3 twill(vec2 p) {
+    vec2 cell = floor(p), f = p - cell;
+    float row = mod(cell.x + cell.y, 4.0);
+    bool upright = row < 2.0;
+    float across = (upright ? f.x : f.y) - 0.5, along = mod(row, 2.0) + (upright ? f.y : f.x) - 1.0;
+    float light = (upright ? 1.0 : 0.16) * (1.0 - 0.62 * along * along) * (1.0 - 4.0 * pow(abs(across), 3.0));
+    vec2 lean = vec2(across * 0.62, along * 0.34);
+    return vec3(upright ? lean : lean.yx, light);
+  }
+`;
 
 /** Gives a model that was just loaded its real materials. The floor, the sign and the tags have their own (FtcFieldDetail). */
 export function dressSurfaces(root: THREE.Object3D, mode: GraphicsMode, what: "field" | "robot" | "ball") {
@@ -294,6 +293,7 @@ function withPicture(map: THREE.Texture, mode: GraphicsMode): THREE.Material {
 }
 
 function makeModelLook(name: string, mode: GraphicsMode, what: "field" | "robot" | "ball") {
+  if (name === "carbon") return makeCarbon(mode);
   if (mode === "low-power")
     return new THREE.MeshPhongMaterial({
       color: name === "metal" ? 0xa4a9b2 : 0xdddddd,
@@ -305,8 +305,6 @@ function makeModelLook(name: string, mode: GraphicsMode, what: "field" | "robot"
   const material =
     name === "metal"
       ? makeMetal(what === "robot" ? { roughness: 0.44 } : {})
-      : name === "carbon"
-      ? makeCarbon()
       : name === "transparent"
       ? makeClear({ opacity: 0.05 })
       : makePaint(what === "robot");
