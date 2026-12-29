@@ -76,7 +76,7 @@ body.menu-ready .menu-sky {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   width: min(580px, 100%);
   padding: 48px 40px 28px clamp(28px, 5vw, 84px);
   overflow-y: auto;
@@ -379,6 +379,50 @@ body.menu-ready .menu-sky {
 
 #home:disabled > img {
   opacity: 1;
+}
+
+/* A low window: the name makes room for what is on the page */
+@media (max-height: 740px) {
+  .menu-column {
+    padding: 36px 32px 16px clamp(28px, 5vw, 64px);
+  }
+
+  .menu-column:not(:has([data-menu="main"]:not([hidden]))) .menu-name {
+    width: 220px;
+  }
+
+  .menu-column:not(:has([data-menu="main"]:not([hidden]))) .menu-team {
+    display: none;
+  }
+
+  .menu-page h1 {
+    margin: 4px 0 6px 4px;
+    font-size: 28px;
+  }
+
+  .menu-row {
+    min-height: 38px;
+  }
+
+  .menu-check {
+    min-height: 30px;
+  }
+
+  .menu-do {
+    margin-top: 10px;
+  }
+
+  .menu-do button {
+    min-height: 42px;
+  }
+
+  .menu-about {
+    margin-top: 10px;
+  }
+
+  .menu-code {
+    margin-top: 14px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
