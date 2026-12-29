@@ -302,6 +302,8 @@ export default class DriveSim {
   private emptySince: number | null = null;
   private lastSlowMs = 0;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The next robot was sent before what is on began: it doesn't end that. */
+  private newRobot = false;
 
   /** Sound, replay, ghost, match report and camera buttons. */
   private extras: RunExtras;
@@ -334,6 +336,7 @@ export default class DriveSim {
     this.hardware.build();
     new ShotPanel(this.el.shots, () => this.config.setup);
     this.repeatPanel = new RepeatPanel(this.el.repeat, this.repeat, (count) => {
+      this.sendEdits();
       this.repeat.begin(count, this.startPose());
       this.sendOthers();
       this.refreshSide();
@@ -402,6 +405,7 @@ export default class DriveSim {
 
   /** The OpMode picked for One OpMode: INIT, then START. */
   startNow() {
+    this.sendEdits();
     this.initOpMode(this.config.opMode, true);
   }
 
@@ -570,13 +574,27 @@ export default class DriveSim {
   /** The robot changed: save it, and send it once typing pauses. */
   private edited() {
     this.config.ownHardware = true;
+    this.sendSoon();
+  }
+
+  private sendSoon() {
     if (this.saveTimer !== null) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      this.save();
-      this.sendSetup();
-      this.refreshSide();
+      // In the middle of a match a new robot would end it
+      if (this.busy()) this.sendSoon();
+      else this.sendEdits();
     }, 300);
+  }
+
+  /** What was typed a moment ago counts for what starts now. */
+  private sendEdits() {
+    if (this.saveTimer === null) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    this.save();
+    this.sendSetup();
+    this.newRobot = true;
+    this.refreshSide();
   }
 
   private save() {
@@ -646,7 +664,8 @@ export default class DriveSim {
     this.clock += v.t >= this.lastViewT ? v.t - this.lastViewT : 0.015;
     // A new robot (its clock starts over) comes with a new field
     if (v.t < this.lastViewT) {
-      if (this.match.isOn()) this.stopOpMode();
+      if (this.match.isOn() && !this.newRobot) this.stopOpMode();
+      this.newRobot = false;
       this.rest(false);
       this.runScore.newMatch();
       this.referee = new Referee(this.config.setup);
@@ -817,6 +836,8 @@ export default class DriveSim {
       })
     );
     click("play", () => {
+      this.sendEdits();
+      if (this.blocked() !== null) return;
       this.eventMatch = this.config.playing === "event";
       const from = this.eventMatch ? "auto" : this.config.from;
       this.resetField(from);
@@ -825,6 +846,8 @@ export default class DriveSim {
       this.field.focus();
     });
     click("init", () => {
+      this.sendEdits();
+      if (this.blocked() !== null) return;
       this.initOpMode(this.config.opMode);
       this.field.focus();
     });
@@ -940,7 +963,10 @@ export default class DriveSim {
     if (event.key === "Escape" && this.busy()) press("stop");
     const typing = (event.target as HTMLElement | null)?.closest?.("input, select, textarea") != null;
     if (event.code === "KeyM" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) this.spotsPanel.add();
-    if (event.key === "F5") press("play", "start", "init");
+    if (event.key === "F5") {
+      (document.activeElement as HTMLElement | null)?.blur(); // A number still being typed counts
+      press("play", "start", "init");
+    }
   }
 
   private build() {
