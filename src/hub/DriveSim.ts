@@ -1278,6 +1278,8 @@ export default class DriveSim {
         chips.push("Scored " + v.scored + " of " + v.fired);
         if (v.exitSpeed > 0) chips.push("Last shot " + v.exitSpeed.toFixed(1) + " m/s");
       }
+      if (v.tags !== null)
+        chips.push(v.tags.length === 0 ? "Limelight sees no tag" : "Limelight sees " + v.tags.join(", "));
       if (v.brownout) warnings.push("Brownout: the battery dropped too low and the hub cut its motors.");
       const stalled = Object.entries(v.motors).filter(
         ([, m]) => Math.abs(m[0]) > 0.25 && Math.abs(m[2]) < 3 && m[1] > 2

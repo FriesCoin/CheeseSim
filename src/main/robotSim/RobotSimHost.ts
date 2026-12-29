@@ -579,6 +579,8 @@ export class RobotSimHost {
     if (this.java !== null && now - this.lastSensors >= 3.5) {
       this.lastSensors = now;
       this.toJava(sim.sensors());
+      const limelight = sim.limelightAnswer();
+      if (limelight !== null) this.toJava({ t: "ll", r: limelight });
     }
     if (now - this.lastView >= 15) {
       this.lastView = now;
