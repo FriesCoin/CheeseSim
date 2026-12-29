@@ -8,38 +8,36 @@ import * as THREE from "three";
 import { ROUGH } from "../layers";
 
 /**
- * Draws the shadows, from the rough copies of everything (layers.ts). Three draws them together with a picture, of what that
- * picture's camera can see. So this takes one that is a single dot large, looking away from everything.
+ * Shadows come from the rough copies of everything (layers.ts). Three draws them together with a picture, of what that picture's camera
+ * can see. So just while it draws them, the camera sees the rough copies instead of the fine ones.
  */
 export default class Shadows {
-  private camera = new THREE.OrthographicCamera(-0.001, 0.001, 0.001, -0.001, 0.001, 0.002);
-  private target = new THREE.WebGLRenderTarget(1, 1);
-  private plain = new THREE.MeshBasicMaterial();
-
-  constructor(
-    private renderer: THREE.WebGLRenderer,
-    private scene: THREE.Scene
-  ) {
-    this.camera.layers.enable(ROUGH);
-    this.camera.position.set(0, 5000, 0);
-  }
+  private plain: THREE.WebGLShadowMap["render"];
 
   /** @param without What doesn't cast any. */
-  draw(without: THREE.Object3D) {
-    const { renderer, scene } = this;
-    const before = renderer.getRenderTarget();
-    without.visible = false;
-    scene.overrideMaterial = this.plain;
-    renderer.shadowMap.needsUpdate = true;
-    renderer.setRenderTarget(this.target);
-    renderer.render(scene, this.camera);
-    renderer.setRenderTarget(before);
-    scene.overrideMaterial = null;
-    without.visible = true;
+  constructor(
+    private renderer: THREE.WebGLRenderer,
+    without: THREE.Object3D
+  ) {
+    const { shadowMap } = renderer;
+    this.plain = shadowMap.render;
+    shadowMap.render = (lights, scene, camera) => {
+      const sees = camera.layers.mask;
+      camera.layers.set(0);
+      camera.layers.enable(ROUGH);
+      without.visible = false;
+      this.plain.call(shadowMap, lights, scene, camera);
+      without.visible = true;
+      camera.layers.mask = sees;
+    };
+  }
+
+  /** They are drawn with the next picture. */
+  draw() {
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   dispose() {
-    this.target.dispose();
-    this.plain.dispose();
+    this.renderer.shadowMap.render = this.plain;
   }
 }

@@ -260,7 +260,7 @@ export default class Field3dRendererImpl {
     this.wpilibCoordinateGroup.add(this.world.group);
     this.sun = addLights(this.scene, this.wpilibCoordinateGroup, mode);
     if (mode !== "low-power") {
-      this.shadows = new Shadows(this.renderer, this.scene);
+      this.shadows = new Shadows(this.renderer, this.world.backdrop);
       this.picture = new Picture(this.renderer, { ...PICTURE[mode], exposure: 1 });
     }
     this.tiles = new Tiles(this.renderer, mode, mode === "low-power" ? null : this.world.uniforms);
@@ -983,7 +983,7 @@ export default class Field3dRendererImpl {
       return;
     }
     // Nothing on the field moves while the world idles: its shadows are still good
-    if (!still) this.shadows?.draw(this.world.backdrop);
+    if (!still) this.shadows?.draw();
     this.picture.render(this.scene, this.camera, share, this.pace.corners, this.pace.samples);
     this.timer.end();
   }
