@@ -125,6 +125,9 @@ export default class MainMenu {
     this.page = page;
     this.root.querySelectorAll<HTMLElement>("[data-menu]").forEach((p) => (p.hidden = p.dataset.menu !== page));
     (document.activeElement as HTMLElement | null)?.blur();
+    const best = Math.max(0, ...pastRuns().map((run) => run.points));
+    this.text("match", best > 0 ? "Your best: " + best + " points" : "Autonomous, then TeleOp");
+    this.text("event", eventNote());
     this.refresh();
   }
 
@@ -270,9 +273,6 @@ export default class MainMenu {
       this.text(name, own.disabled ? why : "");
     }
 
-    const best = Math.max(0, ...pastRuns().map((run) => run.points));
-    this.text("match", best > 0 ? "Your best: " + best + " points" : "Autonomous, then TeleOp");
-    this.text("event", eventNote());
     if (!this.root.contains(document.activeElement)) this.mark();
   }
 
@@ -348,7 +348,8 @@ export default class MainMenu {
       if (event.key === "Escape" && !event.defaultPrevented && !open && !typing) this.open();
       return;
     }
-    const key = KEYS[event.code];
+    // (Enter presses buttons by itself. A list has its next choice)
+    const key = event.key === "Enter" && event.target instanceof HTMLSelectElement ? "press" : KEYS[event.code];
     if (key === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
     if (this.press(key)) event.preventDefault();
   }

@@ -289,7 +289,7 @@ export default class DriveSim {
   private atMenu = false;
   /** Until somebody wants the field, the other robots play on it behind the main menu. */
   private show: "next" | "on" | "over" = "next";
-  /** START as soon as the OpMode has had its INIT. */
+  /** START follows on INIT by itself. */
   private goOn = false;
 
   private pads: Pad[] = [];
@@ -402,8 +402,7 @@ export default class DriveSim {
 
   /** The OpMode picked for One OpMode: INIT, then START. */
   startNow() {
-    this.goOn = true;
-    this.initOpMode(this.config.opMode);
+    this.initOpMode(this.config.opMode, true);
   }
 
   /** A project's folder was dropped on the window. */
@@ -607,8 +606,10 @@ export default class DriveSim {
     return this.opState !== null && this.opState.state !== "stopped";
   }
 
-  private initOpMode(cls: string) {
+  /** @param goOn START as soon as it has had its INIT. */
+  private initOpMode(cls: string, goOn = false) {
     const op = this.ops.find((o) => o.cls === cls);
+    this.goOn = goOn && op !== undefined;
     if (op !== undefined) this.post({ t: "init", cls: op.cls, name: op.name });
   }
 
