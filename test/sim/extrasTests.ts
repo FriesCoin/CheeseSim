@@ -25,7 +25,11 @@ import RunRecorder, { GhostWriter, ghostPose, readGhost } from "../../src/shared
 import RunStats, { advice } from "../../src/shared/physics/robotsim/RunStats";
 import { blocks, fieldTags, looking, poseNumbers, seenTags } from "../../src/shared/physics/robotsim/TagVision";
 import { teamRobot } from "../../src/shared/physics/robotsim/TeamRobot";
+import Pace from "../../src/shared/renderers/field3d/look/Pace";
+import thinOut from "../../src/shared/renderers/field3d/thinOut";
+import { packMesh, unpackMesh } from "../../src/shared/renderers/field3d/workers/pack";
 import takeOutHives from "../../src/shared/renderers/field3d/workers/takeOutHives";
+import { POOLS, RIVER, SHOP, toPool } from "../../src/shared/renderers/field3d/world/layout";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -568,6 +572,89 @@ check("log frame helper is a quarter turn", simToLogTranslation([1, 0])[1] === 1
   red!.children[0].children[0].getWorldPosition(at);
   check("a HIVE comes out level", near(at.x, 0, 1e-6) && near(at.y, 0.4, 1e-6) && near(at.z, 0, 1e-6));
   check("and is gone from the field", scene.children.length === 0 && blue === undefined);
+}
+
+// -------------------------------------------------------------------------------------------- The look keeps up with the computer
+{
+  /** Draws for this long (s). `cost` = how long a frame takes (ms), given how much smaller the picture is. */
+  const run = (pace: Pace, from: number, seconds: number, cost: (share: number, second: number) => number) => {
+    const seen: number[] = [];
+    for (let now = from; now < from + seconds * 1000; ) {
+      now += Math.max(1000 / 60, cost(pace.share, (now - from) / 1000));
+      pace.drew(now, true);
+      if (seen[seen.length - 1] !== pace.share) seen.push(pace.share);
+    }
+    return seen;
+  };
+  check("a fast computer gives nothing up", run(new Pace(), 0, 300, () => 9).join() === "1");
+  check(
+    "...nor for what is slow to load",
+    run(new Pace(), 0, 60, (_, t) => (t < 4 ? 700 : t > 20 && t < 22 ? 900 : 12)).join() === "1"
+  );
+  const slow = run(new Pace(), 0, 60, (share) => 6 + 40 * share * share);
+  check("a slow one gives up just enough", slow[slow.length - 1] === 0.62, slow.join(" "));
+  const slowest = run(new Pace(), 0, 60, () => 700);
+  check("the slowest ends at the last step", slowest[slowest.length - 1] === 0.52, slowest.join(" "));
+  // Near the limit it must not keep switching: that is worse to look at than a soft picture
+  const edge = run(new Pace(), 0, 1200, (share) => 6 + 40 * share * share);
+  check("it doesn't keep switching", edge.length < 14, edge.length + " changes in 20 min");
+  const busy = run(new Pace(), 0, 240, (_, t) => (t < 30 ? 60 : 10));
+  check("after a build it gets sharp again", busy.includes(0.52) && busy[busy.length - 1] === 1, busy.join(" "));
+  const still = new Pace();
+  for (let i = 1; i < 3000; i++) still.drew(i * 33, false);
+  check("the idling world doesn't count as slow", still.share === 1);
+}
+
+// -------------------------------------------------------------------------------------------- Lighter models
+{
+  const paint = (geometry: THREE.BufferGeometry, color: number[]) => {
+    const colors = new Uint8Array(geometry.getAttribute("position").count * 3).map((_, i) => color[i % 3]);
+    return geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3, true));
+  };
+  const box = paint(new THREE.BoxGeometry(0.2, 0.1, 0.3).toNonIndexed(), [10, 20, 200]);
+  const thin = thinOut(box, 0.002);
+  check("a box keeps its 12 triangles", thin.getIndex()!.count === 36);
+  check(
+    "...and its size and color",
+    (() => {
+      thin.computeBoundingBox();
+      const size = thin.boundingBox!.getSize(new THREE.Vector3());
+      return near(size.x, 0.2, 1e-6) && near(size.z, 0.3, 1e-6) && thin.getAttribute("color").array[2] === 200;
+    })()
+  );
+  const screw = paint(new THREE.CylinderGeometry(0.0008, 0.0008, 0.002, 24), [0, 0, 0]);
+  check("a screw too small to see goes", thinOut(screw, 0.005).getIndex()!.count === 0);
+  const ball = paint(new THREE.SphereGeometry(0.05, 64, 48), [250, 200, 20]);
+  const rough = thinOut(ball, 0.008).getIndex()!.count / ball.getIndex()!.count;
+  check("a rough copy has far fewer", rough < 0.25, (rough * 100).toFixed(0) + "%");
+
+  const mesh = new THREE.Mesh(thin);
+  mesh.name = "metal";
+  mesh.layers.set(2);
+  mesh.castShadow = true;
+  const transfer: Transferable[] = [];
+  const back = unpackMesh(structuredClone(packMesh(mesh, transfer), { transfer: [...transfer] as ArrayBuffer[] }));
+  check(
+    "a model arrives from the worker as it left",
+    back.name === "metal" &&
+      back.layers.mask === 4 &&
+      back.castShadow &&
+      back.geometry.getIndex()!.count === 36 &&
+      back.geometry.getAttribute("color").normalized &&
+      new Set(transfer).size === transfer.length
+  );
+}
+
+// -------------------------------------------------------------------------------------------- The moon around the field
+{
+  const away = (x: number, y: number) => Math.hypot(Math.max(Math.abs(x) - 1.83, 0), Math.max(Math.abs(y) - 1.83, 0));
+  check(
+    "no molten cheese near the field",
+    POOLS.every(([x, y, r]) => away(x, y) - r > 4)
+  );
+  check("nor in the store", toPool(SHOP.x, SHOP.y) > SHOP.width);
+  check("the store leaves room for the lamps", away(SHOP.x, SHOP.y) > 6);
+  check("the river ends in a pool", toPool(RIVER[0][0], RIVER[0][1]) < -1);
 }
 
 console.log(failed === 0 ? "\nAll passed" : "\n" + failed + " FAILED");

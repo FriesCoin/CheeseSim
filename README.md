@@ -4,7 +4,7 @@
 
 [Get it running](#get-it-running) · [User guide](www/guide/guide.md) · [Build and release](BUILDING.md) · [Privacy](PRIVACY.md)
 
-![The Drive Sim with a robot on the BIOBUZZ field and FTC Dashboard beside it](.github/cheesescope.webp)
+![A robot scores in its HIVE on the BIOBUZZ field, on a moon made of cheese next to the team's corner store](.github/cheesescope.webp)
 
 ## What it does
 

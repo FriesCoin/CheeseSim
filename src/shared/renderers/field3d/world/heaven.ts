@@ -66,7 +66,8 @@ export function loadHeaven(renderer: THREE.WebGLRenderer): Heaven {
       })
     },
     planetDirection: { value: PLANET },
-    sunDirection: { value: SUN }
+    sunDirection: { value: SUN },
+    show: { value: new THREE.Vector2(0, 0) }
   };
   return {
     uniforms,
@@ -87,6 +88,8 @@ export const HEAVEN_GLSL = `
   uniform sampler2D landPicture;
   uniform vec3 planetDirection;
   uniform vec3 sunDirection;
+  /** How much brighter the lamps at the red and the blue end are than usual (Lamps.ts). */
+  uniform vec2 show;
 
   const float AROUND = 6.2831853;
 

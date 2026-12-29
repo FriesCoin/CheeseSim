@@ -14,19 +14,26 @@ const STEPS = [
 ];
 /** Slower than this (ms a frame, about 40 a second) is too slow to drive with. */
 const SLOW_MS = 25;
-/** This long in a row (ms) before giving something up, so loading a model doesn't count. */
+/** This much of it in a row (ms) before giving something up. */
 const PATIENCE_MS = 1800;
-/** A gap longer than this is a pause (the window was hidden, or something loaded), not a slow frame. */
-const PAUSE_MS = 1000;
+/** A frame doesn't count for more than this (ms): a few very long ones are something being loaded, not a slow computer. */
+const MOST_MS = 100;
+/** A gap longer than this (ms) is a pause: the window was hidden, or nothing moved. */
+const PAUSE_MS = 1500;
+/** After this long without trouble (ms) it tries the step before: maybe the computer was only busy, building the robot code. */
+const RETRY_MS = 25000;
+/** If that is too much within this time (ms), it doesn't try again for a while. */
+const TRIAL_MS = 15000;
+const NOT_AGAIN_MS = 300000;
 
-/**
- * A smooth picture is worth more than a sharp one when you are driving: this decides how much of the look a computer can
- * afford. It never goes back up by itself, or it would keep switching.
- */
+/** A smooth picture is worth more than a sharp one when you are driving: decides how much of the look a computer can afford. */
 export default class Pace {
   private step = 0;
   private last = 0;
   private slowFor = 0;
+  private fastFor = 0;
+  private triedAt = -Infinity;
+  private notBefore = 0;
 
   /** How much smaller than the window the picture is drawn. */
   get share(): number {
@@ -50,12 +57,25 @@ export default class Pace {
   drew(nowMs: number, inARow: boolean) {
     const gap = nowMs - this.last;
     this.last = nowMs;
-    if (gap > PAUSE_MS) this.slowFor = 0;
-    else if (inARow && gap > SLOW_MS) this.slowFor += gap;
-    else this.slowFor = Math.max(0, this.slowFor - gap * 2);
-    if (this.slowFor > PATIENCE_MS && this.step < STEPS.length - 1) {
-      this.step++;
+    if (gap > PAUSE_MS) {
       this.slowFor = 0;
+      return;
+    }
+    if (inARow && gap > SLOW_MS) {
+      this.slowFor += Math.min(gap, MOST_MS);
+      this.fastFor = Math.max(0, this.fastFor - 2000);
+    } else {
+      this.slowFor = Math.max(0, this.slowFor - gap * 2);
+      if (inARow) this.fastFor += gap;
+    }
+    if (this.slowFor > PATIENCE_MS && this.step < STEPS.length - 1) {
+      if (nowMs - this.triedAt < TRIAL_MS) this.notBefore = nowMs + NOT_AGAIN_MS;
+      this.step++;
+      this.slowFor = this.fastFor = 0;
+    } else if (this.fastFor > RETRY_MS && this.step > 0 && nowMs > this.notBefore) {
+      this.triedAt = nowMs;
+      this.step--;
+      this.slowFor = this.fastFor = 0;
     }
   }
 }

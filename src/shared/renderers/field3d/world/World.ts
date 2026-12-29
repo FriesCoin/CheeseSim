@@ -26,6 +26,12 @@ import Sky from "./Sky";
 import Stones from "./Stones";
 import { loadHeaven } from "./heaven";
 
+type Alliance = "red" | "blue";
+/** How long the lamps go on when a HIVE tips, and after a match (s). */
+const TIP_SECONDS = 2;
+const WIN_SECONDS = 6;
+const COLOR = { red: new THREE.Color(3.2, 0.12, 0.07), blue: new THREE.Color(0.05, 0.42, 3.6) };
+
 type Quality = {
   stars: number;
   ground: GroundQuality;
@@ -73,11 +79,18 @@ export default class World {
   private air: Air | null = null;
   private shop: Shop;
   private heaven;
+  private now = 0;
+  /** When each alliance's last show started, and how long it takes. */
+  private shows = { red: { start: -100, long: 1 }, blue: { start: -100, long: 1 } };
+  /** The wave of light over the floor: where from (x, y), how far, how bright (Tiles.ts). */
+  private pulse = { value: new THREE.Vector4(0, 0, 0, 0) };
+  private pulseColor = { value: new THREE.Color() };
+  private pulseStart = -100;
 
   constructor(renderer: THREE.WebGLRenderer, mode: GraphicsMode) {
     const quality = QUALITY[mode];
     this.heaven = loadHeaven(renderer);
-    this.uniforms = this.heaven.uniforms;
+    this.uniforms = { ...this.heaven.uniforms, pulse: this.pulse, pulseColor: this.pulseColor };
     this.ready = this.heaven.ready;
     this.sky = new Sky(this.heaven, quality.stars);
     this.ground = new Ground(renderer, this.heaven, quality.ground, Stones.shadows);
@@ -100,11 +113,43 @@ export default class World {
    */
   update(seconds: number, camera: THREE.PerspectiveCamera, height: number, sun: THREE.DirectionalLight | null) {
     const perMeter = height / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    this.now = seconds;
+    const show = { red: this.strength("red"), blue: this.strength("blue") };
+    this.uniforms.show.value.set(show.red, show.blue);
+    const age = seconds - this.pulseStart;
+    this.pulse.value.z = 3.1 * age;
+    this.pulse.value.w = age < 1.6 ? 0.75 * Math.exp(-1.9 * age) * Math.min(1, (1.6 - age) * 3) : 0;
     this.sky.update(seconds, Math.max(1, height / 900));
     this.ground.update(seconds, sun);
-    this.air?.update(perMeter);
+    this.air?.update(perMeter, seconds);
     this.shop.update(seconds);
-    this.lamps?.update(seconds, camera);
+    this.lamps?.update(seconds, camera, perMeter, show);
+  }
+
+  /** How bright an alliance's show is right now. */
+  private strength(alliance: Alliance): number {
+    const { start, long } = this.shows[alliance];
+    const age = this.now - start;
+    if (age < 0 || age > long || this.lamps === null) return 0;
+    if (long === TIP_SECONDS)
+      return 3 * Math.exp(-1.7 * age) * (0.7 + 0.3 * Math.cos(age * 24)) * Math.min(1, (long - age) * 3);
+    return 2.6 * (0.55 + 0.45 * Math.sin(age * 7)) * Math.min(1, age * 4, (long - age) * 1.5);
+  }
+
+  /** A HIVE tipped: `at` = the mouth of the CELL that came down, `out` = which way that faces. Light only, no sound. */
+  hiveTipped(alliance: Alliance, at: THREE.Vector3, out: THREE.Vector3) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    this.shows[alliance] = { start: this.now, long: TIP_SECONDS };
+    this.pulse.value.set(at.x, at.y, 0, 0);
+    this.pulseColor.value.copy(COLOR[alliance]);
+    this.pulseStart = this.now;
+    this.air?.puff(at, out, COLOR[alliance], this.now);
+  }
+
+  /** A match is over (both after a tie). */
+  matchOver(winners: Alliance[]) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const alliance of winners) this.shows[alliance] = { start: this.now, long: WIN_SECONDS };
   }
 
   /** Lends the bare sky for the picture that shiny things mirror (surfaces.ts). */

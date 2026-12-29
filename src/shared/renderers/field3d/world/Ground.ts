@@ -228,7 +228,9 @@ export const CHEESE_GLSL = `
     vec3 c = vec3(1.0, 0.74, 0.46) * 0.32 * exp(-dot(far_, far_) / 7.0);
     vec2 off = abs(p) - vec2(1.86);
     float from = length(max(off, 0.0));
-    vec3 end = p.x < 0.0 ? vec3(1.0, 0.055, 0.045) : vec3(0.04, 0.20, 1.0);
+    vec3 end = p.x < 0.0 ? vec3(1.0, 0.055, 0.045) * (1.0 + show.x) : vec3(0.04, 0.20, 1.0) * (1.0 + show.y);
+    // At a show the lamps on the masts take that color too
+    c += (vec3(1.0, 0.07, 0.05) * show.x + vec3(0.05, 0.22, 1.0) * show.y) * 0.22 * exp(-dot(far_, far_) / 9.0);
     // And what falls out of the store's windows
     vec2 shop = p - vec2(${number(SHOP.x + 2.9 * Math.cos(SHOP.turn))}, ${number(SHOP.y + 2.9 * Math.sin(SHOP.turn))});
     c += vec3(1.0, 0.60, 0.30) * 0.75 * exp(-dot(shop, shop) / 5.0);
@@ -335,10 +337,10 @@ const GROUND_FRAGMENT = `
       vec3 r = reflect(-v, m);
       r.z = abs(r.z);
       float edge = 0.04 + 0.96 * pow(1.0 - max(dot(m, v), 0.0), 5.0);
-      melt = mix(melt, min(heaven(vPlace, r, 3.0), vec3(3.0)), edge * 0.85);
-      melt += SUNLIGHT * shine(m, v, sunDirection, 0.13) * light.r;
+      melt = mix(melt, min(heaven(vPlace, r, 3.0), vec3(3.0)), edge * 0.55);
+      melt += SUNLIGHT * shine(m, v, sunDirection, 0.16) * light.r * 0.7;
       // White hot where it touches the bank
-      melt += vec3(1.3, 0.62, 0.09) * exp(-pow((pool + 0.02) / 0.05, 2.0));
+      melt += vec3(1.3, 0.62, 0.09) * exp(-pow((pool + 0.02) / 0.05, 2.0)) * mix(1.0, 0.2, smoothstep(5.0, 22.0, dist));
       c = mix(melt, c, smoothstep(-0.02, 0.06, pool));
     }
 

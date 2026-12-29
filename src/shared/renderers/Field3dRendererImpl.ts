@@ -10,6 +10,7 @@ import WorkerManager from "../../hub/WorkerManager";
 import { CheeseScopeAssets, Config3dField, DRAWN_FIELD } from "../CheeseScopeAssets";
 import type { GraphicsMode } from "../Preferences";
 import { rotation3dToQuaternion, rotationSequenceToQuaternion } from "../geometry";
+import { totalPoints } from "../physics/FieldScore";
 import { checkArrayType, clampValue } from "../util";
 import { Field3dCommand, Field3dObject, Field3dRobot } from "./Field3dRenderer";
 import { makeBiobuzzField, makeBiobuzzPieces, makeHiveBar } from "./field3d/BiobuzzField";
@@ -163,6 +164,7 @@ export default class Field3dRendererImpl {
   /** What metal and clear plastic reflect. */
   private surroundings: THREE.WebGLRenderTarget | null = null;
   private lastCanvasSize = "";
+  private lastPeriod = "";
   /** Fields or robots changed since the last frame drawn (a frame can be skipped before it gets to them). */
   private newFieldAssets = false;
   private newRobotAssets = false;
@@ -458,10 +460,17 @@ export default class Field3dRendererImpl {
         manager = new GhostManager(...args);
         break;
       case "hive":
-        manager = new HiveManager(...args, (alliance) => {
-          if (this.lastFieldId !== DRAWN_FIELD.id) return this.fieldHives[alliance] ?? null;
-          return makeHiveBar(alliance, this.mode);
-        });
+        manager = new HiveManager(
+          ...args,
+          (alliance) => {
+            if (this.lastFieldId !== DRAWN_FIELD.id) return this.fieldHives[alliance] ?? null;
+            return makeHiveBar(alliance, this.mode);
+          },
+          (alliance, at, out) => {
+            const back = this.wpilibCoordinateGroup.matrixWorld.clone().invert();
+            this.world.hiveTipped(alliance, at.applyMatrix4(back), out.transformDirection(back));
+          }
+        );
         break;
       case "bot":
         manager = new BotManager(...args);
@@ -717,6 +726,14 @@ export default class Field3dRendererImpl {
       this.primaryRobotGroup.position.set(...robot.pose.translation);
       this.primaryRobotGroup.rotation.setFromQuaternion(rotation3dToQuaternion(robot.pose.rotation));
     }
+
+    // The lamps celebrate the winner
+    const period = command.score?.period ?? "";
+    if (command.score !== null && period === "FINAL" && this.lastPeriod === "TELEOP") {
+      const [red, blue] = [totalPoints(command.score.red.made), totalPoints(command.score.blue.made)];
+      this.world.matchOver(red === blue ? ["red", "blue"] : [red > blue ? "red" : "blue"]);
+    }
+    this.lastPeriod = period;
 
     // Update staged game pieces
     if (this.fieldStagedPieces !== null) {

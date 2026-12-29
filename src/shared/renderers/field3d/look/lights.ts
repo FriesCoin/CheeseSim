@@ -27,7 +27,7 @@ export function addLights(scene: THREE.Scene, zUp: THREE.Object3D, mode: Graphic
   sky.position.set(0, 1, 0);
   scene.add(sky);
 
-  const sun = new THREE.DirectionalLight(0xffdcb0, plain ? 4.2 : 5);
+  const sun = new THREE.DirectionalLight(0xffdcb0, plain ? 4.2 : 4.4);
   sun.position.copy(KEY).multiplyScalar(8);
   const rim = new THREE.DirectionalLight(0x8f78ff, 2.4);
   rim.position.set(-KEY.x, -KEY.y, 0.45).multiplyScalar(8);

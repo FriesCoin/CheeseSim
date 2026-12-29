@@ -73,7 +73,7 @@ export default class Tiles {
     this.material =
       mode === "low-power"
         ? new THREE.MeshPhongMaterial({ color: 0x8c8a90, specular: 0, side: THREE.DoubleSide })
-        : new THREE.MeshStandardMaterial({ color: 0xa3a19c, roughness: 0.72, side: THREE.DoubleSide });
+        : new THREE.MeshStandardMaterial({ color: 0xacaaa4, roughness: 0.72, side: THREE.DoubleSide });
     this.material.onBeforeCompile = (shader) => this.build(shader, mirror);
   }
 
@@ -115,7 +115,11 @@ export default class Tiles {
         "#include <common>",
         `#include <common>${both}
         uniform sampler2D tilePicture;
-        ${reflects ? "uniform sampler2D mirrorPicture;\nuniform float mirrorStrength;" : ""}
+        ${
+          reflects
+            ? "uniform sampler2D mirrorPicture;\nuniform float mirrorStrength;\nuniform vec4 pulse;\nuniform vec3 pulseColor;"
+            : ""
+        }
         ${WEAR_GLSL}
         ${reflects ? HEAVEN_GLSL : ""}`
       )
@@ -146,9 +150,12 @@ export default class Tiles {
         reflectedLight.indirectSpecular *= 1.0 - tileFlat;
         // Light from the strips along the walls: each end in its alliance's color
         vec2 stripFrom = 1.905 - abs(vFloor.xy);
-        vec3 stripEnd = (vFloor.x < 0.0 ? vec3(1.0, 0.045, 0.035) : vec3(0.03, 0.18, 1.0)) / (0.035 + stripFrom.x * stripFrom.x);
+        vec3 stripEnd = (vFloor.x < 0.0 ? vec3(1.0, 0.045, 0.035) * (1.0 + show.x) : vec3(0.03, 0.18, 1.0) * (1.0 + show.y)) / (0.035 + stripFrom.x * stripFrom.x);
         vec3 stripSide = vec3(1.0, 0.55, 0.15) / (0.035 + stripFrom.y * stripFrom.y);
-        reflectedLight.directDiffuse += diffuseColor.rgb * (stripEnd + stripSide * 0.4) * 0.020 * tileFlat;`
+        reflectedLight.directDiffuse += diffuseColor.rgb * (stripEnd + stripSide * 0.4) * 0.020 * tileFlat;
+        // A wave of light runs out from under a HIVE that tipped
+        float pulseAt = (length(vFloor.xy - pulse.xy) - pulse.z) / (0.05 + 0.09 * pulse.z);
+        reflectedLight.directDiffuse += pulseColor * (exp(-pulseAt * pulseAt) + 0.25 * exp(-abs(pulseAt) * 0.8)) * pulse.w * (0.4 + tileLook) * tileFlat;`
       )
       .replace("#include <opaque_fragment>", REFLECTION);
   }

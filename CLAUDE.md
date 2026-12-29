@@ -76,10 +76,11 @@ page, 3D field, sound                        files, dialogs, menus              
   - **Models** come from workers (`workers/`) as `PackedMesh`es without materials, twice (`layers.ts`): FINE is what you see, ROUGH (a tenth of the triangles) casts the
     shadow and is in the reflection. The page gives them materials by name (`surfaces.ts`: metal, clear plastic, paint; `look/Tiles.ts`: the floor).
   - **`look/lights.ts`** has every light, **`look/Pace.ts`** what is given up on a slow computer: sharpness first, then how often reflections and shadows are drawn.
-    They never go away (that looked like a glitch). When nothing moves the world still draws 30 times a second, for a minute and a half.
+    They never go away (that looked like a glitch), and it carefully tries again later. When nothing moves the world still draws 30 times a second, for a minute and a half.
   - **`world/`** is the moon around the field, in the field frame: `heaven.ts` = everything far away, as one shader function that the sky, the floor and the molten cheese
     share; it reads the pictures in `www/textures/world`, which `tools/world` paints. `Ground.ts` = the real ground (its shape and light are worked out once, on the
     graphics card), `Stones`, `Air` (steam, dust, shooting stars), `Lamps`, `Shop` (the corner store) and `layout.ts` = what is where. Nothing in it is part of the game.
+    It reacts to it, with light only: `World.hiveTipped` (`HiveManager` sees it) and `World.matchOver`.
 
 ## Conventions
 

@@ -11,6 +11,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { FINE } from "../layers";
 import { GROUND_Z } from "./layout";
 
 const POST_X = 4.9;
@@ -53,18 +54,19 @@ export default class Lamps {
   private sides: Side[] = [];
   private camera = new THREE.Vector3();
   private time = { value: 0 };
+  /** What the bulbs flash in, and the lights of each end. */
+  private flash = { value: new THREE.Color(0, 0, 0) };
+  private ends = { red: [] as THREE.MeshBasicMaterial[], blue: [] as THREE.MeshBasicMaterial[] };
+
+  private pixels = { value: 1 };
 
   constructor() {
     const metal = new THREE.MeshStandardMaterial({ color: 0x8d8f9c, metalness: 0.9, roughness: 0.38 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x15141c, metalness: 0.4, roughness: 0.5 });
     const glowing = (color: THREE.Color) => new THREE.MeshBasicMaterial({ color, fog: false });
-    const looks = {
-      metal,
-      dark,
-      bulb: glowing(BULB),
-      red: glowing(END.red.clone().multiplyScalar(0.8)),
-      blue: glowing(END.blue.clone().multiplyScalar(0.8))
-    };
+    const looks = { metal, dark, bulb: this.bulb(), red: glowing(END.red), blue: glowing(END.blue) };
+    this.ends.red.push(looks.red);
+    this.ends.blue.push(looks.blue);
     const [x, y] = [POST_X, POST_Y];
     this.addSide(new THREE.Vector2(0, -1), [-x, -y], [x, -y], looks);
     this.addSide(new THREE.Vector2(1, 0), [x, -y], [x, y], looks);
@@ -84,9 +86,18 @@ export default class Lamps {
     strip(2 * STRIP, true, [STRIP, 0], looks.blue);
   }
 
-  /** Hides the sides between the camera and the field. */
-  update(seconds: number, camera: THREE.Camera) {
+  /**
+   * Hides the sides between the camera and the field.
+   * @param pixels How large something 1 m wide looks from 1 m away (dots).
+   * @param show How much brighter each end is than usual.
+   */
+  update(seconds: number, camera: THREE.Camera, pixels: number, show: { red: number; blue: number }) {
     this.time.value = seconds;
+    this.pixels.value = pixels;
+    for (const end of ["red", "blue"] as const)
+      for (const material of this.ends[end]) material.color.copy(END[end]).multiplyScalar(0.8 + show[end]);
+    this.flash.value.setRGB(0, 0, 0).add(END.red.clone().multiplyScalar(show.red));
+    this.flash.value.add(END.blue.clone().multiplyScalar(show.blue));
     camera.getWorldPosition(this.camera);
     this.group.worldToLocal(this.camera);
     for (const { group, normal, reach } of this.sides) {
@@ -157,7 +168,8 @@ export default class Lamps {
       ],
       end
     );
-    group.add(this.beam(head.clone().addScaledVector(aim, 0.13), aim, color));
+    const lens = head.clone().addScaledVector(aim, 0.13);
+    group.add(this.beam(lens, aim, color), this.flare(lens, aim));
 
     // The string of bulbs
     const wire: THREE.Vector3[] = [];
@@ -184,6 +196,71 @@ export default class Lamps {
 
     this.group.add(group);
     this.sides.push({ group, normal, reach: Math.abs(normal.x) > 0 ? POST_X : POST_Y });
+  }
+
+  /** Warm bulbs. At a show their other color runs along the strings. */
+  private bulb(): THREE.Material {
+    return new THREE.ShaderMaterial({
+      fog: false,
+      uniforms: { time: this.time, flash: this.flash, warm: { value: BULB } },
+      vertexShader:
+        "varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `
+        uniform float time;
+        uniform vec3 flash;
+        uniform vec3 warm;
+        varying vec3 vAt;
+        void main() {
+          float strong = min(max(flash.r, max(flash.g, flash.b)) * 0.35, 1.0);
+          float run = 0.5 + 0.5 * sin((abs(vAt.x) + abs(vAt.y)) * 3.2 - time * 15.0);
+          gl_FragColor = vec4(mix(warm, flash * 1.6 + 0.2, strong * run), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+  }
+
+  /** What you see when you look into a lamp: rays, and a faint ring. */
+  private flare(lens: THREE.Vector3, aim: THREE.Vector3): THREE.Points {
+    const points = new THREE.Points(
+      new THREE.BufferGeometry().setFromPoints([lens]),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { pixels: this.pixels, aim: { value: aim } },
+        vertexShader: `
+          uniform float pixels;
+          uniform vec3 aim;
+          varying float vShow;
+          void main() {
+            vec3 eye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+            vec4 seen = modelViewMatrix * vec4(position, 1.0);
+            vShow = pow(max(dot(normalize(eye - position), aim), 0.0), 2.5) * smoothstep(0.8, 2.5, -seen.z);
+            gl_Position = projectionMatrix * seen;
+            // Partly as large as it looks in the lens, wherever it is
+            gl_PointSize = vShow > 0.01 ? clamp((0.55 / -seen.z + 0.10) * pixels, 8.0, 400.0) : 0.0;
+          }`,
+        fragmentShader: `
+          varying float vShow;
+          void main() {
+            vec2 p = gl_PointCoord * 2.0 - 1.0, q = vec2(p.x + p.y, p.y - p.x) * 0.7071;
+            float r = length(p), rays = 0.0;
+            rays += exp(-abs(p.y) * 60.0) * exp(-abs(p.x) * 3.2) + 0.55 * exp(-abs(p.x) * 70.0) * exp(-abs(p.y) * 5.0);
+            rays += 0.30 * (exp(-abs(q.x) * 70.0) * exp(-abs(q.y) * 6.0) + exp(-abs(q.y) * 70.0) * exp(-abs(q.x) * 6.0));
+            float ring = exp(-pow((r - 0.62) * 22.0, 2.0));
+            vec3 c = vec3(1.0, 0.86, 0.66) * (rays * 0.55 + exp(-r * 7.0) * 0.55) + vec3(0.30, 0.16, 0.55) * ring * 0.10;
+            gl_FragColor = vec4(c * vShow * (1.0 - smoothstep(0.75, 1.0, r)), 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`
+      })
+    );
+    points.frustumCulled = false;
+    points.renderOrder = 9;
+    points.layers.set(FINE); // Not in the floor's reflection
+    return points;
   }
 
   /** The lamp's light in the dusty air: brightest at the lamp, gone before it reaches the floor. */
@@ -229,7 +306,7 @@ export default class Lamps {
             // Through the middle you look through more of it than at the edge
             float thick = pow(abs(dot(normalize(vOut), normalize(vSeen))), 2.2);
             float drift = 0.80 + 0.20 * sin(vAt.x * 5.0 + time * 0.5) * sin(vAt.y * 4.0 - time * 0.4) * sin(vAt.z * 6.0 + time * 0.3);
-            float show = thick * drift * pow(clamp(1.0 - along, 0.0, 1.0), 2.4) * 0.17 / (0.35 + along * 2.4) * smoothstep(0.6, 2.2, -vSeen.z);
+            float show = thick * drift * pow(clamp(1.0 - along, 0.0, 1.0), 2.4) * 0.26 / (0.35 + along * 2.4) * smoothstep(0.6, 2.2, -vSeen.z);
             gl_FragColor = vec4(tint * show, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -237,6 +314,7 @@ export default class Lamps {
       })
     );
     mesh.renderOrder = 7;
+    mesh.layers.set(FINE);
     return mesh;
   }
 }
