@@ -45,6 +45,7 @@ import {
 } from "../TeleopWorld";
 import { Random } from "../vector";
 import Bots, { BOT_MASS, BotPhase, BotPlan, OtherRobot, crewOf, squareCorners, touch } from "./Bots";
+import { launchAngle } from "./hoodAngles";
 import { MotorSpec, ROTOR_INERTIA, ServoSpec } from "./MotorCatalog";
 import { DevicePort, Mechanism, RobotSetup, Sensor, deviceClass, motorSpec, servoSpec } from "./RobotSetup";
 import { Placed, SeenTag, limelightResults, looking, seenFrom, seenTags } from "./TagVision";
@@ -150,7 +151,7 @@ interface Joint {
   /** Position (rad or m) and speed. */
   q: number;
   w: number;
-  /** Where encoders on it read 0. A hood's positions are launch angles, so there that is where it sits at power on. */
+  /** Where encoders on it read 0. A hood is rarely flat then, so there it is where it sits at power on. */
   zero: number;
   inertia: number;
   friction: number;
@@ -1190,7 +1191,8 @@ export class RobotSim {
     const turret = this.byId.get(g.turret)?.q ?? 0;
     const spread = EMULATOR.shotAngleSpreadDeg * DEG;
     const speed = (surface / 2) * g.efficiency * (1 + this.rng.gaussian(0, EMULATOR.shotSpeedSpreadPct / 100));
-    const up = (this.byId.get(g.hood)?.q ?? g.fixedDeg * DEG) + this.rng.gaussian(0, spread);
+    const hood = this.byId.get(g.hood);
+    const up = (hood === undefined ? g.fixedDeg : launchAngle(hood.q / DEG)) * DEG + this.rng.gaussian(0, spread);
     const yaw = this.heading + turret + this.rng.gaussian(0, spread);
     // The ball sits against the wheel, square to the way it leaves
     const radius = nectar === undefined ? POLLEN_RADIUS : NECTAR_RADIUS;

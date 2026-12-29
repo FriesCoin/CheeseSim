@@ -76,9 +76,10 @@ page, 3D field, sound                        files, dialogs, menus              
 - **Frames:** field frame = origin in the center, +X toward the blue wall, +Y away from the audience. Drawing frame = FTC's traditional one,
   (x, y) → (-y, x), heading + 90° (`simToLogTranslation`). `RobotSimView` is in the drawing frame.
 - **Directions:** `flip` false = the shaft turning counter-clockwise, looking at it, moves the mechanism its positive way (`MECHANISM_KINDS`). Servos: the part is at
-  `atPos` when the pulse is `atUs`. A hood's position is the launch angle (`hoodAngles.ts` turns older saved robots into that). A CAD part turns about `cad.pivot` and is carried by `cad.on`.
+  `atPos` when the pulse is `atUs`. A hood is flat at 0 and tilted at -25 or 25: the ball leaves at 90 - tilt
+  (`hoodAngles.ts`, which also reads older saved robots). A CAD part turns about `cad.pivot` and is carried by `cad.on`.
 - **Measured, so don't "fix" them:** drive motors are 312 RPM 1:1 (65.3 in/s on the real robot; the CAD notes' 12.2:1 is wrong). the ready-made robot's hood
-  (61 to 78 deg) and `efficiency` 0.62 fit the code's own SHOT_MAP. HIVE: 8 POLLEN tip it, 7 don't, 3 NECTAR + 3 POLLEN do. `test:sim` checks all of these.
+  (tilted 12 to 29 deg) and `efficiency` 0.62 fit the code's own SHOT_MAP. HIVE: 8 POLLEN tip it, 7 don't, 3 NECTAR + 3 POLLEN do. `test:sim` checks all of these.
 - **CELLs count only through their mouth,** and balls bounce off the trays (`hiveSolids`). Test shots from in front of a mouth.
 - **Kept names:** the browser storage key `solversscope.robotSimSetup` holds people's robots, and `carryOver.ts` reads the old `SolversScope` folder once.
 - TypeScript strict, Prettier with 120 columns. New files start with `Copyright (c) 2026 FTC Team 11997 Chopped Cheese in Space` and the same license lines;

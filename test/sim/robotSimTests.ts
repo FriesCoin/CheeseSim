@@ -189,37 +189,57 @@ export function robotSimTests(check: Check) {
       early.toFixed(0) + " deg after 50 ms, then " + late.toFixed(1)
     );
   }
-  // A robot saved when a hood's position was how far it tipped the shot down from a launch angle of its own
+  // Robots saved when a hood's position was counted in other ways (hoodAngles.ts) are the same robots now
   {
     const now = teamRobot();
-    const old = JSON.parse(JSON.stringify(now));
-    delete old.balls.shooter.fixedDeg;
-    old.balls.shooter.launchDeg = 78;
-    const hood = old.mechanisms.find((m: any) => m.kind === "hood");
-    Object.assign(hood, { min: -1, max: 18, start: 0, loadAngleDeg: 0 });
-    Object.assign(hood.cad, { reverse: false, restDeg: 0 });
-    for (const d of hood.drives) Object.assign(d, { flip: !d.flip, atPos: 0 });
-    const before = JSON.stringify(old);
-    const loaded = mergeSetup(old);
-    check(
-      "a robot saved with a launch angle of its own is the same robot with it in the hood",
-      JSON.stringify(sorted(loaded)) === JSON.stringify(sorted(now)) && JSON.stringify(old) === before,
-      ""
+    const hoodOf = (s: any) => s.mechanisms.find((m: any) => m.kind === "hood");
+    const saved = (change: (s: any) => void) => {
+      const s = JSON.parse(JSON.stringify(now));
+      delete s.format;
+      change(s);
+      return s;
+    };
+    const first = saved((s) => {
+      delete s.balls.shooter.fixedDeg;
+      s.balls.shooter.launchDeg = 78;
+      Object.assign(hoodOf(s), { min: -1, max: 18, start: 0, loadAngleDeg: 0 });
+      Object.assign(hoodOf(s).cad, { reverse: false, restDeg: 0 });
+      for (const d of hoodOf(s).drives) Object.assign(d, { flip: !d.flip, atPos: 0 });
+    });
+    const second = saved((s) => {
+      Object.assign(hoodOf(s), { min: 60, max: 79, start: 78, loadAngleDeg: 12 });
+      hoodOf(s).cad.restDeg = 78;
+      for (const d of hoodOf(s).drives) d.atPos = 78;
+    });
+    const same = (s: any) => JSON.stringify(sorted(mergeSetup(s))) === JSON.stringify(sorted(now));
+    const before = JSON.stringify(first);
+    check("a robot saved with a launch angle of its own is the same robot", same(first), "");
+    check("and so is one whose hood was the launch angle", same(second), "");
+    check("they are only changed once", same(mergeSetup(first)) && JSON.stringify(first) === before, "");
+    const typed = mergeSetup(
+      saved((s) => {
+        Object.assign(hoodOf(s), { min: -25, max: 79, start: 78 });
+        for (const d of hoodOf(s).drives) d.atPos = -25;
+      })
     );
-    check("and is only changed once", JSON.stringify(mergeSetup(loaded)) === JSON.stringify(mergeSetup(now)), "");
+    const { min, max, drives } = hoodOf(typed);
+    check("a tilt somebody typed in meanwhile stays", min === -25 && max === -11 && drives[0].atPos === -25, "");
+
     const sim = new RobotSim(now, START);
     const at = (right: number) => {
       const us = 600 + 1800 * right;
       sim.jog("rightHoodServo", us);
       sim.jog("leftHoodServo", 3000 - us);
       sim.advance(1);
-      return partNow(now.mechanisms.find((m) => m.kind === "hood")!, sim.view());
+      return partNow(hoodOf(now), sim.view());
     };
     const [high, low] = [at(0.61), at(0.41)];
     check(
-      "the ball leaves at the hood's angle, and the Angles page shows it",
-      near(parseFloat(high.angle), 78, 0.3) && near(parseFloat(low.angle), 61, 0.3) && low.drives.includes("0.410"),
-      high.angle + " and " + low.angle + ", " + low.drives
+      "the Angles page shows the hood's tilt and the angle the ball leaves at",
+      near(parseFloat(high.angle), -12, 0.3) &&
+        near(parseFloat(low.angle), -29, 0.3) &&
+        /at 6[01]\.\d°/.test(low.shot!),
+      high.angle + " and " + low.angle + ": " + low.shot + ", " + low.drives
     );
     const shown = (m: Mechanism, at: number, speed: number) => {
       const { angle, speed: moves } = partNow(m, { mech: { [m.id]: [at, speed] }, motors: {}, servos: {} });
@@ -233,13 +253,13 @@ export function robotSimTests(check: Check) {
       angles
     );
   }
-  // An undershooter: its hood aims below level, and the ball comes down close to the robot, or under its front
+  // A flat hood shoots straight up, and tilted 25 deg at 90 - 25 = 65: up and forward, however the team counts
   {
     const setup = teamRobot();
     const hood = setup.mechanisms.find((m) => m.kind === "hood")!;
-    Object.assign(hood, { min: -30, start: -25, drives: [] });
     const roller = setup.mechanisms.find((m) => m.kind === "roller")!;
-    const shoot = (intake: number) => {
+    const shoot = (tilt: number, intake = 0) => {
+      Object.assign(hood, { min: -180, max: 180, start: tilt, drives: [] });
       const sim = new RobotSim(setup, { x: 0, y: -1.2, headingDeg: 0 }, 3) as any;
       sim.world.free = [];
       sim.path = [];
@@ -247,22 +267,24 @@ export function robotSimTests(check: Check) {
       sim.advance(0.5);
       sim.byId.get(setup.balls.shooter.flywheel).w = 230;
       sim.launch();
-      const [vx, , vz] = sim.flights[0].state.velocity;
+      const [vx, vy, vz] = sim.flights[0].state.velocity;
       sim.advance(1.2);
       const ball = sim.world.free[0];
-      return { angle: (Math.atan2(vz, vx) * 180) / Math.PI, x: ball?.x ?? 0, y: ball?.y ?? 0, holds: sim.path.length };
+      const up = (Math.atan2(vz, vx) * 180) / Math.PI;
+      return { up, vy, x: ball?.x ?? 0, y: ball?.y ?? 0, holds: sim.path.length };
     };
-    const still = shoot(0);
-    const running = shoot(1);
+    const [flat, minus, plus] = [shoot(0), shoot(-25), shoot(25)];
     check(
-      "a hood at -25 deg shoots 25 deg below level",
-      near(still.angle, -25, 2) && near(running.angle, -25, 2),
-      still.angle.toFixed(1) + " deg"
+      "a hood at -25 deg shoots 65 deg up and forward, and so does one at 25; a flat one straight up",
+      near(minus.up, 65, 2) && near(plus.up, 65, 2) && near(flat.up, 90, 2) && Math.abs(minus.vy) < 0.1,
+      [flat, minus, plus].map((s) => s.up.toFixed(1)).join(", ")
     );
+    // Tilted past level it shoots down, and the ball comes down under the robot's own front
+    const down = [shoot(-115), shoot(-115, 1)];
     check(
-      "and the ball goes on in front of the robot: its own frame and intake don't take it",
-      [still, running].every((s) => s.x > 1 && near(s.y, -1.2, 0.2) && s.holds === 0),
-      still.x.toFixed(2) + " and " + running.x.toFixed(2) + " m ahead"
+      "a ball shot down goes on in front of the robot: its own frame and intake don't take it",
+      down.every((s) => near(s.up, -25, 2) && s.x > 1 && near(s.y, -1.2, 0.2) && s.holds === 0),
+      down.map((s) => s.x.toFixed(2)).join(" and ") + " m ahead"
     );
   }
   // Two servos told opposite things fight: the part stops between them
@@ -490,7 +512,7 @@ export function robotSimTests(check: Check) {
       const y = mouth[1] - (back + g.turretX * Math.sin(aim)) * 0.0254;
       const sim = new RobotSim(team, { x, y, headingDeg: (aim * 180) / Math.PI }) as any;
       sim.byId.get(g.turret).q = 0;
-      sim.byId.get(g.hood).q = ((78 - (0.61 - hood) * 85) * Math.PI) / 180;
+      sim.byId.get(g.hood).q = ((-12 - (0.61 - hood) * 85) * Math.PI) / 180;
       sim.byId.get(g.flywheel).w = ((ticks / 28) * 2 * Math.PI) / 0.769;
       sim.launch();
       for (let i = 0; i < 2500 && sim.flights.length > 0; i++) sim.fly(0.001);

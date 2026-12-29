@@ -350,6 +350,12 @@ main {
   text-align: right;
 }
 
+.angle-shot {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--cs-pick-ink);
+}
+
 .angle-drives {
   overflow-wrap: anywhere;
 }

@@ -541,7 +541,7 @@ console.log("\nNECTAR");
   const inside = sim as any;
   const g = setup.balls.shooter;
   inside.byId.get(g.turret).q = 0;
-  inside.byId.get(g.hood).q = ((78 - (0.61 - 0.452) * 85) * Math.PI) / 180;
+  inside.byId.get(g.hood).q = ((-12 - (0.61 - 0.452) * 85) * Math.PI) / 180;
   let scored = 0;
   let drawn = true;
   for (let shot = 0; shot < 5; shot++) {

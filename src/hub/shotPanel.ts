@@ -113,7 +113,7 @@ export default class ShotPanel {
       return tr;
     };
     const hood = shots.some((s) => s.hood !== null);
-    const head = line(["Inches", "Ticks/s", ...(hood ? ["Angle", "Servo"] : []), "Room"], "th");
+    const head = line(["Inches", "Ticks/s", ...(hood ? ["Hood", "Servo"] : []), "Room"], "th");
     head.children[1].setAttribute("title", motor);
     if (hood && servoName !== null) head.children[3].setAttribute("title", servoName);
     for (const s of shots) {

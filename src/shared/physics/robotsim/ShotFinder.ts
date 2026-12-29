@@ -16,11 +16,12 @@ import { POLLEN_RADIUS } from "../PiecePhysics";
 import { IN } from "../RobotConstants";
 import type { MotorSpec, ServoSpec } from "./MotorCatalog";
 import { Mechanism, RobotSetup, motorSpec, servoSpec } from "./RobotSetup";
+import { launchAngle } from "./hoodAngles";
 
 export type FoundShot = {
   /** From the turret's axis (or the robot's pose point) to the middle of the CELL's mouth, level (in). */
   distance: number;
-  /** The hood's position, which is the launch angle (deg), and its servo's position from 0 to 1 (null = no hood). */
+  /** The hood's position (deg), and its servo's from 0 to 1 (null = no hood). */
   hood: number | null;
   servo: number | null;
   /** The flywheel motor's encoder speed (ticks/s) and its RPM. */
@@ -120,13 +121,13 @@ export default class ShotFinder {
     return null;
   }
 
-  private goesIn(speed: number, hoodDeg: number, distance: number): boolean {
-    const at = this.fly(speed, hoodDeg, distance);
+  private goesIn(speed: number, launchDeg: number, distance: number): boolean {
+    const at = this.fly(speed, launchDeg, distance);
     return at !== null && Math.abs(at) < MOUTH.halfV - POLLEN_RADIUS;
   }
 
-  /** The widest range of exit speeds that go in from here with this hood (null = none). */
-  private range(hoodDeg: number, distance: number, fastest: number): { low: number; high: number } | null {
+  /** The widest range of exit speeds that go in from here at this angle (null = none). */
+  private range(launchDeg: number, distance: number, fastest: number): { low: number; high: number } | null {
     // The least any throw needs to get that far and that high, without air
     const rise = MOUTH_HEIGHT - this.setup.balls.shooter.axleHeight * IN;
     const least = Math.sqrt(9.81 * (rise + Math.hypot(rise, distance)));
@@ -139,14 +140,14 @@ export default class ShotFinder {
     const edge = (inside: number, outside: number) => {
       for (let i = 0; i < 6; i++) {
         const middle = (inside + outside) / 2;
-        if (this.goesIn(middle, hoodDeg, distance)) inside = middle;
+        if (this.goesIn(middle, launchDeg, distance)) inside = middle;
         else outside = middle;
       }
       return inside;
     };
     for (let i = 0; i <= TRIES + 1; i++) {
       const speed = slowest + i * step;
-      const inside = i <= TRIES && this.goesIn(speed, hoodDeg, distance);
+      const inside = i <= TRIES && this.goesIn(speed, launchDeg, distance);
       if (inside && from === null) from = i === 0 ? speed : edge(speed, speed - step);
       if (!inside && from !== null) {
         const high = i > TRIES ? top : edge(speed - step, speed);
@@ -162,12 +163,15 @@ export default class ShotFinder {
     return Math.PI * this.radius * this.setup.balls.shooter.efficiency;
   }
 
-  private hoods(): number[] {
+  /** The hood's positions to try, and the angle the ball leaves at in each. */
+  private hoods(): { hood: number; launch: number }[] {
     const h = this.hood;
-    if (h === null) return [this.setup.balls.shooter.fixedDeg];
-    if (h.min === null || h.max === null) return [h.start];
-    const [low, high] = [Math.max(h.min, 0), Math.min(h.max, 90)];
-    return Array.from({ length: 13 }, (_, i) => low + ((high - low) * i) / 12);
+    if (h === null) return [{ hood: 0, launch: this.setup.balls.shooter.fixedDeg }];
+    const { min, max } = h;
+    const all =
+      min === null || max === null ? [h.start] : Array.from({ length: 13 }, (_, i) => min + ((max - min) * i) / 12);
+    // The CELL is higher than any shooter: a shot below level can't get there
+    return all.map((hood) => ({ hood, launch: launchAngle(hood) })).filter(({ launch }) => launch > 0);
   }
 
   /**
@@ -178,8 +182,8 @@ export default class ShotFinder {
     const { ratio, spec } = this.motor;
     const fastest = (this.fastestTicks() / spec.ticksPerRev / ratio) * this.perTurn();
     let best: { hood: number; low: number; high: number; worth: number } | null = null;
-    for (const hood of this.hoods()) {
-      const found = this.range(hood, distanceIn * IN, fastest);
+    for (const { hood, launch } of this.hoods()) {
+      const found = this.range(launch, distanceIn * IN, fastest);
       if (found === null) continue;
       const room = (found.high - found.low) / (found.high + found.low);
       const worth = room - (near === null ? 0 : 0.0006 * Math.abs(hood - near));

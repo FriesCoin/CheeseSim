@@ -53,7 +53,7 @@ CheeseScope finds each sound in it. To go back, or to use single sounds, choose 
 Your telemetry shows under the buttons. Messages and errors from your code are on the **Log** page.
 
 **The Angles page** shows where every moving part is right now: its angle, how fast it moves, and where it is between its hard stops. Under each
-part you see the position your code gives its servos (0 to 1) and the power of its motors. A hood's angle is the angle the ball leaves at.
+part you see the position your code gives its servos (0 to 1) and the power of its motors. For a hood it also says at what angle the ball leaves.
 Wheels, rollers and flywheels start over each turn; everything else shows its real angle, below 0 and past 360 too.
 
 **The scoreboard** shows points that are made (the big number) and points that aren't sure yet (**+ pending**): balls in a CELL,
@@ -166,9 +166,9 @@ To check or change the numbers, work down the page:
    ratio is wrong.
 3. **Encoders:** only the encoder ports that are wired to something other than their own motor, and which encoder it is.
 4. **Sensors:** where each sensor is, what it watches and its numbers, such as the odometry pods' model.
-5. **Balls:** the intake, the path through the robot, stoppers and the shooter. **The launch angle comes from the hood:** a hood's
-   position is the angle the ball leaves at (0° is level, 90° is straight up, below 0° it shoots down). So under the hood's servo, type in the angle the ball
-   leaves at for one pulse, and give its hard stops as launch angles too. Only a shooter without a hood has a launch angle of its own.
+5. **Balls:** the intake, the path through the robot, stoppers and the shooter. **The launch angle comes from the hood:** at 0° the
+   hood is flat and the ball goes straight up. Tilted 25° (-25 or 25, as you count), it leaves at 90 - 25 = 65°. Under the hood's servo,
+   type in the tilt for one pulse. Only a shooter without a hood has a launch angle of its own.
 6. **Weight and power:** weight, size and battery.
 
 You can't change the hardware while an OpMode is running. If you change the ports, press **Build** again.

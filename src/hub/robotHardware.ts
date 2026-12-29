@@ -813,7 +813,7 @@ export default class RobotHardwarePanel {
     if (hood)
       this.note(
         box,
-        "A hood's position is the angle the ball leaves at: 0° is level, 90° is straight up, below 0° it shoots down."
+        "At 0° the hood is flat and the ball goes straight up. Tilted 25° (-25 or 25, as you count) it leaves at 65°."
       );
     const devices: Option[] = [["", "choose…"], ...this.names("motor"), ...this.names("servo")];
     m.drives.forEach((drive, i) => {
@@ -851,11 +851,11 @@ export default class RobotHardwarePanel {
         );
         this.num(
           part,
-          hood ? "the ball leaves at" : "the part is at",
+          "the part is at",
           drive,
           "atPos",
           unit,
-          hood ? "Measure it once: film a shot, or hold a protractor to the hood" : "Where the servo's horn was put on"
+          hood ? "The hood's tilt at that pulse (0 = flat)" : "Where the servo's horn was put on"
         );
       }
       this.remove(part, "motor", m.drives, drive);
@@ -959,7 +959,7 @@ export default class RobotHardwarePanel {
       "restDeg",
       "deg",
       hood
-        ? "The launch angle the hood has in the CAD file"
+        ? "The hood's tilt in the CAD file (0 = flat)"
         : "If the CAD shows the part somewhere else than at position 0"
     );
     this.select(
@@ -1270,7 +1270,7 @@ export default class RobotHardwarePanel {
     );
     this.num(shooter, "Flywheel, up", s, "axleHeight", "in");
     if (s.hood === "") this.num(shooter, "Launch angle", s, "fixedDeg", "deg", "Above level (90 = straight up)");
-    else this.note(shooter, "The launch angle is the hood's position.");
+    else this.note(shooter, "The launch angle comes from the hood: 90° minus its tilt.");
     this.select(shooter, "Ball passes", s, "passes", [
       ["front", "under or in front of the wheel (topspin)"],
       ["over", "over the wheel (backspin)"]

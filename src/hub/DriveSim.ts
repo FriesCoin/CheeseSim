@@ -35,7 +35,7 @@ import type { RobotSimView } from "../shared/physics/robotsim/RobotSim";
 import RunScore from "../shared/physics/robotsim/RunScore";
 import { teamRobot } from "../shared/physics/robotsim/TeamRobot";
 import { fieldNow } from "../shared/physics/robotsim/fieldNow";
-import { newHoodCad, oldLaunchAngle } from "../shared/physics/robotsim/hoodAngles";
+import { hoodReader, readHoodCad } from "../shared/physics/robotsim/hoodAngles";
 import type { FromSim, OpModeInfo, StartPose, ToSim } from "../shared/physics/robotsim/messages";
 import { linkWheels } from "../shared/physics/robotsim/wheelNames";
 import FieldView, { Hud } from "./FieldView";
@@ -127,17 +127,17 @@ function isReadyMade(setup: RobotSetup): boolean {
   return names(setup) === names(teamRobot());
 }
 
-/** The part links for other CADs. Where a hood's are from before its position was the launch angle, they are turned into new ones. */
+/** The part links for other CADs. A hood's are read like the rest of the robot they were saved with. */
 function mergeRigs(saved: any): Config["rigs"] {
   if (typeof saved.rigs !== "object" || saved.rigs === null) return {};
-  const launch = saved.setup === undefined ? null : oldLaunchAngle(saved.setup);
-  if (launch === null) return saved.rigs;
+  const reader = hoodReader(saved.setup);
+  if (reader === null) return saved.rigs;
   const isHood = (id: string) => mergeSetup(saved.setup).mechanisms.some((m) => m.id === id && m.kind === "hood");
   return Object.fromEntries(
     Object.entries<Config["rigs"][string]>(saved.rigs).map(([cad, rig]) => [
       cad,
       Object.fromEntries(
-        Object.entries(rig).map(([id, link]) => [id, isHood(id) ? { ...link, ...newHoodCad(link, launch) } : link])
+        Object.entries(rig).map(([id, link]) => [id, isHood(id) ? { ...link, ...readHoodCad(link, reader) } : link])
       )
     ])
   );
