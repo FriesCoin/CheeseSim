@@ -165,7 +165,5 @@ export const INTAKE = {
   /** Rollers that move balls at least this fast grip fully (in/s). */
   fullSpeedInPerSec: 30,
   /** How much of the grip is lost right at a side plate (0 to 1). */
-  edgeLoss: 0.5,
-  /** How fast a held ball comes in, as a share of the rollers' ball speed. */
-  pull: 0.5
+  edgeLoss: 0.5
 };

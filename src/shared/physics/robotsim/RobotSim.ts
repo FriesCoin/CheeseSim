@@ -900,6 +900,15 @@ export class RobotSim {
     const boxes = [box("frame", back, mouth, false)];
     // With its rollers still, the intake is one more thing in a ball's way
     if (mouth < front) boxes.push(box("intake", mouth, front, true));
+    // The plates beside the intake stay solid while it takes balls in
+    const plate = (body.widthIn - balls.intakeWidth) / 2;
+    if (mouth < front && plate > 0)
+      for (const side of [-1, 1])
+        boxes.push({
+          ...box("side plate", mouth, front, false),
+          cy: (side * (body.widthIn - plate)) / 2,
+          hy: plate / 2
+        });
     const [px, py] = this.velocityAt(0, 0);
     const robot: PhysicsRobot = {
       x: this.x,
@@ -1178,8 +1187,8 @@ export class RobotSim {
     return [ahead + (at[0] - ahead) * f, at[1] * f, up + (at[2] - up) * f];
   }
 
-  /** How far each ball the intake has hold of is on its way in (0 to 1). */
-  private grabbed = new Map<FieldPiece, number>();
+  /** Balls the intake has hold of: how far in (0 to 1), and how far ahead of the robot's middle each was caught (m). */
+  private grabbed = new Map<FieldPiece, { progress: number; ahead: number }>();
 
   /** The rollers draw a ball in over a moment: longer near the side plates, or with slow rollers. */
   private pickUp(dt: number) {
@@ -1202,14 +1211,16 @@ export class RobotSim {
       if (!inZone(p)) continue;
       const side = ((p.y - this.y) * c - (p.x - this.x) * s) / IN / (balls.intakeWidth / 2);
       const hold = Math.min(1, speed / INTAKE.fullSpeedInPerSec) * (1 - INTAKE.edgeLoss * Math.min(1, side * side));
-      const progress = (this.grabbed.get(p) ?? 0) + (dt * hold) / INTAKE.seconds;
-      this.grabbed.set(p, progress);
-      // While it is held, it comes along with the robot and moves back into it
-      const [vx, vy] = this.velocityAt((balls.intakeFrom + r) * IN, 0);
-      const pull = speed * INTAKE.pull * IN;
-      p.vx = vx - pull * c;
-      p.vy = vy - pull * s;
-      if (progress >= 1 && taken === undefined) taken = p;
+      const lx = (p.x - this.x) * c + (p.y - this.y) * s;
+      const ly = (p.y - this.y) * c - (p.x - this.x) * s;
+      const grab = this.grabbed.get(p) ?? { progress: 0, ahead: lx };
+      grab.progress += (dt * hold) / INTAKE.seconds;
+      this.grabbed.set(p, grab);
+      // While it is held, it stays where the rollers caught it, so it doesn't sink into the robot
+      p.x = this.x + grab.ahead * c - ly * s;
+      p.y = this.y + grab.ahead * s + ly * c;
+      [p.vx, p.vy] = this.velocityAt(grab.ahead, ly);
+      if (grab.progress >= 1 && taken === undefined) taken = p;
     }
     if (taken === undefined) return;
     this.grabbed.delete(taken);
