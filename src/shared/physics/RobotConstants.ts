@@ -157,3 +157,15 @@ export const EMULATOR = {
     rangeNoisePct: 0.8
   }
 };
+
+/** How the intake takes a ball in (RobotSim.pickUp). Estimates, not measured: time it on the real robot. */
+export const INTAKE = {
+  /** A ball in the middle, rollers at full speed (s). */
+  seconds: 0.1,
+  /** Rollers that move balls at least this fast grip fully (in/s). */
+  fullSpeedInPerSec: 30,
+  /** How much of the grip is lost right at a side plate (0 to 1). */
+  edgeLoss: 0.5,
+  /** How fast a held ball comes in, as a share of the rollers' ball speed. */
+  pull: 0.5
+};

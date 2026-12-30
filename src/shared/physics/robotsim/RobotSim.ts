@@ -34,7 +34,7 @@ import {
   mouthCrossing
 } from "../PhysicsEngine";
 import { FieldPiece, NECTAR_RADIUS, POLLEN_RADIUS, PhysicsRobot, RobotBox, pieceRadius } from "../PiecePhysics";
-import { EMULATOR, FEED, IN } from "../RobotConstants";
+import { EMULATOR, FEED, IN, INTAKE } from "../RobotConstants";
 import {
   FLOWER_FOOT_ALONG_IN,
   FLOWER_FOOT_DEEP_IN,
@@ -913,7 +913,8 @@ export class RobotSim {
       mine: true
     };
     this.letGo();
-    if (open) this.pickUp();
+    if (open) this.pickUp(dt);
+    else this.grabbed.clear();
     this.bots?.step(dt, { x: this.x, y: this.y, alliance: this.alliance });
     this.world.update(dt, [robot, ...(this.bots?.bodies() ?? [])]);
   }
@@ -1177,21 +1178,42 @@ export class RobotSim {
     return [ahead + (at[0] - ahead) * f, at[1] * f, up + (at[2] - up) * f];
   }
 
-  private pickUp() {
+  /** How far each ball the intake has hold of is on its way in (0 to 1). */
+  private grabbed = new Map<FieldPiece, number>();
+
+  /** The rollers draw a ball in over a moment: longer near the side plates, or with slow rollers. */
+  private pickUp(dt: number) {
     const balls = this.setup.balls;
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const r = POLLEN_DIAMETER_IN / 2;
-    const at = this.world.free.findIndex((p) => {
+    const inZone = (p: FieldPiece) => {
       if (p.leaving || (p.nectar !== undefined && !balls.nectar) || p.z > pieceRadius(p) + 0.03) return false;
       const dx = (p.x - this.x) / IN;
       const dy = (p.y - this.y) / IN;
       const lx = dx * c + dy * s;
       const ly = -dx * s + dy * c;
       return lx >= balls.intakeFrom - r && lx <= balls.intakeTo + r && Math.abs(ly) <= balls.intakeWidth / 2;
-    });
-    if (at < 0) return;
-    const [taken] = this.world.free.splice(at, 1);
+    };
+    const speed = this.pathSpeed(0);
+    let taken: FieldPiece | undefined;
+    for (const p of this.grabbed.keys()) if (!this.world.free.includes(p) || !inZone(p)) this.grabbed.delete(p);
+    for (const p of this.world.free) {
+      if (!inZone(p)) continue;
+      const side = ((p.y - this.y) * c - (p.x - this.x) * s) / IN / (balls.intakeWidth / 2);
+      const hold = Math.min(1, speed / INTAKE.fullSpeedInPerSec) * (1 - INTAKE.edgeLoss * Math.min(1, side * side));
+      const progress = (this.grabbed.get(p) ?? 0) + (dt * hold) / INTAKE.seconds;
+      this.grabbed.set(p, progress);
+      // While it is held, it comes along with the robot and moves back into it
+      const [vx, vy] = this.velocityAt((balls.intakeFrom + r) * IN, 0);
+      const pull = speed * INTAKE.pull * IN;
+      p.vx = vx - pull * c;
+      p.vy = vy - pull * s;
+      if (progress >= 1 && taken === undefined) taken = p;
+    }
+    if (taken === undefined) return;
+    this.grabbed.delete(taken);
+    this.world.free.splice(this.world.free.indexOf(taken), 1);
     const dx = taken.x - this.x;
     const dy = taken.y - this.y;
     this.enter(taken.nectar, [dx * c + dy * s, -dx * s + dy * c, taken.z]);
