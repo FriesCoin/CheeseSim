@@ -299,7 +299,7 @@ export class RobotSim {
   private alliance: Alliance = "blue";
   private nextFlower = 0;
   /** A ball on its way up the FLOWER arm: when it gets to the intake. */
-  private onArm: number[] = [];
+  private onArm: { at: number; from: Vector3 }[] = [];
   private flights: Flight[] = [];
   private engine: PhysicsEngine;
   private nectarEngine = new PhysicsEngine(NECTAR_BALL, DEFAULT_ENVIRONMENT, FTC_FIELD);
@@ -1387,7 +1387,7 @@ export class RobotSim {
     const running = this.pathSpeed(0) > 0.1;
     // The arm has only one place to put a ball
     const free = () => this.pathHasRoom() && this.path.every((b) => b.s >= (diameterOf(b) + POLLEN_DIAMETER_IN) / 2);
-    while (this.onArm.length > 0 && this.time >= this.onArm[0]) {
+    while (this.onArm.length > 0 && this.time >= this.onArm[0].at) {
       if (running && !free()) break;
       this.onArm.shift();
       if (running) this.enter();
@@ -1416,7 +1416,7 @@ export class RobotSim {
       }
       this.world.takeFromFlower(i);
       this.nextFlower = this.time + f.secondsPerBall;
-      this.onArm.push(this.time + f.secondsPerBall);
+      this.onArm.push({ at: this.time + f.secondsPerBall, from: this.world.flowerMouth(i) });
     });
   }
 
@@ -1844,6 +1844,13 @@ export class RobotSim {
       this.flights
         .filter((f) => f.nectar === kind)
         .map((f) => simToLogTranslation<Vector3>([...f.state.position] as Vector3));
+    // A ball from a FLOWER rides the arm from the bottom of the stack to where the path starts
+    const [intakeAhead, intakeUp] = this.pathPoint(0);
+    const intake: Vector3 = [this.x + intakeAhead * c, this.y + intakeAhead * s, intakeUp];
+    const onArm = this.onArm.map(({ at, from }) => {
+      const u = Math.max(0, Math.min(1, 1 - (at - this.time) / this.setup.balls.flower.secondsPerBall));
+      return simToLogTranslation<Vector3>(from.map((v, k) => v + (intake[k] - v) * u * u) as Vector3);
+    });
     const nectarHeld = { red: inRobot("red"), blue: inRobot("blue") };
     return {
       t: this.time,
@@ -1855,7 +1862,7 @@ export class RobotSim {
       motors,
       servos,
       parts: this.parts(),
-      pollen: [...this.world.pollenLog(), ...inAir(undefined)],
+      pollen: [...this.world.pollenLog(), ...inAir(undefined), ...onArm],
       holding: this.path.length,
       nectarHeld: [nectarHeld.red.length, nectarHeld.blue.length],
       held: inRobot(undefined),

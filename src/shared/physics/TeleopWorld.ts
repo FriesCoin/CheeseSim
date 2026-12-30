@@ -194,6 +194,8 @@ export class TeleopWorld {
   free: FieldPiece[] = [];
   /** What is in each FLOWER, bottom to top (index into FLOWER_SITES). */
   flowers: FlowerBall[][] = fullFlowers();
+  /** How far above its resting place each FLOWER's stack still is (in) after losing a ball, and how fast it falls (in/s). */
+  private falling = FLOWER_SITES.map(() => ({ drop: 0, v: 0 }));
   /** Small deterministic scatter for balls tumbling out of a CELL (so a run is repeatable). */
   private seed = 12345;
 
@@ -210,6 +212,7 @@ export class TeleopWorld {
   reset() {
     this.hives = [makeHive("red"), makeHive("blue")];
     this.flowers = fullFlowers();
+    this.falling = FLOWER_SITES.map(() => ({ drop: 0, v: 0 }));
     this.seed = 12345;
     this.free = [];
     // Four POLLEN along each alliance's GARDEN, in the corner (red audience-left, blue rear-right)
@@ -296,7 +299,16 @@ export class TeleopWorld {
   takeFromFlower(site: number): boolean {
     if (this.flowers[site][0] !== "pollen") return false;
     this.flowers[site].shift();
+    this.falling[site].drop += GAME_PIECES.pollen.diameterIn;
     return true;
+  }
+
+  /** Where the lowest ball of a FLOWER is drawn (sim frame, m). */
+  flowerMouth(site: number): [number, number, number] {
+    const { x, y, outward } = FLOWER_SITES[site];
+    const out = FLOWER_DRAWN_OUT_IN * IN;
+    const up = (FLOWER_BOTTOM_IN + GAME_PIECES.pollen.diameterIn / 2) * IN;
+    return [x + outward[0] * out, y + outward[1] * out, up];
   }
 
   /** Drops a ball in at the top. False if the FLOWER is full: it would rest above the top ring. */
@@ -315,7 +327,9 @@ export class TeleopWorld {
       const x = at.x + at.outward[0] * FLOWER_DRAWN_OUT_IN * IN;
       const y = at.y + at.outward[1] * FLOWER_DRAWN_OUT_IN * IN;
       return this.flowers[site].flatMap((ball, k) =>
-        ball === kind ? [simToLogTranslation<[number, number, number]>([x, y, heights[k] * IN])] : []
+        ball === kind
+          ? [simToLogTranslation<[number, number, number]>([x, y, (heights[k] + this.falling[site].drop) * IN])]
+          : []
       );
     });
   }
@@ -403,6 +417,12 @@ export class TeleopWorld {
   /** Advances both HIVE bars and every loose piece by `dt` seconds. The robot's body pushes pieces around. */
   update(dt: number, bodies: PhysicsRobot[] = []) {
     if (dt <= 0) return;
+    for (const stack of this.falling) {
+      if (stack.drop === 0) continue;
+      stack.v += GRAVITY_IN * dt;
+      stack.drop = Math.max(0, stack.drop - stack.v * dt);
+      if (stack.drop === 0) stack.v = 0;
+    }
     for (const hive of this.hives) {
       this.updateHive(hive, dt);
       this.rollPieces(hive, dt);
