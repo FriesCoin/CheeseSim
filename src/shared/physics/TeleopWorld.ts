@@ -68,6 +68,8 @@ const FLOWER_ALONG_IN = 23.392;
 export const FLOWER_FROM_WALL_IN = 2.629;
 export const FLOWER_FOOT_ALONG_IN = 5.951;
 export const FLOWER_FOOT_DEEP_IN = 5.013;
+/** How far in front of a FLOWER's axis (toward the field) its balls are drawn, to sit right in the tubes. */
+const FLOWER_DRAWN_OUT_IN = 1;
 
 export type PieceKind = "pollen" | "nectar";
 
@@ -310,8 +312,10 @@ export class TeleopWorld {
   private flowerLog(kind: FlowerBall): [number, number, number][] {
     return FLOWER_SITES.flatMap((at, site) => {
       const heights = this.flowerHeights(site);
+      const x = at.x + at.outward[0] * FLOWER_DRAWN_OUT_IN * IN;
+      const y = at.y + at.outward[1] * FLOWER_DRAWN_OUT_IN * IN;
       return this.flowers[site].flatMap((ball, k) =>
-        ball === kind ? [simToLogTranslation<[number, number, number]>([at.x, at.y, heights[k] * IN])] : []
+        ball === kind ? [simToLogTranslation<[number, number, number]>([x, y, heights[k] * IN])] : []
       );
     });
   }
