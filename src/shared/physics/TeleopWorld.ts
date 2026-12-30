@@ -69,7 +69,7 @@ export const FLOWER_FROM_WALL_IN = 2.629;
 export const FLOWER_FOOT_ALONG_IN = 5.951;
 export const FLOWER_FOOT_DEEP_IN = 5.013;
 /** How far in front of a FLOWER's axis (toward the field) its balls are drawn, to sit right in the tubes. */
-const FLOWER_DRAWN_OUT_IN = 1;
+const FLOWER_DRAWN_OUT_IN = 1.5;
 
 export type PieceKind = "pollen" | "nectar";
 
