@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { GraphicsMode } from "../../Preferences";
+import { addPbrSet } from "./pbrSets";
 import { makeClear, makeMetal } from "./surfaces";
 
 export type Look = {
@@ -81,7 +82,12 @@ export class Builder {
     const group = new THREE.Group();
     for (const [look, geometries] of this.parts) {
       const clear = look.opacity !== undefined;
-      const mesh = new THREE.Mesh(mergeGeometries(geometries), makeLook(look, mode));
+      // Bare metal and clear plastic have their own, and a picture keeps the places it was given
+      const textured = mode !== "low-power" && !clear && look.metal !== 1 && look.map === undefined;
+      if (textured) geometries.forEach((geometry) => coverWith(geometry, 0.12));
+      const material = makeLook(look, mode);
+      if (textured) addPbrSet(material as THREE.MeshStandardMaterial);
+      const mesh = new THREE.Mesh(mergeGeometries(geometries), material);
       geometries.forEach((geometry) => geometry.dispose());
       mesh.castShadow = mesh.receiveShadow = !clear;
       if (clear) mesh.renderOrder = 1; // Last, over what is behind it
