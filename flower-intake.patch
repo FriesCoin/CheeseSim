@@ -1,0 +1,132 @@
+From a23df87daf78093473b6d7315d954706898fbacc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 10:29:07 +0000
+Subject: [PATCH] FLOWER intake: the ball rides up the arm and the stack falls
+ into place
+
+---
+ src/shared/physics/TeleopWorld.ts       | 22 +++++++++++++++++++++-
+ src/shared/physics/robotsim/RobotSim.ts | 15 +++++++++++----
+ 2 files changed, 32 insertions(+), 5 deletions(-)
+
+diff --git a/src/shared/physics/TeleopWorld.ts b/src/shared/physics/TeleopWorld.ts
+index 32fed433..524bcb88 100644
+--- a/src/shared/physics/TeleopWorld.ts
++++ b/src/shared/physics/TeleopWorld.ts
+@@ -194,6 +194,8 @@ export class TeleopWorld {
+   free: FieldPiece[] = [];
+   /** What is in each FLOWER, bottom to top (index into FLOWER_SITES). */
+   flowers: FlowerBall[][] = fullFlowers();
++  /** How far above its resting place each FLOWER's stack still is (in) after losing a ball, and how fast it falls (in/s). */
++  private falling = FLOWER_SITES.map(() => ({ drop: 0, v: 0 }));
+   /** Small deterministic scatter for balls tumbling out of a CELL (so a run is repeatable). */
+   private seed = 12345;
+ 
+@@ -210,6 +212,7 @@ export class TeleopWorld {
+   reset() {
+     this.hives = [makeHive("red"), makeHive("blue")];
+     this.flowers = fullFlowers();
++    this.falling = FLOWER_SITES.map(() => ({ drop: 0, v: 0 }));
+     this.seed = 12345;
+     this.free = [];
+     // Four POLLEN along each alliance's GARDEN, in the corner (red audience-left, blue rear-right)
+@@ -296,9 +299,18 @@ export class TeleopWorld {
+   takeFromFlower(site: number): boolean {
+     if (this.flowers[site][0] !== "pollen") return false;
+     this.flowers[site].shift();
++    this.falling[site].drop += GAME_PIECES.pollen.diameterIn;
+     return true;
+   }
+ 
++  /** Where the lowest ball of a FLOWER is drawn (sim frame, m). */
++  flowerMouth(site: number): [number, number, number] {
++    const { x, y, outward } = FLOWER_SITES[site];
++    const out = FLOWER_DRAWN_OUT_IN * IN;
++    const up = (FLOWER_BOTTOM_IN + GAME_PIECES.pollen.diameterIn / 2) * IN;
++    return [x + outward[0] * out, y + outward[1] * out, up];
++  }
++
+   /** Drops a ball in at the top. False if the FLOWER is full: it would rest above the top ring. */
+   addToFlower(site: number, ball: FlowerBall): boolean {
+     const heights = this.flowerHeights(site);
+@@ -315,7 +327,9 @@ export class TeleopWorld {
+       const x = at.x + at.outward[0] * FLOWER_DRAWN_OUT_IN * IN;
+       const y = at.y + at.outward[1] * FLOWER_DRAWN_OUT_IN * IN;
+       return this.flowers[site].flatMap((ball, k) =>
+-        ball === kind ? [simToLogTranslation<[number, number, number]>([x, y, heights[k] * IN])] : []
++        ball === kind
++          ? [simToLogTranslation<[number, number, number]>([x, y, (heights[k] + this.falling[site].drop) * IN])]
++          : []
+       );
+     });
+   }
+@@ -403,6 +417,12 @@ export class TeleopWorld {
+   /** Advances both HIVE bars and every loose piece by `dt` seconds. The robot's body pushes pieces around. */
+   update(dt: number, bodies: PhysicsRobot[] = []) {
+     if (dt <= 0) return;
++    for (const stack of this.falling) {
++      if (stack.drop === 0) continue;
++      stack.v += GRAVITY_IN * dt;
++      stack.drop = Math.max(0, stack.drop - stack.v * dt);
++      if (stack.drop === 0) stack.v = 0;
++    }
+     for (const hive of this.hives) {
+       this.updateHive(hive, dt);
+       this.rollPieces(hive, dt);
+diff --git a/src/shared/physics/robotsim/RobotSim.ts b/src/shared/physics/robotsim/RobotSim.ts
+index ca25cb6b..b52a4324 100644
+--- a/src/shared/physics/robotsim/RobotSim.ts
++++ b/src/shared/physics/robotsim/RobotSim.ts
+@@ -299,7 +299,7 @@ export class RobotSim {
+   private alliance: Alliance = "blue";
+   private nextFlower = 0;
+   /** A ball on its way up the FLOWER arm: when it gets to the intake. */
+-  private onArm: number[] = [];
++  private onArm: { at: number; from: Vector3 }[] = [];
+   private flights: Flight[] = [];
+   private engine: PhysicsEngine;
+   private nectarEngine = new PhysicsEngine(NECTAR_BALL, DEFAULT_ENVIRONMENT, FTC_FIELD);
+@@ -1387,7 +1387,7 @@ export class RobotSim {
+     const running = this.pathSpeed(0) > 0.1;
+     // The arm has only one place to put a ball
+     const free = () => this.pathHasRoom() && this.path.every((b) => b.s >= (diameterOf(b) + POLLEN_DIAMETER_IN) / 2);
+-    while (this.onArm.length > 0 && this.time >= this.onArm[0]) {
++    while (this.onArm.length > 0 && this.time >= this.onArm[0].at) {
+       if (running && !free()) break;
+       this.onArm.shift();
+       if (running) this.enter();
+@@ -1416,7 +1416,7 @@ export class RobotSim {
+       }
+       this.world.takeFromFlower(i);
+       this.nextFlower = this.time + f.secondsPerBall;
+-      this.onArm.push(this.time + f.secondsPerBall);
++      this.onArm.push({ at: this.time + f.secondsPerBall, from: this.world.flowerMouth(i) });
+     });
+   }
+ 
+@@ -1844,6 +1844,13 @@ export class RobotSim {
+       this.flights
+         .filter((f) => f.nectar === kind)
+         .map((f) => simToLogTranslation<Vector3>([...f.state.position] as Vector3));
++    // A ball from a FLOWER rides the arm from the bottom of the stack to where the path starts
++    const [intakeAhead, intakeUp] = this.pathPoint(0);
++    const intake: Vector3 = [this.x + intakeAhead * c, this.y + intakeAhead * s, intakeUp];
++    const onArm = this.onArm.map(({ at, from }) => {
++      const u = Math.max(0, Math.min(1, 1 - (at - this.time) / this.setup.balls.flower.secondsPerBall));
++      return simToLogTranslation<Vector3>(from.map((v, k) => v + (intake[k] - v) * u * u) as Vector3);
++    });
+     const nectarHeld = { red: inRobot("red"), blue: inRobot("blue") };
+     return {
+       t: this.time,
+@@ -1855,7 +1862,7 @@ export class RobotSim {
+       motors,
+       servos,
+       parts: this.parts(),
+-      pollen: [...this.world.pollenLog(), ...inAir(undefined)],
++      pollen: [...this.world.pollenLog(), ...inAir(undefined), ...onArm],
+       holding: this.path.length,
+       nectarHeld: [nectarHeld.red.length, nectarHeld.blue.length],
+       held: inRobot(undefined),
+-- 
+2.43.0
+

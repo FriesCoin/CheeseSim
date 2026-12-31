@@ -12,8 +12,32 @@
 import * as THREE from "three";
 import type { GraphicsMode } from "../../../Preferences";
 
+/**
+ * The color grade, on the developed picture: a little more contrast, cool shadows against warm highlights, and more color
+ * where there is little. Black stays black, and colors that are strong already (the alliances') are barely pushed.
+ * Change the look here. All zeros and ones = no grade.
+ */
+const GRADE_GLSL = `
+  const float GRADE_CONTRAST = 0.22;
+  const float GRADE_VIBRANCE = 0.20;
+  const vec3 GRADE_SHADOWS = vec3(0.93, 0.99, 1.07);
+  const vec3 GRADE_HIGHLIGHTS = vec3(1.045, 1.0, 0.93);
+  vec3 grade(vec3 color) {
+    // Worked out on the numbers a screen gets, so that equal steps look equal
+    vec3 c = pow(color, vec3(1.0 / 2.2));
+    c = mix(c, c * c * (3.0 - 2.0 * c), GRADE_CONTRAST);
+    float gray = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float strength = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+    c = mix(vec3(gray), c, 1.0 + GRADE_VIBRANCE * (1.0 - strength));
+    c *= mix(GRADE_SHADOWS, vec3(1.0), smoothstep(0.0, 0.5, gray));
+    c *= mix(vec3(1.0), GRADE_HIGHLIGHTS, smoothstep(0.5, 1.0, gray));
+    return pow(clamp(c, 0.0, 1.0), vec3(2.2));
+  }
+`;
+
 /** The film: soft shoulders for bright light, a little more contrast, and colors that stay themselves until they glow. */
 export const FILM_GLSL = `
+  ${GRADE_GLSL}
   vec3 film(vec3 light) {
     // ACES (Stephen Hill's fit)
     const mat3 into = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
@@ -29,7 +53,7 @@ export const FILM_GLSL = `
     c = max(mix(vec3(gray), c, 1.10), 0.0);
     // Shadows lean to violet, highlights to gold
     c *= mix(vec3(0.965, 0.955, 1.07), vec3(1.018, 1.0, 0.965), smoothstep(0.0, 0.62, gray));
-    return clamp(c, 0.0, 1.0);
+    return grade(clamp(c, 0.0, 1.0));
   }
 `;
 

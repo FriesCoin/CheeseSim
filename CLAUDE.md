@@ -78,7 +78,7 @@ page, 3D field, sound                        files, dialogs, menus              
   `www/boot/name.svg` is the name in melted cheese (letters: Bagel Fat One).
 - **`src/shared/renderers/`**: `Field3dRendererImpl` (Three.js), `MatchHud` (scoreboard) and `field3d/`: the field, robots, balls and cameras.
   - **A frame:** `look/Shadows` draws the shadows, then `look/Picture` the scene with its full range of light, darkens corners,
-    makes bright things glow and develops it (`look/film.ts` = the tone curve, soft shadows and fog, patched into Three's own shaders before anything is drawn).
+    makes bright things glow and develops it (`look/film.ts` = the tone curve, the color grade, soft shadows and fog, patched into Three's own shaders before anything is drawn).
     Low power skips both (no shadows) and draws straight on the canvas, with the same film. So light is not limited to 1: a lamp's color is 5 or more.
   - **Models** come from workers (`workers/`) as `PackedMesh`es without materials, several times (`makeCopies`): in the levels of `levels.ts`, of which each picture shows the
     coarsest that looks the same from there, and a rough one that only casts the shadow (`layers.ts`). Only the side of a surface that its normals point to is drawn; open sheets
