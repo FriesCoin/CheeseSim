@@ -103,21 +103,42 @@ function noise(across: number, down: number) {
   };
 }
 
+/** Thin scratches, mostly along the brushing: how deep each dot of a repeating picture is cut (0 to 1). */
+function scratches(size: number, count: number): Float32Array {
+  const cuts = new Float32Array(size * size);
+  for (let n = 0; n < count; n++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const turn = (Math.random() - 0.5) * (Math.random() < 0.1 ? 2.5 : 0.25); // A few go across
+    const length = size * (0.03 + 0.22 * Math.random());
+    const depth = 0.15 + 0.35 * Math.random();
+    for (let t = 0; t < length; t++) {
+      const column = Math.floor(x + t * Math.cos(turn) + size) % size;
+      const row = Math.floor(y + t * Math.sin(turn) + size) % size;
+      // Fades out at both ends
+      cuts[row * size + column] = depth * Math.sin((Math.PI * t) / length);
+    }
+  }
+  return cuts;
+}
+
 /** One set of PBR maps in one picture: red and green = how the normal leans, blue = roughness, alpha = color. Gray = no change. */
-function makeMap(height: (u: number, v: number) => number, relief: number): THREE.DataTexture {
-  const size = 256;
+function makeMap(height: (u: number, v: number, i: number) => number, relief: number, size = 256): THREE.DataTexture {
   const step = 1 / size;
   const data = new Uint8ClampedArray(size * size * 4);
   const marks = noise(6, 6); // Handling marks
+  // Every height once: the lean needs the neighbors'
+  const high = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) high[i] = height((i % size) * step, Math.floor(i / size) * step, i);
   for (let i = 0; i < size * size; i++) {
-    const u = (i % size) * step;
-    const v = Math.floor(i / size) * step;
-    const h = height(u, v);
+    const x = i % size;
+    const y = Math.floor(i / size);
+    const h = high[i];
     data.set(
       [
-        128 + relief * (h - height(u + step, v)),
-        128 + relief * (h - height(u, v + step)),
-        128 + 80 * (h - 0.5) + 100 * (marks(u, v) - 0.5),
+        128 + relief * (h - high[y * size + ((x + 1) % size)]),
+        128 + relief * (h - high[((y + 1) % size) * size + x]),
+        128 + 80 * (h - 0.5) + 100 * (marks(x * step, y * step) - 0.5),
         128 + 100 * (h - 0.5)
       ],
       i * 4
@@ -128,23 +149,33 @@ function makeMap(height: (u: number, v: number) => number, relief: number): THRE
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.generateMipmaps = true;
-  map.anisotropy = 8;
+  map.anisotropy = 16;
   map.needsUpdate = true;
   return map;
 }
 
 let maps: { [name: string]: THREE.IUniform<THREE.Texture> } | undefined;
 
-/** Molded plastic's pebbles and brushed metal's streaks. Painted once, when first needed. */
+/** Molded plastic's pebbles and brushed metal's streaks and scratches. Painted once, when first needed. */
 function pbrMaps() {
   if (!maps) {
     const broad = noise(40, 40);
     const fine = noise(128, 128);
-    const streak = noise(3, 128);
-    const hair = noise(12, 256);
+    // Brushing: wide bands, streaks, and hairlines on top
+    const band = noise(3, 48);
+    const streak = noise(6, 160);
+    const hair = noise(24, 384);
+    const grain = noise(384, 384);
+    const cuts = scratches(1024, 260);
     maps = {
       plasticMap: { value: makeMap((u, v) => 0.65 * broad(u, v) + 0.35 * fine(u, v), 150) },
-      metalMap: { value: makeMap((u, v) => 0.6 * streak(u, v) + 0.4 * hair(u, v), 50) }
+      metalMap: {
+        value: makeMap(
+          (u, v, i) => 0.25 * band(u, v) + 0.35 * streak(u, v) + 0.32 * hair(u, v) + 0.08 * grain(u, v) - cuts[i],
+          80,
+          1024
+        )
+      }
     };
   }
   return maps;
