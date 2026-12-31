@@ -7,7 +7,7 @@
 /**
  * What things on the field are made of, except in Low power: aluminum and steel, clear polycarbonate, and everything else in its
  * own color. They look like what is around them, so they all reflect one picture of the world with the lamps over the field in
- * it (`takeSurroundings`), as well as the lights.
+ * it (`takeSurroundings`), as well as the lights. Metal and plastic also wear PBR maps, painted here (`pbrMaps`).
  */
 
 import * as THREE from "three";
@@ -88,39 +88,104 @@ export function turnSurroundings(scene: THREE.Scene, zUp: THREE.Object3D) {
   scene.environmentRotation.set(0, 2 * Math.atan2(turn.y, turn.w), 0);
 }
 
-const GRAIN_GLSL = `
-  float grainHash(vec3 p) {
-    p = fract(p * 0.1031);
-    p += dot(p, p.zyx + 31.32);
-    return fract((p.x + p.y) * p.z);
+/** Smooth noise that repeats, with `across` x `down` random values in the picture. */
+function noise(across: number, down: number) {
+  const values = Array.from({ length: across * down }, Math.random);
+  const at = (x: number, y: number) => values[(y % down) * across + (x % across)];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  return (u: number, v: number) => {
+    const x = Math.floor(u * across);
+    const y = Math.floor(v * down);
+    const f = ease(u * across - x);
+    const top = at(x, y) + (at(x + 1, y) - at(x, y)) * f;
+    const low = at(x, y + 1) + (at(x + 1, y + 1) - at(x, y + 1)) * f;
+    return top + (low - top) * ease(v * down - y);
+  };
+}
+
+/** One set of PBR maps in one picture: red and green = how the normal leans, blue = roughness, alpha = color. Gray = no change. */
+function makeMap(height: (u: number, v: number) => number, relief: number): THREE.DataTexture {
+  const size = 256;
+  const step = 1 / size;
+  const data = new Uint8ClampedArray(size * size * 4);
+  const marks = noise(6, 6); // Handling marks
+  for (let i = 0; i < size * size; i++) {
+    const u = (i % size) * step;
+    const v = Math.floor(i / size) * step;
+    const h = height(u, v);
+    data.set(
+      [
+        128 + relief * (h - height(u + step, v)),
+        128 + relief * (h - height(u, v + step)),
+        128 + 80 * (h - 0.5) + 100 * (marks(u, v) - 0.5),
+        128 + 100 * (h - 0.5)
+      ],
+      i * 4
+    );
   }
-  float grain(vec3 p) {
-    vec3 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(mix(grainHash(i), grainHash(i + vec3(1, 0, 0)), f.x), mix(grainHash(i + vec3(0, 1, 0)), grainHash(i + vec3(1, 1, 0)), f.x), f.y),
-      mix(mix(grainHash(i + vec3(0, 0, 1)), grainHash(i + vec3(1, 0, 1)), f.x), mix(grainHash(i + vec3(0, 1, 1)), grainHash(i + vec3(1, 1, 1)), f.x), f.y),
-      f.z);
+  const map = new THREE.DataTexture(new Uint8Array(data.buffer), size, size);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 8;
+  map.needsUpdate = true;
+  return map;
+}
+
+let maps: { [name: string]: THREE.IUniform<THREE.Texture> } | undefined;
+
+/** Molded plastic's pebbles and brushed metal's streaks. Painted once, when first needed. */
+function pbrMaps() {
+  if (!maps) {
+    const broad = noise(40, 40);
+    const fine = noise(128, 128);
+    const streak = noise(3, 128);
+    const hair = noise(12, 256);
+    maps = {
+      plasticMap: { value: makeMap((u, v) => 0.65 * broad(u, v) + 0.35 * fine(u, v), 150) },
+      metalMap: { value: makeMap((u, v) => 0.6 * streak(u, v) + 0.4 * hair(u, v), 50) }
+    };
+  }
+  return maps;
+}
+
+/** The models have no places for pictures on them, so the maps are laid on from three sides. */
+const PBR_GLSL = `
+  uniform sampler2D plasticMap;
+  uniform sampler2D metalMap;
+  uniform mat3 normalMatrix;
+  varying vec3 vPlace;
+  varying vec3 vOut;
+  vec4 onThreeSides(sampler2D map, vec3 p, vec3 w, out vec3 lean) {
+    vec4 x = texture2D(map, p.yz), y = texture2D(map, p.xz), z = texture2D(map, p.xy);
+    lean = vec3(0.0, x.xy * 2.0 - 1.0) * w.x + vec3(y.x * 2.0 - 1.0, 0.0, y.y * 2.0 - 1.0) * w.y + vec3(z.xy * 2.0 - 1.0, 0.0) * w.z;
+    return x * w.x + y * w.y + z * w.z;
   }
 `;
 
-type Shader = { vertexShader: string; fragmentShader: string };
+type Shader = { vertexShader: string; fragmentShader: string; uniforms: { [name: string]: THREE.IUniform } };
 
-/** Handling marks: a surface that is smoother here and duller there. */
-function addGrain(shader: Shader) {
+/** Plastic maps on what isn't metal, brushed ones on what is. */
+function addPbr(shader: Shader) {
+  Object.assign(shader.uniforms, pbrMaps());
   shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = position;");
+    .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;\nvarying vec3 vOut;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = position;\nvOut = normal;");
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;" + GRAIN_GLSL)
+    .replace("#include <common>", "#include <common>" + PBR_GLSL)
     .replace(
-      "#include <roughnessmap_fragment>",
-      `#include <roughnessmap_fragment>
-      // The finest grain is smaller than a dot from a little farther away
-      float grainDot = length(fwidth(vPlace)) * 420.0;
-      float fineGrain = grainDot < 1.6 ? mix(grain(vPlace * 420.0), 0.5, smoothstep(0.8, 1.6, grainDot)) : 0.5;
-      float broadGrain = 0.5 + 0.25 * (sin(dot(vPlace, vec3(131.0, 57.0, -89.0))) + sin(dot(vPlace, vec3(-43.0, 149.0, 101.0))));
-      roughnessFactor *= 0.85 + 0.16 * broadGrain + 0.14 * fineGrain;`
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+      vec3 sides = pow(abs(normalize(vOut)), vec3(4.0));
+      sides /= sides.x + sides.y + sides.z;
+      vec3 plasticLean, metalLean;
+      vec4 plastic = onThreeSides(plasticMap, vPlace * 45.0, sides, plasticLean);
+      vec4 metal = onThreeSides(metalMap, vPlace * 22.0, sides, metalLean);
+      vec4 pbr = mix(plastic, metal, metalnessFactor);
+      roughnessFactor *= 0.5 + pbr.b;
+      diffuseColor.rgb *= 0.9 + 0.2 * pbr.a;
+      normal = normalize(normal + normalMatrix * mix(plasticLean, metalLean, metalnessFactor));`
     );
 }
 
@@ -132,7 +197,7 @@ export function makeMetal(look: { color?: THREE.ColorRepresentation; roughness?:
     roughness: look.roughness ?? 0.3
   });
   material.onBeforeCompile = (shader) => {
-    addGrain(shader);
+    addPbr(shader);
     // The red and blue lights at the ends would paint it: it keeps most of their shine and little of their color
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <lights_fragment_end>",
@@ -175,7 +240,7 @@ export function makeClear(look: { color?: THREE.ColorRepresentation; opacity: nu
 function makePaint(grayIsMetal: boolean) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46 });
   material.onBeforeCompile = (shader) => {
-    addGrain(shader);
+    addPbr(shader);
     // The whitest plastic there is still keeps some of the light
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <color_fragment>",
