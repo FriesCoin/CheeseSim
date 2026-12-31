@@ -50,6 +50,36 @@ const SLOPE = `
   }
 `;
 
+/** The foam's pebbles repeat after this much floor (m). */
+const FOAM_SIZE = 0.16;
+/** One square of foam that repeats: red and green = how steep it is (0.5 = level), blue = how high. Worked out once too. */
+const FOAM = `
+  varying vec2 at;
+  float foamHash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+  float foamNoise(vec2 p, float cells) {
+    vec2 i = floor(p * cells), f = fract(p * cells);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = foamHash(mod(i, cells)), b = foamHash(mod(i + vec2(1, 0), cells));
+    float c = foamHash(mod(i + vec2(0, 1), cells)), d = foamHash(mod(i + vec2(1, 1), cells));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+  float foamHigh(vec2 p) {
+    return 0.65 * foamNoise(p, 48.0) + 0.35 * foamNoise(p, 128.0);
+  }
+  void main() {
+    float texel = 1.0 / 512.0;
+    vec2 slope = vec2(
+      foamHigh(at + vec2(texel, 0.0)) - foamHigh(at - vec2(texel, 0.0)),
+      foamHigh(at + vec2(0.0, texel)) - foamHigh(at - vec2(0.0, texel))
+    );
+    gl_FragColor = vec4(0.5 + 1.5 * slope, foamHigh(at), 1.0);
+  }
+`;
+
 /** Foam doesn't shine, so nobody has to work out how much: the floor is a third of the picture. */
 const MATTE = `
   void matteLight(const in IncidentLight lamp, const in vec3 facing, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
@@ -70,6 +100,7 @@ export default class Tiles {
   private picture: THREE.CanvasTexture;
   private wear: THREE.WebGLRenderTarget;
   private slope: THREE.WebGLRenderTarget | null = null;
+  private foam: THREE.WebGLRenderTarget | null = null;
   private material: THREE.Material;
 
   /** @param lamps The world's uniforms: the lamps' light falls on the floor (null = there are none). */
@@ -78,7 +109,7 @@ export default class Tiles {
     this.picture.wrapS = this.picture.wrapT = THREE.RepeatWrapping;
     this.picture.colorSpace = THREE.SRGBColorSpace;
     this.picture.anisotropy = Math.min(mode === "low-power" ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
-    if (mode !== "low-power")
+    if (mode !== "low-power") {
       this.slope = draw(
         renderer,
         new THREE.WebGLRenderTarget(1024, 1024, {
@@ -92,6 +123,20 @@ export default class Tiles {
         SLOPE,
         { tile: this.picture, texel: 1 / 1024 }
       );
+      this.foam = draw(
+        renderer,
+        new THREE.WebGLRenderTarget(512, 512, {
+          depthBuffer: false,
+          generateMipmaps: true,
+          minFilter: THREE.LinearMipmapLinearFilter,
+          wrapS: THREE.RepeatWrapping,
+          wrapT: THREE.RepeatWrapping,
+          anisotropy: 8
+        }),
+        FOAM,
+        {}
+      );
+    }
     this.wear = draw(
       renderer,
       new THREE.WebGLRenderTarget(WEAR_DOTS, WEAR_DOTS, {
@@ -122,6 +167,7 @@ export default class Tiles {
     this.picture.dispose();
     this.wear.dispose();
     this.slope?.dispose();
+    this.foam?.dispose();
     this.material.dispose();
   }
 
@@ -129,6 +175,7 @@ export default class Tiles {
     Object.assign(shader.uniforms, lamps ?? {}, {
       tilePicture: { value: this.picture },
       slopePicture: { value: this.slope?.texture ?? null },
+      foamPicture: { value: this.foam?.texture ?? null },
       wearPicture: { value: this.wear.texture }
     });
     const both = "varying vec3 vFloor;\nvarying float vFloorUp;";
@@ -156,12 +203,20 @@ export default class Tiles {
       .replace("#include <lights_fragment_maps>", MATTE_AROUND)
       .replace(
         "#include <common>",
-        "#include <common>\nuniform mat3 normalMatrix;\nuniform vec2 show;\nuniform sampler2D slopePicture;"
+        "#include <common>\nuniform mat3 normalMatrix;\nuniform vec2 show;\nuniform sampler2D slopePicture;\nuniform sampler2D foamPicture;"
       )
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
         vec2 tileSlope = texture2D(slopePicture, tileAt).rg * 2.0 - 1.0;
+        ${
+          this.foam === null
+            ? ""
+            : `vec3 foam = texture2D(foamPicture, vFloor.xy / ${FOAM_SIZE}).rgb;
+        tileSlope += (foam.rg * 2.0 - 1.0) * 0.8;
+        // Hollows get less light, and the pebbles' tops are a little paler
+        diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * foam.b, tileFlat);`
+        }
         normal = normalize(mix(normal, normalMatrix * normalize(vec3(-tileSlope * 0.55, 1.0)), tileFlat));`
       )
       .replace(
