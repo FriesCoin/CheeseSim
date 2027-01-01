@@ -27,6 +27,7 @@ import { makeUnderneath } from "./underneath";
 export default class RobotManager extends ObjectManager<Field3dRobot> {
   /** The body, then each moving part. */
   private meshes: ResizableInstancedMesh[] = [];
+  private roller: PackedRobot["roller"] = null;
   private loadingCounter = 0;
   private shouldLoadNewModel = false;
   private isLoading = false;
@@ -86,8 +87,9 @@ export default class RobotManager extends ObjectManager<Field3dRobot> {
         WorkerManager.request("../bundles/loadRobot.js", {
           robotConfig: robotConfig,
           mode: this.mode
-        }).then(({ parts, underneath }: PackedRobot) => {
+        }).then(({ parts, underneath, roller }: PackedRobot) => {
           if (loadingCounter !== this.loadingCounter) return; // Another model was chosen
+          this.roller = roller;
           this.meshes = parts.map((packed, i) => {
             const model = new THREE.Group().add(...packed.map(unpackMesh));
             dressSurfaces(model, this.mode, "robot");
@@ -112,6 +114,11 @@ export default class RobotManager extends ObjectManager<Field3dRobot> {
       this.dummyRobotPose.position.set(...object.pose.translation);
       this.dummyUserPose.rotation.setFromQuaternion(rotation3dToQuaternion(component?.rotation ?? [1, 0, 0, 0]));
       this.dummyUserPose.position.set(...(component?.translation ?? [0, 0, 0]));
+      // A roller cut out of the body only turns, about the axle it was found on: where the setup says it is doesn't matter
+      if (this.roller?.part === i) {
+        const axle = new THREE.Vector3(...this.roller.axle);
+        this.dummyUserPose.position.copy(axle).sub(axle.clone().applyQuaternion(this.dummyUserPose.quaternion));
+      }
       // Without a pose, the part stays where the CAD has it
       const zero = robotConfig.components[i - 1];
       const rotations = component === undefined ? robotConfig.rotations : zero.zeroedRotations;

@@ -11,6 +11,7 @@ import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import optimizeGeometries from "../OptimizeGeometries";
 import { FINE } from "../layers";
+import cutRoller from "./cutRoller";
 import Daylight, { Underneath, findAxle } from "./daylight";
 import { makeCopies } from "./makeCopies";
 import { PackedMesh, packMesh } from "./pack";
@@ -20,6 +21,8 @@ export type PackedRobot = {
   parts: PackedMesh[][];
   /** The floor under it (null = it isn't a robot's size). */
   underneath: Underneath | null;
+  /** A part cut out of the body, which turns on its own axle: its place in `parts`, and a point on the axle. */
+  roller: { part: number; axle: [number, number, number] } | null;
 };
 
 self.onmessage = (event) => {
@@ -47,6 +50,14 @@ self.onmessage = (event) => {
     )
   ]).then((gltfs) => {
     let gltfScenes = (gltfs as GLTF[]).map((gltf) => gltf.scene);
+    // Its file is empty: what it shows is taken out of the body, before that is put together
+    let roller: PackedRobot["roller"] = null;
+    const cut = robotConfig.components.findIndex((component) => (component as { cutFromBody?: boolean }).cutFromBody);
+    if (cut >= 0) {
+      const axle = cutRoller(gltfScenes[0], gltfScenes[cut + 1]);
+      if (axle !== null) roller = { part: cut + 1, axle };
+      else console.warn("No intake roller found in " + robotConfig.name);
+    }
     for (let index = 0; index < gltfScenes.length; index++) {
       let scene = gltfScenes[index];
       if (index === 0) {
@@ -84,12 +95,13 @@ self.onmessage = (event) => {
       return those.map(({ geometry }) => ({ geometry, rest: i === 0 ? whole : rest }));
     });
     // Wheels only spin: they are always there
-    const axles = rough.map((solids, i) => (i === 0 ? null : findAxle(solids)));
+    const axles = rough.map((solids, i) => (i === 0 || solids.length === 0 ? null : findAxle(solids)));
     const daylight = Daylight.in(
       rough.flatMap((solids, i) => solids.map((s) => ({ ...s, moves: i > 0 && axles[i] === null })))
     );
     if (daylight !== null)
       parts.forEach((meshes, i) => {
+        if (meshes.length === 0) return;
         const moves = i === 0 ? null : axles[i] ?? Daylight.in(rough[i], false);
         for (const mesh of meshes)
           if (mesh.userData.detail !== undefined)
@@ -99,7 +111,8 @@ self.onmessage = (event) => {
     if (underneath !== null) transfer.push(underneath.data.buffer);
     const packed: PackedRobot = {
       parts: parts.map((meshes) => meshes.map((mesh) => packMesh(mesh, transfer))),
-      underneath
+      underneath,
+      roller
     };
     resolve(packed, transfer);
   });

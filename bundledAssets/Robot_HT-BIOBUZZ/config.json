@@ -42,7 +42,8 @@
     },
     {
       "zeroedRotations": [],
-      "zeroedPosition": [-0.19304, 0.0, -0.09906]
+      "zeroedPosition": [0.0, 0.0, 0.0],
+      "cutFromBody": true
     }
   ]
 }
