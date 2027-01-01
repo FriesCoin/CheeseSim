@@ -27,7 +27,7 @@ const { limelight: CAMERA } = EMULATOR;
 export type Placed = { at: Vector3; axes: [Vector3, Vector3, Vector3] };
 export type FieldTag = Placed & { id: number };
 /** A tag in the picture: where it is from the camera, and its middle in degrees from the crosshair (right and up are +). */
-export type SeenTag = { id: number; inCamera: Placed; tx: number; ty: number; area: number };
+export type SeenTag = { id: number; inCamera: Placed; tx: number; ty: number; area: number; pts: [number, number][] };
 
 const dot = (a: Vector3, b: Vector3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const sub = (a: Vector3, b: Vector3): Vector3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -153,11 +153,15 @@ export function seenTags(camera: Placed, angles: Record<Alliance, number>): Seen
     }, 0);
     const area = Math.abs(doubled) / 2 / 4;
     if (Math.sqrt(area * CAMERA.pixels[0] * CAMERA.pixels[1]) < CAMERA.leastTagPixels) continue;
+    const pts = corners.map(([x, y]): [number, number] => [
+      tidy(((x + 1) / 2) * CAMERA.pixels[0]),
+      tidy(((y + 1) / 2) * CAMERA.pixels[1])
+    ]);
     // From just in front of the plate it is stuck to
     const surface = sum(tag.at, tag.axes[2], -0.25 * IN);
     if (solids.some((solid) => blocks(solid, surface, camera.at))) continue;
     const [x, y, z] = inCamera.at;
-    seen.push({ id: tag.id, inCamera, tx: Math.atan2(x, z) / DEG, ty: Math.atan2(-y, z) / DEG, area });
+    seen.push({ id: tag.id, inCamera, tx: Math.atan2(x, z) / DEG, ty: Math.atan2(-y, z) / DEG, area, pts });
   }
   return seen.sort((a, b) => b.area - a.area);
 }
@@ -182,12 +186,12 @@ export function limelightResults(seen: SeenTag[], mount: Placed, ms: number, pip
       [0, 0, 1]
     ]
   };
-  const Fiducial = seen.map(({ id, inCamera, tx, ty, area }) => {
+  const Fiducial = seen.map(({ id, inCamera, tx, ty, area, pts }) => {
     const inRobot = placedBy(mount, inCamera);
     return {
       fID: id,
       fam: "36H11C",
-      pts: [],
+      pts,
       skew: [],
       t6c_ts: pose(seenFrom(inCamera, origin)),
       t6r_fs: none,

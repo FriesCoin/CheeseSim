@@ -60,7 +60,7 @@ page, 3D field, sound                        files, dialogs, menus              
   `RunStats`, `RunRecorder`, `MatchCues`, `BallCues`, `RepeatTest`. `BurstLog` says in the log how evenly a burst came out and what a late ball waited for. `SmoothView` is what is drawn: a moment between two reports, so the robot moves evenly on any screen. `Bots` + `botPaths` are the other robots: ours, not the team's code, so rule 1 isn't about
   them. They share the field's balls with the robot (`TeleopWorld`) and are drawn by `BotManager` (their three builds: `workers/botDesigns.ts`). `ShotFinder` is Find shots.
   `spots` turns marked places into Java poses. `TagVision` is what a Limelight sees: it works out where the HIVEs' tags are in the picture (none is drawn),
-  and `RobotSimHost` hands the answer to `LimelightServer.java` as `ll`. Its numbers are in `EMULATOR.limelight`.
+  and `RobotSimHost` hands the answer to `LimelightServer.java` as `ll`. It serves ports 5800 (`LimelightStream`), 5801 and 5807; `LimelightPipelines` applies each pipeline's settings. Its numbers are in `EMULATOR.limelight`.
   `TeamEvent` is an event to play (`src/hub/eventPanel.ts`): your matches are on the field, the others' results are drawn from `ADDS`. If you change the
   bots' skills, measure `ADDS` again.
 - **`src/shared/physics/`**: `PhysicsEngine` (a ball in flight), `TeleopWorld` + `PiecePhysics` (HIVEs, FLOWERs, loose balls), `GamePresets` (the season's

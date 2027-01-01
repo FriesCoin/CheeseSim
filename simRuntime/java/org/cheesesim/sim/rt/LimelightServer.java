@@ -10,13 +10,14 @@ import com.sun.net.httpserver.*;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
-/** Answers the SDK's Limelight3A driver the way the camera's own web server does. A browser gets a page (LimelightPage). */
+/** The simulated Limelight's ports, as on the camera: 5800 video, 5801 web page, 5807 the API the SDK's Limelight3A driver uses. */
 final class LimelightServer {
     static volatile String results = "{}";
-    private static volatile int pipeline = 0;
     private static boolean started = false;
 
     private LimelightServer() {}
@@ -24,36 +25,55 @@ final class LimelightServer {
     static synchronized void start() {
         if (started) return;
         started = true;
+        System.setProperty("java.awt.headless", "true");
+        listen(5800, LimelightStream::answer);
+        listen(5801, LimelightServer::answer);
+        listen(5807, LimelightServer::answer);
+    }
+
+    private static void listen(int port, HttpHandler handler) {
         try {
-            HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), 5807), 0);
+            HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), port), 0);
             server.setExecutor(Executors.newCachedThreadPool(r -> {
                 Thread t = new Thread(r, "limelight");
                 t.setDaemon(true);
                 return t;
             }));
-            server.createContext("/", LimelightServer::answer);
+            server.createContext("/", handler);
             server.start();
         } catch (IOException e) {
-            Link.log(5, "CheeseSim", "The simulated Limelight couldn't start (port 5807 is in use): " + e.getMessage());
+            Link.log(5, "CheeseSim", "The simulated Limelight couldn't start port " + port + " (is it in use?): " + e.getMessage());
         }
     }
 
     private static void answer(HttpExchange x) throws IOException {
         x.getRequestBody().readAllBytes();
         String path = x.getRequestURI().getPath(), query = x.getRequestURI().getQuery();
+        Map<String, String> q = new HashMap<>();
+        if (query != null) for (String pair : query.split("&")) {
+            String[] kv = pair.split("=", 2);
+            if (kv.length == 2) q.put(kv[0], kv[1]);
+        }
+        int index = LimelightPipelines.active;
+        String asked = q.getOrDefault("index", "");
+        if (asked.matches("[0-9]")) index = Integer.parseInt(asked);
         String body = "{}";
         String type = "application/json";
         if (path.equals("/")) {
             body = LimelightPage.HTML;
             type = "text/html; charset=utf-8";
         } else if (path.equals("/results")) {
-            body = results;
+            body = LimelightPipelines.apply(results);
         } else if (path.equals("/status")) {
-            body = new JSONObject().put("cid", 0).put("cpu", 20).put("fps", 25).put("name", "limelight").put("pipelineIndex", pipeline)
-                    .put("pipelineType", "pipe_fiducial").put("temp", 45).toString();
-        } else if (path.equals("/pipeline-switch") && query != null && query.startsWith("index=")) {
-            pipeline = Integer.parseInt(query.substring(6));
-            Link.send(new JSONObject().put("t", "pipeline").put("i", pipeline));
+            body = new JSONObject().put("cid", 0).put("cpu", 20).put("fps", 25).put("name", "limelight")
+                    .put("pipelineIndex", LimelightPipelines.active).put("pipelineType", "pipe_fiducial").put("temp", 45).toString();
+        } else if (path.equals("/pipeline-switch")) {
+            LimelightPipelines.active = index;
+            Link.send(new JSONObject().put("t", "pipeline").put("i", index));
+        } else if (path.equals("/sim-settings")) {
+            // Not part of the camera's API: this page's own
+            LimelightPipelines.set(index, q);
+            body = LimelightPipelines.get(index);
         } else if (path.equals("/update-robotorientation")) {
             body = "";
         }

@@ -270,6 +270,9 @@ If your robot's configuration has a Limelight, it finds the AprilTags under the 
 2. If it sits on your turret, pick the turret at **Rides on**.
 3. Drive in front of a HIVE. The readouts over the field say which tags it sees.
 
+- While your code runs, open **http://127.0.0.1:5801/** for the Limelight's web page: its video, ten pipelines, a tag ID
+  filter, crosshair offset, area limits and which tag is the main one. The settings last until the code stops. The video is a
+  drawing of the tags, not a camera view. Only AprilTag pipelines are simulated: no color, neural or Python ones.
 - You get **tx**, **ty**, **ta** and every tag's place (`getFiducialResults()`), a moment late and with a little jitter, like the real one.
 - It loses a tag that is too far away, too flat, cut off by the picture's edge, or behind part of a HIVE.
 - The tags move when a HIVE tips, so aim at what the camera sees now, not at where a tag was. For the same reason there is **no botpose**.
