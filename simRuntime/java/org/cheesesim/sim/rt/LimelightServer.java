@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
-/** Answers the SDK's Limelight3A driver the way the camera's own web server does. */
+/** Answers the SDK's Limelight3A driver the way the camera's own web server does. A browser gets a page (LimelightPage). */
 final class LimelightServer {
     static volatile String results = "{}";
     private static volatile int pipeline = 0;
@@ -42,7 +42,11 @@ final class LimelightServer {
         x.getRequestBody().readAllBytes();
         String path = x.getRequestURI().getPath(), query = x.getRequestURI().getQuery();
         String body = "{}";
-        if (path.equals("/results")) {
+        String type = "application/json";
+        if (path.equals("/")) {
+            body = LimelightPage.HTML;
+            type = "text/html; charset=utf-8";
+        } else if (path.equals("/results")) {
             body = results;
         } else if (path.equals("/status")) {
             body = new JSONObject().put("cid", 0).put("cpu", 20).put("fps", 25).put("name", "limelight").put("pipelineIndex", pipeline)
@@ -54,7 +58,7 @@ final class LimelightServer {
             body = "";
         }
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-        x.getResponseHeaders().set("Content-Type", "application/json");
+        x.getResponseHeaders().set("Content-Type", type);
         x.sendResponseHeaders(200, bytes.length == 0 ? -1 : bytes.length);
         if (bytes.length > 0) x.getResponseBody().write(bytes);
         x.close();
