@@ -11,7 +11,7 @@ import type { GraphicsMode } from "../../../Preferences";
 import { rotationSequenceToQuaternion } from "../../../geometry";
 import optimizeGeometries from "../OptimizeGeometries";
 import { FINE } from "../layers";
-import cutRoller from "./cutRoller";
+import cutRollers from "./cutRoller";
 import Daylight, { Underneath, findAxle } from "./daylight";
 import { makeCopies } from "./makeCopies";
 import { PackedMesh, packMesh } from "./pack";
@@ -21,8 +21,11 @@ export type PackedRobot = {
   parts: PackedMesh[][];
   /** The floor under it (null = it isn't a robot's size). */
   underneath: Underneath | null;
-  /** A part cut out of the body, which turns on its own axle: its place in `parts`, and a point on the axle. */
-  roller: { part: number; axle: [number, number, number] } | null;
+  /**
+   * Parts cut out of the body, which turn on their own axles: their places in `parts`, the part whose turning they copy,
+   * and a point on the axle.
+   */
+  rollers: { part: number; driver: number; axle: [number, number, number] }[];
 };
 
 self.onmessage = (event) => {
@@ -50,13 +53,18 @@ self.onmessage = (event) => {
     )
   ]).then((gltfs) => {
     let gltfScenes = (gltfs as GLTF[]).map((gltf) => gltf.scene);
-    // Its file is empty: what it shows is taken out of the body, before that is put together
-    let roller: PackedRobot["roller"] = null;
+    // Its file is empty: what it shows is taken out of the body, before that is put together. The first axle goes in it,
+    // the others become parts after the last one
+    const rollers: PackedRobot["rollers"] = [];
     const cut = robotConfig.components.findIndex((component) => (component as { cutFromBody?: boolean }).cutFromBody);
     if (cut >= 0) {
-      const axle = cutRoller(gltfScenes[0], gltfScenes[cut + 1]);
-      if (axle !== null) roller = { part: cut + 1, axle };
-      else console.warn("No intake roller found in " + robotConfig.name);
+      cutRollers(gltfScenes[0]).forEach(({ group, axle }, i) => {
+        const part = i === 0 ? cut + 1 : gltfScenes.length;
+        if (i === 0) gltfScenes[part].add(group);
+        else gltfScenes.push(group);
+        rollers.push({ part, driver: cut + 1, axle });
+      });
+      console.log("Intake axles found in " + robotConfig.name + ": " + rollers.length);
     }
     for (let index = 0; index < gltfScenes.length; index++) {
       let scene = gltfScenes[index];
@@ -112,7 +120,7 @@ self.onmessage = (event) => {
     const packed: PackedRobot = {
       parts: parts.map((meshes) => meshes.map((mesh) => packMesh(mesh, transfer))),
       underneath,
-      roller
+      rollers
     };
     resolve(packed, transfer);
   });

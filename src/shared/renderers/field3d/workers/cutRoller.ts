@@ -5,8 +5,8 @@
 // at the root directory of this project.
 
 /**
- * Takes the intake roller out of a robot's body model, so that it can spin. The roller is found by its shape: the frontmost
- * round thing low in the front whose axis goes across the robot, and everything on the same axle.
+ * Takes the intake's rollers out of a robot's body model, so that they can spin. They are found by their shape, on axles
+ * across the robot: round wheels, and rings of small rollers around a shaft (omni wheels).
  */
 
 import * as THREE from "three";
@@ -17,7 +17,14 @@ const IN = 0.0254;
 const ON_AXLE = 0.004;
 
 /** Triangles that hang together, in the robot's frame (x ahead, y left, z up). */
-type Piece = { mesh: THREE.Mesh; corners: number[]; box: THREE.Box3; middle: THREE.Vector3; radius: number };
+type Piece = {
+  mesh: THREE.Mesh;
+  corners: number[];
+  points: THREE.Vector3[];
+  box: THREE.Box3;
+  middle: THREE.Vector3;
+  size: THREE.Vector3;
+};
 
 function piecesOf(mesh: THREE.Mesh): Piece[] {
   const position = mesh.geometry.getAttribute("position");
@@ -49,64 +56,109 @@ function piecesOf(mesh: THREE.Mesh): Piece[] {
     found.get(id)!.push(at(k), at(k + 1), at(k + 2));
   }
   return [...found.values()].map((corners) => {
-    const box = new THREE.Box3();
-    for (const i of corners) box.expandByPoint(points[i]);
+    const mine = [...new Set(corners)].map((i) => points[i]);
+    const box = new THREE.Box3().setFromPoints(mine);
     const middle = box.getCenter(new THREE.Vector3());
-    let radius = 0;
-    for (const i of corners) radius = Math.max(radius, Math.hypot(points[i].x - middle.x, points[i].z - middle.z));
-    return { mesh, corners, box, middle, radius };
+    return { mesh, corners, points: mine, box, middle, size: box.getSize(new THREE.Vector3()) };
   });
 }
 
-/** Round about an axis across the robot, wheel sized, low and in front. */
-function isWheel({ box, middle, radius }: Piece): boolean {
-  const size = box.getSize(new THREE.Vector3());
+/** How far a piece's middle is from an axle, and how far the piece reaches from it. */
+const off = (p: Piece, axle: THREE.Vector3) => Math.hypot(p.middle.x - axle.x, p.middle.z - axle.z);
+const reach = (p: Piece, axle: THREE.Vector3) =>
+  p.points.reduce((far, q) => Math.max(far, Math.hypot(q.x - axle.x, q.z - axle.z)), 0);
+
+/** Where the intake and the way to the shooter are. */
+const inIntake = ({ middle }: Piece) => middle.x > -2 * IN && middle.z < 7 * IN;
+
+/** Round about an axis across the robot, and wheel sized. (A motor is thinner) */
+function isWheel(p: Piece): boolean {
+  const { size, middle } = p;
   return (
-    size.x > 1.4 * IN &&
+    size.x > 1.6 * IN &&
     size.x < 4.5 * IN &&
-    Math.abs(size.x - size.z) < 0.08 * size.x &&
-    radius < 0.53 * size.x && // A square plate's corners reach farther
-    middle.x > 3 * IN &&
-    middle.z < 6 * IN
+    Math.abs(size.x - size.z) < 0.15 * size.x &&
+    reach(p, middle) < 0.58 * Math.max(size.x, size.z) // A square plate's corners reach farther
   );
+}
+
+const isShaft = ({ size }: Piece) => size.y > 0.05 && size.x < 0.016 && size.z < 0.016;
+
+/** Six or more alike pieces, all as far from the shaft: the small rollers of an omni wheel. */
+function ringAround(pieces: Piece[], axle: THREE.Vector3): Piece[] {
+  const rings = new Map<string, Piece[]>();
+  for (const p of pieces) {
+    const far = off(p, axle);
+    if (far < 0.012 || far > 2 * IN || p.size.length() > 2 * IN) continue;
+    const key = [far, p.size.y].map((v) => Math.round(v / 0.003)).join();
+    if (!rings.has(key)) rings.set(key, []);
+    rings.get(key)!.push(p);
+  }
+  // All around it, not a row of screws on one side
+  return [...rings.values()]
+    .filter((ring) => {
+      const quarters = new Set(ring.map((p) => `${p.middle.x > axle.x} ${p.middle.z > axle.z}`));
+      return ring.length >= 6 && quarters.size === 4;
+    })
+    .flat();
 }
 
 /** The mesh with only these corners. */
 function only(mesh: THREE.Mesh, corners: number[]): THREE.BufferGeometry {
   const geometry = mesh.geometry.clone();
-  if (geometry.getIndex() === null)
-    geometry.setIndex(Array.from({ length: geometry.getAttribute("position").count }, (_, i) => i));
   geometry.setIndex(corners);
   return mergeVertices(geometry.toNonIndexed());
 }
 
-/** Moves the roller from `body` into `part`. Returns where its axle is (null = none was found, nothing moved). */
-export default function cutRoller(body: THREE.Object3D, part: THREE.Object3D): [number, number, number] | null {
+/** Moves each axle's rollers from `body` into a group of its own. */
+export default function cutRollers(body: THREE.Object3D): { group: THREE.Group; axle: [number, number, number] }[] {
   body.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
   body.traverse((object) => {
     if (object instanceof THREE.Mesh) meshes.push(object);
   });
   const pieces = meshes.flatMap(piecesOf);
-  const wheels = pieces.filter(isWheel);
-  if (wheels.length === 0) return null;
+  const near = pieces.filter(inIntake);
 
-  const front = wheels.reduce((a, b) => (b.middle.x > a.middle.x ? b : a));
-  const onAxle = (p: Piece) => Math.hypot(p.middle.x - front.middle.x, p.middle.z - front.middle.z) < ON_AXLE;
-  const radius = Math.max(...wheels.filter(onAxle).map((p) => p.radius));
-  const moving = new Set(pieces.filter((p) => onAxle(p) && p.radius <= radius * 1.02));
+  const taken = new Set<Piece>();
+  const found: { axle: THREE.Vector3; moving: Piece[] }[] = [];
+  for (const candidate of [...near.filter(isShaft), ...near.filter(isWheel)]) {
+    const axle = candidate.middle;
+    if (found.some((other) => Math.hypot(other.axle.x - axle.x, other.axle.z - axle.z) < ON_AXLE)) continue;
+    const wheels = [...near.filter((p) => off(p, axle) < ON_AXLE && isWheel(p)), ...ringAround(near, axle)];
+    if (wheels.length === 0) continue;
+    const radius = Math.max(...wheels.map((p) => reach(p, axle))) * 1.03;
+    // What is on the axle itself, and what is inside a wheel: not the plates that go past it
+    const moving = pieces.filter(
+      (p) =>
+        !taken.has(p) &&
+        reach(p, axle) <= radius &&
+        (off(p, axle) < ON_AXLE ||
+          wheels.some((w) => p.middle.y > w.box.min.y - 0.008 && p.middle.y < w.box.max.y + 0.008))
+    );
+    if (moving.length === 0) continue;
+    moving.forEach((p) => taken.add(p));
+    found.push({ axle, moving });
+  }
 
+  const result = found.map(({ axle, moving }) => {
+    const group = new THREE.Group();
+    for (const mesh of meshes) {
+      const corners = moving.filter((p) => p.mesh === mesh).flatMap((p) => p.corners);
+      if (corners.length === 0) continue;
+      const moved = new THREE.Mesh(only(mesh, corners).applyMatrix4(mesh.matrixWorld), mesh.material);
+      moved.name = mesh.name;
+      moved.userData = { ...mesh.userData };
+      group.add(moved);
+    }
+    return { group, axle: [axle.x, 0, axle.z] as [number, number, number] };
+  });
   for (const mesh of meshes) {
     const mine = pieces.filter((p) => p.mesh === mesh);
-    const gone = mine.filter((p) => moving.has(p)).flatMap((p) => p.corners);
-    if (gone.length === 0) continue;
-    const moved = new THREE.Mesh(only(mesh, gone).applyMatrix4(mesh.matrixWorld), mesh.material);
-    moved.name = mesh.name;
-    moved.userData = { ...mesh.userData };
-    part.add(moved);
-    const stays = mine.filter((p) => !moving.has(p)).flatMap((p) => p.corners);
+    const stays = mine.filter((p) => !taken.has(p)).flatMap((p) => p.corners);
+    if (mine.every((p) => !taken.has(p))) continue;
     if (stays.length === 0) mesh.removeFromParent();
     else mesh.geometry = only(mesh, stays);
   }
-  return [front.middle.x, 0, front.middle.z];
+  return result;
 }
